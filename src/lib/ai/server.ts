@@ -40,10 +40,20 @@ async function gemini(o: GeminiOpts): Promise<string> {
   const generationConfig: Record<string, unknown> = { maxOutputTokens: o.maxTokens };
   // thinkingLevel only exists on Gemini 3+; older ids reject it.
   if (!/^gemini-[12]\./.test(o.model)) generationConfig.thinkingConfig = { thinkingLevel: o.thinking };
+  // Strict schema decoding was very slow (~10 tokens/s) on large schemas, so by
+  // default the schema goes in the prompt and zod validates. AI_STRICT_SCHEMA=on restores it.
+  const strict = process.env.AI_STRICT_SCHEMA === "on";
   if (o.jsonSchema) {
     generationConfig.responseMimeType = "application/json";
-    generationConfig.responseJsonSchema = o.jsonSchema;
+    if (strict) generationConfig.responseJsonSchema = o.jsonSchema;
   }
+  const userText =
+    o.jsonSchema && !strict
+      ? `${o.user}
+
+Return only JSON that matches this JSON Schema exactly (every property required; use null where allowed):
+${JSON.stringify(o.jsonSchema)}`
+      : o.user;
   const body = (cfg: Record<string, unknown>, user: string) =>
     JSON.stringify({
       systemInstruction: { parts: [{ text: o.system }] },
@@ -54,9 +64,9 @@ async function gemini(o: GeminiOpts): Promise<string> {
     fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": GEMINI_KEY }, body: b });
 
   const t0 = Date.now();
-  let res = await send(body(generationConfig, o.user));
+  let res = await send(body(generationConfig, userText));
   // If the schema itself is refused, retry with the schema written into the prompt.
-  if (res.status === 400 && o.jsonSchema) {
+  if (res.status === 400 && o.jsonSchema && strict) {
     console.warn(`[ai] ${o.model} schema refused after ${Date.now() - t0}ms: ${(await res.clone().text()).slice(0, 200)}`);
     const rest = { ...generationConfig };
     delete rest.responseJsonSchema;
