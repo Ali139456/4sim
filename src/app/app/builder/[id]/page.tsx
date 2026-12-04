@@ -1,0 +1,353 @@
+"use client";
+
+import Link from "next/link";
+import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  ReactFlow,
+  ReactFlowProvider,
+  applyNodeChanges,
+  useReactFlow,
+  type Connection,
+  type EdgeChange,
+  type NodeChange,
+  type Edge,
+} from "@xyflow/react";
+import { nanoid } from "nanoid";
+import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, Play, Sparkles, Wand2 } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { useT } from "@/lib/i18n";
+import { autoLayout, validateScenario } from "@/lib/engine";
+import type { Block, BlockType, Scenario } from "@/lib/types";
+import { Badge, Button, Tabs, cn } from "@/components/ui";
+import { BLOCK_META, nodeTypes, type BlockNode } from "@/components/builder/nodes";
+import { Inspector } from "@/components/builder/Inspector";
+import { CoBuilderPanel } from "@/components/builder/CoBuilderPanel";
+import { CastTab, DetailsTab, ScoringTab } from "@/components/builder/Tabs";
+
+type Tab = "flow" | "cast" | "scoring" | "details";
+
+export default function BuilderPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  return (
+    <Suspense>
+      <ReactFlowProvider>
+        <Builder id={id} />
+      </ReactFlowProvider>
+    </Suspense>
+  );
+}
+
+function Builder({ id }: { id: string }) {
+  const scenario = useStore((s) => s.scenarios.find((x) => x.id === id));
+  const session = useStore((s) => s.session)!;
+  const updateScenario = useStore((s) => s.updateScenario);
+  const t = useT();
+  const router = useRouter();
+  const params = useSearchParams();
+  const [tab, setTab] = useState<Tab>("flow");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [coOpen, setCoOpen] = useState(params.get("cobuild") === "1" || (scenario?.nodes.length ?? 0) <= 1);
+  const [showIssues, setShowIssues] = useState(false);
+
+  const issues = useMemo(() => (scenario ? validateScenario(scenario) : []), [scenario]);
+  const errors = issues.filter((i) => i.level === "error");
+
+  if (session.role !== "educator" && session.role !== "admin") {
+    return <div className="p-10 text-muted">Only educators can edit simulations.</div>;
+  }
+  if (!scenario) {
+    return (
+      <div className="p-10">
+        <p className="text-muted">This simulation was not found.</p>
+        <Link href="/app/library" className="text-brand">
+          Back to the library
+        </Link>
+      </div>
+    );
+  }
+
+  const block = scenario.nodes.find((n) => n.id === selected);
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
+        <Link href="/app/library" className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle" aria-label="Back">
+          <ArrowLeft size={18} />
+        </Link>
+        <input
+          value={scenario.title}
+          onChange={(e) => updateScenario(scenario.id, { title: e.target.value })}
+          className="min-w-0 max-w-[320px] flex-1 rounded-lg bg-transparent px-2 py-1 text-[15px] font-semibold hover:bg-subtle focus:bg-subtle focus:outline-none"
+        />
+        <Badge tone={scenario.status === "published" ? "ok" : "warn"}>{scenario.status === "published" ? t("published") : t("draft")}</Badge>
+
+        <div className="mx-auto">
+          <Tabs<Tab>
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: "flow", label: t("flow"), count: scenario.nodes.length },
+              { value: "cast", label: t("cast"), count: scenario.cast.length },
+              { value: "scoring", label: t("scoring") },
+              { value: "details", label: t("details") },
+            ]}
+          />
+        </div>
+
+        <div className="relative">
+          <button
+            onClick={() => setShowIssues(!showIssues)}
+            className={cn(
+              "flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium",
+              errors.length ? "bg-danger-soft text-danger" : issues.length ? "bg-warn-soft text-warn" : "bg-ok-soft text-ok",
+            )}
+          >
+            {errors.length ? <AlertCircle size={15} /> : issues.length ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />}
+            {issues.length ? `${issues.length} to check` : "Ready"}
+          </button>
+          {showIssues && issues.length > 0 && (
+            <div className="animate-rise absolute top-11 right-0 z-30 w-[360px] rounded-2xl border border-line bg-surface p-2 shadow-xl">
+              {issues.map((i, k) => (
+                <button
+                  key={k}
+                  onClick={() => {
+                    if (i.blockId) {
+                      setTab("flow");
+                      setSelected(i.blockId);
+                    }
+                    setShowIssues(false);
+                  }}
+                  className="flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] hover:bg-subtle"
+                >
+                  {i.level === "error" ? <AlertCircle size={14} className="mt-0.5 shrink-0 text-danger" /> : <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warn" />}
+                  {i.text}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <Button onClick={() => router.push(`/app/play/${scenario.id}?test=1`)} disabled={scenario.nodes.length < 2}>
+          <Play size={15} /> Test
+        </Button>
+        {scenario.status === "published" ? (
+          <Button onClick={() => updateScenario(scenario.id, { status: "draft" })}>Unpublish</Button>
+        ) : (
+          <Button
+            variant="primary"
+            onClick={() => (errors.length ? setShowIssues(true) : updateScenario(scenario.id, { status: "published" }))}
+            title={errors.length ? "Fix the errors first" : undefined}
+          >
+            {t("publish")}
+          </Button>
+        )}
+      </div>
+
+      <div className="flex min-h-0 flex-1">
+        {tab === "flow" && (
+          <>
+            {coOpen && <CoBuilderPanel scenario={scenario} onClose={() => setCoOpen(false)} />}
+            <Canvas scenario={scenario} selected={selected} onSelect={setSelected} issueIds={new Set(issues.map((i) => i.blockId).filter(Boolean) as string[])} coOpen={coOpen} openCo={() => setCoOpen(true)} />
+            {block && <Inspector key={block.id} scenario={scenario} block={block} onClose={() => setSelected(null)} />}
+          </>
+        )}
+        {tab !== "flow" && (
+          <div className="flex-1 overflow-y-auto bg-bg">
+            {tab === "cast" && <CastTab scenario={scenario} />}
+            {tab === "scoring" && <ScoringTab scenario={scenario} />}
+            {tab === "details" && <DetailsTab scenario={scenario} />}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const PALETTE: BlockType[] = ["message", "agent", "decision", "question", "condition", "end"];
+
+function Canvas({
+  scenario,
+  selected,
+  onSelect,
+  issueIds,
+  coOpen,
+  openCo,
+}: {
+  scenario: Scenario;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  issueIds: Set<string>;
+  coOpen: boolean;
+  openCo: () => void;
+}) {
+  const updateScenario = useStore((s) => s.updateScenario);
+  const rf = useReactFlow();
+  const prevCount = useRef(scenario.nodes.length);
+
+  // Re-frame the canvas when the Co-Builder replaces the graph.
+  useEffect(() => {
+    const jump = Math.abs(scenario.nodes.length - prevCount.current) > 2;
+    prevCount.current = scenario.nodes.length;
+    if (!jump) return;
+    const tm = setTimeout(() => rf.fitView({ padding: 0.15, minZoom: 0.6, maxZoom: 1, duration: 400 }), 80);
+    return () => clearTimeout(tm);
+  }, [scenario.nodes.length, rf]);
+
+  const nodes: BlockNode[] = useMemo(
+    () =>
+      scenario.nodes.map((b) => ({
+        id: b.id,
+        type: "block" as const,
+        position: b.position,
+        data: { block: b, issue: issueIds.has(b.id) },
+        selected: b.id === selected,
+        deletable: b.type !== "start",
+      })),
+    [scenario.nodes, selected, issueIds],
+  );
+
+  const edges: Edge[] = useMemo(
+    () =>
+      scenario.edges.map((e) => {
+        const src = scenario.nodes.find((n) => n.id === e.source);
+        let label = e.label;
+        let stroke: string | undefined;
+        if (src?.type === "decision") {
+          const o = src.data.options?.find((x) => x.id === e.sourceHandle);
+          label = label ?? (o ? (o.label.length > 22 ? `${o.label.slice(0, 22)}…` : o.label) : undefined);
+          if (o?.safetyCritical) stroke = "#dc2626";
+        }
+        if (src?.type === "condition") {
+          label = e.sourceHandle === "yes" ? "yes" : "no";
+          stroke = e.sourceHandle === "yes" ? "#059669" : "#dc2626";
+        }
+        return {
+          id: e.id,
+          source: e.source,
+          target: e.target,
+          sourceHandle: e.sourceHandle ?? undefined,
+          label,
+          type: "smoothstep",
+          style: stroke ? { stroke } : undefined,
+          labelBgPadding: [6, 3] as [number, number],
+          labelBgBorderRadius: 6,
+        };
+      }),
+    [scenario.edges, scenario.nodes],
+  );
+
+  const onNodesChange = useCallback(
+    (changes: NodeChange<BlockNode>[]) => {
+      const removed = new Set(changes.filter((c) => c.type === "remove").map((c) => c.id));
+      const moved = changes.filter((c) => c.type === "position" && c.position);
+      for (const c of changes) if (c.type === "select" && c.selected) onSelect(c.id);
+      if (!removed.size && !moved.length) return;
+      updateScenario(scenario.id, (s) => {
+        const next = applyNodeChanges(
+          changes.filter((c) => c.type === "position" || c.type === "remove"),
+          s.nodes.map((b) => ({ id: b.id, position: b.position, data: {} })),
+        );
+        const pos = new Map(next.map((n) => [n.id, n.position]));
+        return {
+          ...s,
+          nodes: s.nodes.filter((b) => !removed.has(b.id)).map((b) => ({ ...b, position: pos.get(b.id) ?? b.position })),
+          edges: s.edges.filter((e) => !removed.has(e.source) && !removed.has(e.target)),
+        };
+      });
+      if (selected && removed.has(selected)) onSelect(null);
+    },
+    [scenario.id, updateScenario, onSelect, selected],
+  );
+
+  const onEdgesChange = useCallback(
+    (changes: EdgeChange[]) => {
+      const removed = new Set(changes.filter((c) => c.type === "remove").map((c) => c.id));
+      if (removed.size) updateScenario(scenario.id, (s) => ({ ...s, edges: s.edges.filter((e) => !removed.has(e.id)) }));
+    },
+    [scenario.id, updateScenario],
+  );
+
+  const onConnect = useCallback(
+    (c: Connection) =>
+      updateScenario(scenario.id, (s) => ({
+        ...s,
+        // One link per source handle: replace an existing one.
+        edges: [
+          ...s.edges.filter((e) => !(e.source === c.source && (e.sourceHandle ?? null) === (c.sourceHandle ?? null))),
+          { id: `e-${nanoid(6)}`, source: c.source, target: c.target, sourceHandle: c.sourceHandle ?? null },
+        ],
+      })),
+    [scenario.id, updateScenario],
+  );
+
+  function addBlock(type: BlockType) {
+    const center = rf.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    const id = `${type[0]}-${nanoid(5)}`;
+    const data: Block["data"] = { title: BLOCK_META[type].label };
+    if (type === "decision")
+      data.options = [
+        { id: `o-${nanoid(5)}`, label: "Option A", effects: {} },
+        { id: `o-${nanoid(5)}`, label: "Option B", effects: {} },
+      ];
+    if (type === "condition") Object.assign(data, { kpi: "safety", op: "<", value: 50 });
+    if (type === "end") data.outcome = "success";
+    if (type === "agent" || type === "question") data.agentId = scenario.cast[0]?.agentId;
+    updateScenario(scenario.id, (s) => ({ ...s, nodes: [...s.nodes, { id, type, position: { x: center.x - 125, y: center.y - 60 }, data }] }));
+    onSelect(id);
+  }
+
+  return (
+    <div className="dot-grid relative min-w-0 flex-1">
+      <ReactFlow<BlockNode, Edge>
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        onPaneClick={() => onSelect(null)}
+        fitView
+        fitViewOptions={{ padding: 0.15, minZoom: 0.6, maxZoom: 1 }}
+        minZoom={0.2}
+        deleteKeyCode={["Delete", "Backspace"]}
+        proOptions={{ hideAttribution: true }}
+      >
+        <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} color="#c9ced6" />
+        <Controls position="bottom-right" showInteractive={false} />
+      </ReactFlow>
+
+      <div className="absolute top-4 left-1/2 z-10 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-2xl border border-line bg-surface/95 p-1.5 shadow-lg backdrop-blur">
+        {!coOpen && (
+          <button onClick={openCo} className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-ai px-3 text-[13px] font-medium text-white">
+            <Sparkles size={15} /> Co-Builder
+          </button>
+        )}
+        {PALETTE.map((type) => {
+          const m = BLOCK_META[type];
+          return (
+            <button key={type} onClick={() => addBlock(type)} title={m.hint} className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[13px] text-ink-2 hover:bg-subtle">
+              <span className="flex h-5 w-5 items-center justify-center rounded-md text-white" style={{ background: m.color }}>
+                <m.icon size={12} />
+              </span>
+              {m.label}
+            </button>
+          );
+        })}
+        <span className="mx-1 h-6 w-px bg-line" />
+        <button
+          onClick={() => {
+            updateScenario(scenario.id, (s) => ({ ...s, nodes: autoLayout(s.nodes, s.edges) }));
+            setTimeout(() => rf.fitView({ padding: 0.2, duration: 400 }), 50);
+          }}
+          title="Tidy layout"
+          className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[13px] text-ink-2 hover:bg-subtle"
+        >
+          <Wand2 size={15} /> Tidy
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,198 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { FileText, Mic, MicOff, Paperclip, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { runCoBuilder } from "@/lib/ai/client";
+import { useSpeechInput } from "@/lib/speech";
+import type { Scenario } from "@/lib/types";
+import { Button, IconButton, Typing, cn } from "../ui";
+
+type Msg = { role: "user" | "ai"; text: string; meta?: string };
+
+const SUGGESTIONS = [
+  "A night-shift team leader must decide whether to restart a jammed press before the truck leaves.",
+  "Scrap rate on the moulding line is climbing and the customer audit is tomorrow.",
+  "A new cobot is installed and the experienced operators don't trust it.",
+];
+
+export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onClose: () => void }) {
+  const agents = useStore((s) => s.agents);
+  const lang = useStore((s) => s.lang);
+  const createAgent = useStore((s) => s.createAgent);
+  const updateScenario = useStore((s) => s.updateScenario);
+  const [msgs, setMsgs] = useState<Msg[]>([
+    {
+      role: "ai",
+      text:
+        scenario.nodes.length > 1
+          ? `I can see "${scenario.title}". Tell me what to change, for example "add a quality manager who disagrees with Jari" or "make the ending harsher".`
+          : "Describe the situation you want learners to practise, or attach an SOP or incident report. I'll draft the characters, blocks and links. You check and edit everything before publishing.",
+    },
+  ]);
+  const [input, setInput] = useState("");
+  const [doc, setDoc] = useState<{ name: string; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [undo, setUndo] = useState<Scenario | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const speech = useSpeechInput(lang, (t) => setInput((v) => (v ? `${v} ${t}` : t)));
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [msgs, busy]);
+
+  async function send(text = input) {
+    const instruction = text.trim();
+    if (!instruction && !doc) return;
+    setMsgs((m) => [...m, { role: "user", text: instruction || `Build a simulation from ${doc?.name}`, meta: doc ? `📎 ${doc.name}` : undefined }]);
+    setInput("");
+    setBusy(true);
+    try {
+      const res = await runCoBuilder({
+        instruction: instruction || "Build a training simulation from the attached document.",
+        documentText: doc?.text,
+        lang,
+        agents,
+        current: scenario,
+      });
+      setUndo(structuredClone(scenario));
+      for (const a of res.newAgents) createAgent(a);
+      updateScenario(scenario.id, res.patch);
+      const decisions = res.patch.nodes.filter((n) => n.type === "decision").length;
+      setMsgs((m) => [
+        ...m,
+        {
+          role: "ai",
+          text: res.reply,
+          meta: `${res.patch.nodes.length} blocks · ${decisions} decisions · ${res.patch.cast.length} characters${
+            res.newAgents.length ? ` (${res.newAgents.length} new)` : ""
+          }${res.mode === "offline" ? " · template mode" : ""}`,
+        },
+      ]);
+      setDoc(null);
+    } catch (e) {
+      setMsgs((m) => [...m, { role: "ai", text: e instanceof Error ? e.message : "Something went wrong. Try again." }]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onFile(f: File) {
+    if (!/\.(txt|md|csv|json)$/i.test(f.name) && !f.type.startsWith("text/")) {
+      setMsgs((m) => [...m, { role: "ai", text: "For now I can read text files (.txt, .md). For a PDF, copy its text into the Knowledge base or paste it here." }]);
+      return;
+    }
+    const text = (await f.text()).slice(0, 60_000);
+    setDoc({ name: f.name, text });
+  }
+
+  return (
+    <aside className="flex w-[360px] shrink-0 flex-col border-r border-line bg-surface">
+      <div className="flex h-12 items-center justify-between border-b border-line px-4">
+        <div className="flex items-center gap-2 text-[14px] font-semibold">
+          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-ai text-white">
+            <Sparkles size={13} />
+          </span>
+          Co-Builder
+        </div>
+        <div className="flex items-center gap-1">
+          {undo && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                updateScenario(scenario.id, () => undo);
+                setUndo(null);
+                setMsgs((m) => [...m, { role: "ai", text: "Reverted the last change." }]);
+              }}
+            >
+              <RotateCcw size={14} /> Undo
+            </Button>
+          )}
+          <IconButton label="Close Co-Builder" onClick={onClose}>
+            <X size={17} />
+          </IconButton>
+        </div>
+      </div>
+
+      <div className="flex-1 space-y-3 overflow-y-auto p-4">
+        {msgs.map((m, i) => (
+          <div key={i} className={cn("animate-rise flex", m.role === "user" && "justify-end")}>
+            <div
+              className={cn(
+                "max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed",
+                m.role === "user" ? "rounded-br-md bg-ink text-white" : "rounded-bl-md bg-subtle text-ink",
+              )}
+            >
+              {m.text}
+              {m.meta && <div className={cn("mt-1.5 text-[11.5px]", m.role === "user" ? "text-white/60" : "text-ai")}>{m.meta}</div>}
+            </div>
+          </div>
+        ))}
+        {busy && (
+          <div className="flex items-center gap-2 rounded-2xl bg-ai-soft px-3.5 py-2.5 text-[13px] text-ai">
+            <Typing /> Drafting characters, blocks and links…
+          </div>
+        )}
+        {msgs.length === 1 && scenario.nodes.length <= 1 && (
+          <div className="space-y-2 pt-1">
+            {SUGGESTIONS.map((s) => (
+              <button key={s} onClick={() => send(s)} className="w-full rounded-xl border border-line p-3 text-left text-[13px] text-ink-2 hover:border-ai/50 hover:bg-ai-soft/50">
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+        <div ref={endRef} />
+      </div>
+
+      <div className="border-t border-line p-3">
+        {doc && (
+          <div className="mb-2 flex items-center gap-2 rounded-lg bg-subtle px-2.5 py-1.5 text-[12px]">
+            <FileText size={14} className="text-muted" />
+            <span className="flex-1 truncate">{doc.name}</span>
+            <button onClick={() => setDoc(null)} aria-label="Remove file">
+              <X size={14} />
+            </button>
+          </div>
+        )}
+        <div className="rounded-xl border border-line-strong/70 focus-within:border-ai">
+          <textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                if (!busy) send();
+              }
+            }}
+            rows={3}
+            placeholder={speech.listening ? "Listening…" : "Describe a situation or ask for a change…"}
+            className="block w-full resize-none rounded-t-xl bg-transparent px-3 pt-2.5 text-[13.5px] focus:outline-none"
+          />
+          <div className="flex items-center justify-between px-2 pb-2">
+            <div className="flex items-center">
+              <input ref={fileRef} type="file" accept=".txt,.md,.csv,.json,text/*,.pdf" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+              <IconButton label="Attach document" onClick={() => fileRef.current?.click()}>
+                <Paperclip size={16} />
+              </IconButton>
+              {speech.supported && (
+                <IconButton
+                  label={speech.listening ? "Stop listening" : "Speak"}
+                  onClick={speech.listening ? speech.stop : speech.start}
+                  className={speech.listening ? "bg-danger-soft text-danger" : ""}
+                >
+                  {speech.listening ? <MicOff size={16} /> : <Mic size={16} />}
+                </IconButton>
+              )}
+            </div>
+            <Button size="sm" variant="ai" disabled={busy || (!input.trim() && !doc)} onClick={() => send()}>
+              <Send size={14} /> Build
+            </Button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}

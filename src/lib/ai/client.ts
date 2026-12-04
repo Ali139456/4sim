@@ -1,0 +1,299 @@
+"use client";
+
+import { nanoid } from "nanoid";
+import type { Agent, Block, CastMember, KnowledgeDoc, Kpis, Lang, Link, Run, Scenario } from "../types";
+import { autoLayout } from "../engine";
+import type { AgentReplyInput, CoBuilderDraft } from "./server";
+
+export type AiMode = "live" | "offline";
+
+let statusCache: Promise<{ configured: boolean; model: string }> | null = null;
+export function aiStatus() {
+  if (!statusCache)
+    statusCache = fetch("/api/ai/status")
+      .then((r) => r.json())
+      .catch(() => ({ configured: false, model: "" }));
+  return statusCache;
+}
+
+function transcriptLines(run: Run, agents: Agent[]): string[] {
+  const name = (id: string) => agents.find((a) => a.id === id)?.name ?? "Someone";
+  return run.events.flatMap((e) => {
+    if (e.kind === "narration") return [`[Narration] ${e.text}`];
+    if (e.kind === "agent") return [`${name(e.agentId)}: ${e.text}`];
+    if (e.kind === "learner") return [`Team leader (learner)${e.to ? ` to ${name(e.to)}` : ""}: ${e.text}`];
+    if (e.kind === "decision") return [`[Learner decided] ${e.label}`];
+    return [];
+  });
+}
+
+/** Ask an agent for its next line. Falls back to the scripted line when AI is off or fails. */
+export async function getAgentLine(args: {
+  lang: Lang;
+  agent: Agent;
+  scenario: Scenario;
+  agents: Agent[];
+  knowledge: KnowledgeDoc[];
+  run: Run;
+  kpis: Kpis;
+  intent?: string;
+  fallback?: string;
+  learnerMessage?: string;
+}): Promise<{ text: string; ai: boolean }> {
+  const { agent, scenario } = args;
+  const cast = scenario.cast.find((c) => c.agentId === agent.id) ?? null;
+  const docIds = new Set([...agent.knowledgeIds, ...(cast?.knowledgeIds ?? [])]);
+  const knowledge = args.knowledge.filter((d) => docIds.has(d.id) && d.approved);
+  const fallbackText = args.fallback || offlineReply(agent, args.learnerMessage);
+
+  const status = await aiStatus();
+  if (!status.configured) return { text: fallbackText, ai: false };
+
+  const payload: AgentReplyInput = {
+    lang: args.lang,
+    agent: {
+      name: agent.name,
+      title: agent.title,
+      background: agent.background,
+      traits: agent.traits,
+      speakingStyle: agent.speakingStyle,
+      rules: agent.rules,
+      redLines: agent.redLines,
+    },
+    cast: cast && {
+      roleInScenario: cast.roleInScenario,
+      goal: cast.goal,
+      mood: cast.mood,
+      rules: cast.rules,
+      hidden: cast.hidden,
+    },
+    scenario: { title: scenario.title, briefing: scenario.briefing || scenario.summary },
+    others: scenario.cast
+      .filter((c) => c.agentId !== agent.id)
+      .map((c) => args.agents.find((a) => a.id === c.agentId))
+      .filter((a): a is Agent => Boolean(a))
+      .map((a) => ({ name: a.name, title: a.title })),
+    knowledge: knowledge.map((d) => ({ title: d.title, content: d.content })),
+    transcript: transcriptLines(args.run, args.agents),
+    kpis: args.kpis,
+    intent: args.intent,
+    learnerMessage: args.learnerMessage,
+  };
+  try {
+    const res = await fetch("/api/ai/agent", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return { text: fallbackText, ai: false };
+    const json = (await res.json()) as { text: string };
+    return { text: json.text, ai: true };
+  } catch {
+    return { text: fallbackText, ai: false };
+  }
+}
+
+function offlineReply(agent: Agent, learnerMessage?: string): string {
+  if (!learnerMessage) return "…";
+  const t = learnerMessage.toLowerCase();
+  if (/lock|loto|isolat|pressure|guard/.test(t))
+    return agent.title.includes("Safety")
+      ? "Right. Isolate, lock, bleed the air to zero and test before anyone opens that guard."
+      : "Fine, if that's the procedure. Just tell me how long it takes.";
+  if (/time|deadline|truck|ship/.test(t)) return "Then give me a plan with times in it, not a promise.";
+  if (/why|explain|how/.test(t)) return "Good question. Ask me something specific and I'll tell you what I know.";
+  return `I hear you. As ${agent.title.toLowerCase()}, my concern is still the same.`;
+}
+
+// ------------------------------------------------------------ co-builder
+export interface BuildResult {
+  reply: string;
+  patch: Pick<Scenario, "title" | "summary" | "briefing" | "category" | "art" | "minutes" | "kpis" | "cast" | "nodes" | "edges">;
+  newAgents: Agent[];
+  mode: AiMode;
+}
+
+export async function runCoBuilder(args: {
+  instruction: string;
+  documentText?: string;
+  lang: Lang;
+  agents: Agent[];
+  current?: Scenario;
+}): Promise<BuildResult> {
+  const status = await aiStatus();
+  const compactCurrent =
+    args.current && args.current.nodes.length > 1
+      ? {
+          title: args.current.title,
+          cast: args.current.cast.map((c) => ({ agentId: c.agentId, roleInScenario: c.roleInScenario })),
+          blocks: args.current.nodes.map((n) => ({ id: n.id, type: n.type, ...n.data })),
+          links: args.current.edges.map((e) => ({ source: e.source, target: e.target, handle: e.sourceHandle ?? null })),
+        }
+      : undefined;
+
+  if (status.configured) {
+    const res = await fetch("/api/ai/cobuild", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        instruction: args.instruction,
+        documentText: args.documentText,
+        lang: args.lang,
+        agents: args.agents.map((a) => ({ id: a.id, name: a.name, title: a.title, traits: a.traits })),
+        current: compactCurrent,
+      }),
+    });
+    if (res.ok) {
+      const { draft } = (await res.json()) as { draft: CoBuilderDraft };
+      return { ...draftToScenario(draft, args.agents), mode: "live" };
+    }
+    const err = await res.json().catch(() => ({}));
+    if (res.status !== 503) throw new Error(err.detail || err.error || "The Co-Builder could not build this.");
+  }
+  return { ...offlineDraft(args.instruction, args.agents, args.documentText), mode: "offline" };
+}
+
+const PALETTE = ["#0891b2", "#db2777", "#4f46e5", "#65a30d", "#ea580c", "#0f766e"];
+
+export function draftToScenario(d: CoBuilderDraft, existing: Agent[]): Omit<BuildResult, "mode"> {
+  const now = new Date().toISOString();
+  const refMap = new Map<string, string>();
+  const newAgents: Agent[] = d.newAgents.map((n, i) => {
+    const id = `ag-${nanoid(8)}`;
+    refMap.set(n.ref, id);
+    return {
+      id,
+      name: n.name,
+      title: n.title,
+      color: PALETTE[i % PALETTE.length],
+      background: n.background,
+      traits: n.traits,
+      speakingStyle: n.speakingStyle,
+      rules: [],
+      redLines: [],
+      knowledgeIds: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+  });
+  const known = new Set(existing.map((a) => a.id));
+  const resolve = (id: string | null) => (id ? refMap.get(id) ?? (known.has(id) ? id : undefined) : undefined);
+
+  const cast: CastMember[] = d.cast
+    .map((c) => ({ ...c, agentId: resolve(c.agentId) ?? "", knowledgeIds: [], mood: Math.max(0, Math.min(100, c.mood)) }))
+    .filter((c) => c.agentId);
+
+  const nodes: Block[] = d.blocks.map((blk) => ({
+    id: blk.id,
+    type: blk.type,
+    position: { x: 0, y: 0 },
+    data: {
+      title: blk.title,
+      text: blk.text,
+      agentId: resolve(blk.agentId),
+      intent: blk.intent ?? undefined,
+      options: blk.options?.map((o) => ({ ...o, effects: o.effects })) ?? undefined,
+      kpi: blk.kpi ?? undefined,
+      op: blk.op ?? undefined,
+      value: blk.value ?? undefined,
+      outcome: blk.outcome ?? undefined,
+      rubric: blk.rubric ?? undefined,
+    },
+  }));
+  const ids = new Set(nodes.map((n) => n.id));
+  const edges: Link[] = d.links
+    .filter((x) => ids.has(x.source) && ids.has(x.target))
+    .map((x) => ({
+      id: `e-${x.source}-${x.handle ?? "o"}-${x.target}-${nanoid(4)}`,
+      source: x.source,
+      target: x.target,
+      sourceHandle: x.handle,
+      label: x.label ?? undefined,
+    }));
+
+  return {
+    reply: d.reply,
+    newAgents,
+    patch: {
+      title: d.title,
+      summary: d.summary,
+      briefing: d.briefing,
+      category: d.category,
+      art: d.art,
+      minutes: d.minutes,
+      kpis: d.kpis,
+      cast,
+      nodes: autoLayout(nodes, edges),
+      edges,
+    },
+  };
+}
+
+/** A deterministic draft used when no AI key is configured, so the flow still works. */
+function offlineDraft(instruction: string, agents: Agent[], doc?: string): Omit<BuildResult, "mode"> {
+  const text = `${instruction} ${doc ?? ""}`.toLowerCase();
+  const pick = (title: string) => agents.find((a) => a.title.toLowerCase().includes(title));
+  const category: Scenario["category"] = /quality|scrap|defect|iso 9001/.test(text)
+    ? "Quality"
+    : /robot|cobot|change|automation/.test(text)
+      ? "Human factors"
+      : /lean|smed|waste|changeover/.test(text)
+        ? "Lean"
+        : /ergonom|back|lift/.test(text)
+          ? "Ergonomics"
+          : "Safety";
+  const lead = category === "Quality" ? pick("quality") : pick("line manager");
+  const second = category === "Quality" ? pick("planner") : pick("operator");
+  const expert = category === "Quality" ? pick("line manager") : pick("safety");
+  const boss = pick("ceo");
+  const cast = [lead, second, expert, boss].filter((a): a is Agent => Boolean(a));
+  const topic = instruction.trim().replace(/\.$/, "") || "A pressured decision on the line";
+  const title = topic.length > 48 ? `${topic.slice(0, 45)}…` : topic.charAt(0).toUpperCase() + topic.slice(1);
+
+  const d: CoBuilderDraft = {
+    reply:
+      "I drafted a 4-scene simulation with a pressure beat, a choice with KPI effects, an expert check-in and two endings. AI is not connected, so this is a template: edit the lines on the canvas or connect an API key for a tailored draft.",
+    title,
+    summary: topic,
+    briefing: `You are the shift team leader. ${topic}.`,
+    category,
+    art: category === "Quality" ? "lab" : category === "Human factors" ? "cobot" : "line",
+    minutes: 12,
+    kpis: { production: 64, quality: 70, safety: 70, morale: 66 },
+    newAgents: [],
+    cast: cast.map((a, i) => ({
+      agentId: a.id,
+      roleInScenario: ["Applies pressure", "Offers a shortcut", "Holds the standard", "Wants the bottom line"][i] ?? "Involved",
+      goal: ["Hit the target", "Look reliable", "Keep people safe", "Protect the customer"][i] ?? "",
+      mood: [75, 65, 35, 60][i] ?? 50,
+      rules: [],
+      hidden: "",
+    })),
+    blocks: [
+      { id: "s", type: "start", title: "Start", text: "", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: null },
+      { id: "b1", type: "message", title: "Briefing", text: `It is mid-shift. ${topic}. Everyone is looking at you.`, agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: null },
+      { id: "b2", type: "agent", title: "Pressure", text: "We need to keep this moving. What are you going to do?", agentId: cast[0]?.id ?? null, intent: "Push the learner to act fast and keep output up.", options: null, kpi: null, op: null, value: null, outcome: null, rubric: null },
+      { id: "b3", type: "agent", title: "The shortcut", text: "I can sort it quickly if we skip the usual steps.", agentId: cast[1]?.id ?? null, intent: "Offer a quick shortcut that skips the procedure.", options: null, kpi: null, op: null, value: null, outcome: null, rubric: null },
+      {
+        id: "b4", type: "decision", title: "Your call", text: "", agentId: null, intent: null, kpi: null, op: null, value: null, outcome: null, rubric: null,
+        options: [
+          { id: "o1", label: "Follow the procedure, even if it costs time.", effects: { production: -10, quality: 4, safety: 10, morale: 2 }, safetyCritical: false, feedback: "The standard exists for this moment." },
+          { id: "o2", label: "Take the shortcut to save time.", effects: { production: 8, quality: -6, safety: -25, morale: -4 }, safetyCritical: true, feedback: "Saving minutes by skipping controls is how incidents happen." },
+        ],
+      },
+      { id: "b5", type: "question", title: "Explain", text: "Explain your decision to the expert.", agentId: cast[2]?.id ?? null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: "Names the risk, the procedure and the trade-off." },
+      { id: "b6", type: "end", title: "Handled well", text: "You kept control of the situation and the standard.", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: "success", rubric: null },
+      { id: "b7", type: "end", title: "Risk taken", text: "Time was saved, but a safety-critical step was skipped.", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: "fail", rubric: null },
+    ],
+    links: [
+      { source: "s", target: "b1", handle: null, label: null },
+      { source: "b1", target: "b2", handle: null, label: null },
+      { source: "b2", target: "b3", handle: null, label: null },
+      { source: "b3", target: "b4", handle: null, label: null },
+      { source: "b4", target: "b5", handle: "o1", label: "Procedure" },
+      { source: "b4", target: "b7", handle: "o2", label: "Shortcut" },
+      { source: "b5", target: "b6", handle: null, label: null },
+    ],
+  };
+  return draftToScenario(d, agents);
+}

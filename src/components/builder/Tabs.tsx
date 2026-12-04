@@ -1,0 +1,344 @@
+"use client";
+
+import Link from "next/link";
+import { Fragment, useState } from "react";
+import { AlertTriangle, BookOpen, ExternalLink, Plus, Trash2, UserPlus } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { useT } from "@/lib/i18n";
+import { KPI_KEYS, type Art, type CastMember, type Category, type Scenario } from "@/lib/types";
+import { Avatar, Badge, Button, Card, Empty, Field, IconButton, Input, KPI_COLOR, Textarea, cn } from "../ui";
+import { FactoryArt } from "../FactoryArt";
+
+// ------------------------------------------------------------------ Cast
+export function CastTab({ scenario }: { scenario: Scenario }) {
+  const agents = useStore((s) => s.agents);
+  const knowledge = useStore((s) => s.knowledge);
+  const updateScenario = useStore((s) => s.updateScenario);
+  const [picking, setPicking] = useState(false);
+
+  const setCast = (agentId: string, patch: Partial<CastMember>) =>
+    updateScenario(scenario.id, (s) => ({ ...s, cast: s.cast.map((c) => (c.agentId === agentId ? { ...c, ...patch } : c)) }));
+  const addCast = (agentId: string) =>
+    updateScenario(scenario.id, (s) => ({
+      ...s,
+      cast: [...s.cast, { agentId, roleInScenario: "", goal: "", mood: 50, rules: [], hidden: "", knowledgeIds: [] }],
+    }));
+  const removeCast = (agentId: string) => updateScenario(scenario.id, (s) => ({ ...s, cast: s.cast.filter((c) => c.agentId !== agentId) }));
+  const available = agents.filter((a) => !scenario.cast.some((c) => c.agentId === a.id));
+  const lines = (id: string) => scenario.nodes.filter((n) => n.data.agentId === id).length;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-5 p-8">
+      <div className="flex items-end justify-between">
+        <div>
+          <h2 className="text-xl font-semibold">Cast for this simulation</h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            Characters keep their base personality from Agents. Here you add the layer that only applies in this scene: their role,
+            goal, mood and private rules. All cast members can talk to each other and to the learner.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Link href="/app/agents?new=1">
+            <Button>
+              <Plus size={15} /> New agent
+            </Button>
+          </Link>
+          <Button variant="primary" onClick={() => setPicking(!picking)} disabled={available.length === 0}>
+            <UserPlus size={15} /> Add to cast
+          </Button>
+        </div>
+      </div>
+
+      {picking && (
+        <Card className="animate-rise grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-3">
+          {available.map((a) => (
+            <button
+              key={a.id}
+              onClick={() => {
+                addCast(a.id);
+                if (available.length === 1) setPicking(false);
+              }}
+              className="flex items-center gap-3 rounded-xl p-2.5 text-left hover:bg-subtle"
+            >
+              <Avatar agent={a} size={34} />
+              <span className="min-w-0">
+                <span className="block truncate text-[14px] font-medium">{a.name}</span>
+                <span className="block truncate text-[12px] text-muted">{a.title}</span>
+              </span>
+              <Plus size={16} className="ml-auto text-muted" />
+            </button>
+          ))}
+        </Card>
+      )}
+
+      {scenario.cast.length === 0 && (
+        <Empty title="No characters yet" text="Add at least two characters so the learner has someone to work with and someone to push back." />
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        {scenario.cast.map((c) => {
+          const a = agents.find((x) => x.id === c.agentId);
+          if (!a) return null;
+          return (
+            <Card key={c.agentId} className="p-5">
+              <div className="flex items-start gap-3">
+                <Avatar agent={a} size={44} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold">{a.name}</span>
+                    <Badge>{lines(a.id)} lines</Badge>
+                  </div>
+                  <div className="text-[13px] text-muted">{a.title}</div>
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {a.traits.slice(0, 4).map((t) => (
+                      <span key={t} className="rounded-md bg-subtle px-1.5 py-0.5 text-[11px] text-ink-2">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <Link href={`/app/agents?id=${a.id}`} className="text-muted hover:text-ink" title="Open base character">
+                  <ExternalLink size={15} />
+                </Link>
+                <IconButton label="Remove from cast" onClick={() => removeCast(a.id)} className="h-8 w-8 hover:text-danger">
+                  <Trash2 size={15} />
+                </IconButton>
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <Field label="Role in this scene">
+                  <Input value={c.roleInScenario} onChange={(e) => setCast(a.id, { roleInScenario: e.target.value })} placeholder="Pushes to restart the line" />
+                </Field>
+                <Field label="Goal">
+                  <Input value={c.goal} onChange={(e) => setCast(a.id, { goal: e.target.value })} placeholder="Ship the order on time" />
+                </Field>
+              </div>
+              <div className="mt-3">
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="font-medium text-ink-2">Mood</span>
+                  <span className="text-muted">{c.mood < 35 ? "Calm" : c.mood < 70 ? "Tense" : "Stressed"} · {c.mood}</span>
+                </div>
+                <input type="range" min={0} max={100} value={c.mood} onChange={(e) => setCast(a.id, { mood: Number(e.target.value) })} className="mt-1 w-full accent-[var(--brand)]" />
+              </div>
+              <div className="mt-3 space-y-3">
+                <Field label="Rules in this scene (one per line)" hint='e.g. "If the learner mentions lock-out, back down."'>
+                  <Textarea
+                    rows={2}
+                    value={c.rules.join("\n")}
+                    onChange={(e) => setCast(a.id, { rules: e.target.value.split("\n") })}
+                    onBlur={(e) => setCast(a.id, { rules: e.target.value.split("\n").map((x) => x.trim()).filter(Boolean) })}
+                  />
+                </Field>
+                <Field label="Hidden knowledge" hint="Only revealed if the learner asks the right question.">
+                  <Input value={c.hidden} onChange={(e) => setCast(a.id, { hidden: e.target.value })} />
+                </Field>
+                <div>
+                  <span className="text-[13px] font-medium text-ink-2">Extra documents for this scene</span>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {knowledge.map((k) => {
+                      const on = c.knowledgeIds.includes(k.id) || a.knowledgeIds.includes(k.id);
+                      const base = a.knowledgeIds.includes(k.id);
+                      return (
+                        <button
+                          key={k.id}
+                          disabled={base}
+                          onClick={() =>
+                            setCast(a.id, {
+                              knowledgeIds: on ? c.knowledgeIds.filter((x) => x !== k.id) : [...c.knowledgeIds, k.id],
+                            })
+                          }
+                          className={cn(
+                            "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px]",
+                            on ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:border-line-strong",
+                            base && "cursor-default opacity-80",
+                          )}
+                          title={base ? "Linked on the base character" : undefined}
+                        >
+                          <BookOpen size={12} /> {k.title}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// --------------------------------------------------------------- Scoring
+export function ScoringTab({ scenario }: { scenario: Scenario }) {
+  const updateScenario = useStore((s) => s.updateScenario);
+  const t = useT();
+  const decisions = scenario.nodes.filter((n) => n.type === "decision");
+  const critical = decisions.flatMap((d) => (d.data.options ?? []).filter((o) => o.safetyCritical).map((o) => ({ block: d, o })));
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6 p-8">
+      <div>
+        <h2 className="text-xl font-semibold">KPIs and scoring</h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">
+          The score is calculated by rules, not by the AI. Decisions move the four KPIs; safety is weighted double; any
+          safety-critical choice caps the score at 45 and the verdict at &quot;Not yet competent&quot;. A trainer approves every result.
+        </p>
+      </div>
+      <Card className="p-6">
+        <h3 className="font-medium">Starting values</h3>
+        <div className="mt-4 grid gap-6 sm:grid-cols-2">
+          {KPI_KEYS.map((k) => (
+            <div key={k}>
+              <div className="flex justify-between text-[13px]">
+                <span className="font-medium">{t(k)}</span>
+                <span className="font-mono">{scenario.kpis[k]}</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={scenario.kpis[k]}
+                onChange={(e) => updateScenario(scenario.id, { kpis: { ...scenario.kpis, [k]: Number(e.target.value) } })}
+                className="mt-2 w-full"
+                style={{ accentColor: KPI_COLOR[k] }}
+              />
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="overflow-hidden">
+        <div className="border-b border-line px-6 py-4">
+          <h3 className="font-medium">Decision effects</h3>
+        </div>
+        <table className="w-full text-[13px]">
+          <thead className="bg-subtle text-left text-[12px] text-muted">
+            <tr>
+              <th className="px-6 py-2 font-medium">Option</th>
+              {KPI_KEYS.map((k) => (
+                <th key={k} className="w-24 px-2 py-2 text-center font-medium capitalize">
+                  {k}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {decisions.map((d) => (
+              <Fragment key={d.id}>
+                <tr className="border-t border-line bg-bg/50">
+                  <td colSpan={5} className="px-6 py-2 text-[12px] font-semibold text-ink-2">
+                    {d.data.title}
+                  </td>
+                </tr>
+                {(d.data.options ?? []).map((o) => (
+                  <tr key={o.id} className="border-t border-line">
+                    <td className="px-6 py-2.5">
+                      <span className="flex items-center gap-1.5">
+                        {o.safetyCritical && <AlertTriangle size={13} className="shrink-0 text-danger" />}
+                        {o.label}
+                      </span>
+                    </td>
+                    {KPI_KEYS.map((k) => {
+                      const v = o.effects[k] ?? 0;
+                      return (
+                        <td key={k} className={cn("px-2 text-center font-mono", v > 0 && "text-ok", v < 0 && "text-danger", v === 0 && "text-muted")}>
+                          {v > 0 ? `+${v}` : v}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </Fragment>
+            ))}
+            {decisions.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-6 py-8 text-center text-muted">
+                  No decision blocks yet.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card className="p-5">
+          <div className="text-[12px] font-medium uppercase tracking-wide text-muted">Safety gate</div>
+          <div className="mt-2 text-2xl font-semibold">{critical.length}</div>
+          <p className="text-[13px] text-muted">safety-critical options. Choosing one caps the score at 45.</p>
+        </Card>
+        <Card className="p-5">
+          <div className="text-[12px] font-medium uppercase tracking-wide text-muted">Verdict bands</div>
+          <p className="mt-2 text-[13px] leading-relaxed">
+            <b>Strong</b> 80+ · <b>Competent</b> 60–79 · <b>Not yet competent</b> under 60
+          </p>
+        </Card>
+        <Card className="p-5">
+          <div className="text-[12px] font-medium uppercase tracking-wide text-muted">Human review</div>
+          <p className="mt-2 text-[13px] leading-relaxed">Scores stay &quot;Provisional&quot; until a trainer approves them in Results.</p>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+// --------------------------------------------------------------- Details
+const CATS: Category[] = ["Safety", "Quality", "Lean", "Human factors", "Ergonomics"];
+const ARTS: Art[] = ["line", "warehouse", "cobot", "mezzanine", "lab", "packing"];
+
+export function DetailsTab({ scenario }: { scenario: Scenario }) {
+  const updateScenario = useStore((s) => s.updateScenario);
+  const set = (patch: Partial<Scenario>) => updateScenario(scenario.id, patch);
+  return (
+    <div className="mx-auto grid max-w-5xl gap-6 p-8 lg:grid-cols-[1fr_320px]">
+      <Card className="space-y-4 p-6">
+        <Field label="Title">
+          <Input value={scenario.title} onChange={(e) => set({ title: e.target.value })} />
+        </Field>
+        <Field label="Summary" hint="Shown on the library card.">
+          <Textarea rows={2} value={scenario.summary} onChange={(e) => set({ summary: e.target.value })} />
+        </Field>
+        <Field label="Briefing" hint="What the learner reads before starting. Also given to every AI character as context.">
+          <Textarea rows={5} value={scenario.briefing} onChange={(e) => set({ briefing: e.target.value })} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Category">
+            <select value={scenario.category} onChange={(e) => set({ category: e.target.value as Category })} className="h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-3 text-sm">
+              {CATS.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Minutes">
+            <Input type="number" min={3} max={90} value={scenario.minutes} onChange={(e) => set({ minutes: Number(e.target.value) })} />
+          </Field>
+          <Field label="Level">
+            <select value={scenario.level} onChange={(e) => set({ level: Number(e.target.value) as 1 | 2 | 3 })} className="h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-3 text-sm">
+              <option value={1}>1 · Foundation</option>
+              <option value={2}>2 · Intermediate</option>
+              <option value={3}>3 · Advanced</option>
+            </select>
+          </Field>
+        </div>
+        <Field label="Factor codes (WP2 database)" hint="Comma separated, e.g. HF-03, SAF-12">
+          <Input value={scenario.factors.join(", ")} onChange={(e) => set({ factors: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} />
+        </Field>
+      </Card>
+      <Card className="h-fit space-y-3 p-5">
+        <div className="text-[13px] font-medium text-ink-2">Cover illustration</div>
+        <div className="grid grid-cols-2 gap-2">
+          {ARTS.map((a) => (
+            <button
+              key={a}
+              onClick={() => set({ art: a })}
+              className={cn("overflow-hidden rounded-xl border-2", scenario.art === a ? "border-brand" : "border-transparent")}
+            >
+              <FactoryArt art={a} className="block aspect-[16/9] w-full" />
+            </button>
+          ))}
+        </div>
+        <p className="text-[12px] text-muted">Hand-drawn illustrations, not AI images.</p>
+      </Card>
+    </div>
+  );
+}

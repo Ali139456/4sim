@@ -1,0 +1,20 @@
+import { NextResponse } from "next/server";
+import Anthropic from "@anthropic-ai/sdk";
+import { agentReply, aiConfigured, type AgentReplyInput } from "@/lib/ai/server";
+
+export const maxDuration = 60;
+
+export async function POST(req: Request) {
+  if (!aiConfigured()) return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  try {
+    const body = (await req.json()) as AgentReplyInput;
+    const text = await agentReply(body);
+    return NextResponse.json({ text });
+  } catch (err) {
+    if (err instanceof Anthropic.RateLimitError)
+      return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+    if (err instanceof Anthropic.APIError)
+      return NextResponse.json({ error: "ai_error", detail: err.message }, { status: 502 });
+    return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  }
+}

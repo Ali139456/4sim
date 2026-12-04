@@ -1,0 +1,163 @@
+// Core domain model for 4SiM.
+//
+// Hierarchy (the fix for the old beta, where agents sat above scenarios):
+//   Scenario
+//     ├─ cast[]      → which agents appear in THIS scenario, with a per-scenario persona layer
+//     ├─ kpis        → starting values of Production / Quality / Safety / Morale
+//     ├─ nodes[]     → blocks on the canvas (message, agent line, decision, question, condition, end)
+//     └─ edges[]     → links between blocks
+//   Agent            → reusable base character (identity, personality, rules, knowledge)
+//   KnowledgeDoc     → uploaded documents (SOPs, ISO standards) linked to agents
+//   Run              → one learner playing one scenario
+
+export type Role = "learner" | "educator" | "researcher" | "admin";
+
+export type KpiKey = "production" | "quality" | "safety" | "morale";
+export type Kpis = Record<KpiKey, number>;
+export type KpiDelta = Partial<Record<KpiKey, number>>;
+
+export const KPI_KEYS: KpiKey[] = ["production", "quality", "safety", "morale"];
+
+export type Lang = "en" | "fi" | "el" | "it" | "sr";
+
+export interface Agent {
+  id: string;
+  name: string;
+  title: string; // job role, e.g. "Line Manager"
+  color: string; // avatar colour
+  background: string;
+  traits: string[];
+  speakingStyle: string;
+  rules: string[]; // standing behaviour rules, true in every scenario
+  redLines: string[]; // things the agent must never say or do
+  knowledgeIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Per-scenario layer on top of an agent's base personality. */
+export interface CastMember {
+  agentId: string;
+  roleInScenario: string; // e.g. "Pushes to restart the line"
+  goal: string;
+  mood: number; // 0 calm → 100 stressed
+  rules: string[]; // "if … then …" rules that only apply in this scenario
+  hidden: string; // what this character knows but won't say unless asked well
+  knowledgeIds: string[]; // extra documents for this scenario only
+}
+
+export type BlockType =
+  | "start"
+  | "message"
+  | "agent"
+  | "decision"
+  | "question"
+  | "condition"
+  | "end";
+
+export interface DecisionOption {
+  id: string; // also used as the source handle id on the canvas
+  label: string;
+  effects: KpiDelta;
+  safetyCritical?: boolean; // choosing this breaks a safety-critical rule
+  feedback?: string; // shown in the debrief
+}
+
+export interface BlockData {
+  title?: string;
+  text?: string; // narration, prompt or scripted line
+  agentId?: string; // speaker for agent / question blocks
+  intent?: string; // for AI-voiced agent lines: what the agent wants to say
+  options?: DecisionOption[]; // decision blocks
+  kpi?: KpiKey; // condition blocks
+  op?: "<" | ">=";
+  value?: number;
+  outcome?: "success" | "partial" | "fail"; // end blocks
+  rubric?: string; // question blocks: what a good answer contains
+  mustMention?: string[]; // question blocks
+  [key: string]: unknown;
+}
+
+export interface Block {
+  id: string;
+  type: BlockType;
+  position: { x: number; y: number };
+  data: BlockData;
+}
+
+export interface Link {
+  id: string;
+  source: string;
+  target: string;
+  sourceHandle?: string | null;
+  label?: string;
+}
+
+export type ScenarioStatus = "draft" | "published";
+export type Category = "Safety" | "Quality" | "Lean" | "Human factors" | "Ergonomics";
+export type Art = "line" | "warehouse" | "cobot" | "mezzanine" | "lab" | "packing";
+
+export interface Scenario {
+  id: string;
+  title: string;
+  summary: string;
+  briefing: string;
+  category: Category;
+  art: Art;
+  minutes: number;
+  level: 1 | 2 | 3;
+  status: ScenarioStatus;
+  kpis: Kpis;
+  cast: CastMember[];
+  nodes: Block[];
+  edges: Link[];
+  factors: string[]; // factor codes from the WP2 database
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface KnowledgeDoc {
+  id: string;
+  title: string;
+  kind: "SOP" | "Standard" | "Incident report" | "Manual" | "Note";
+  content: string;
+  approved: boolean;
+  createdAt: string;
+}
+
+export type RunEvent =
+  | { kind: "narration"; blockId: string; text: string; at: string }
+  | { kind: "agent"; blockId?: string; agentId: string; text: string; at: string; ai: boolean }
+  | { kind: "learner"; blockId?: string; text: string; to?: string; at: string }
+  | {
+      kind: "decision";
+      blockId: string;
+      optionId: string;
+      label: string;
+      effects: KpiDelta;
+      safetyCritical?: boolean;
+      at: string;
+    }
+  | { kind: "system"; text: string; at: string };
+
+export interface Run {
+  id: string;
+  scenarioId: string;
+  learner: string;
+  startedAt: string;
+  finishedAt?: string;
+  kpis: Kpis;
+  events: RunEvent[];
+  currentBlockId: string | null;
+  outcome?: "success" | "partial" | "fail";
+  score?: number; // 0–100, rule-based
+  safetyGate?: boolean; // true = a safety-critical choice was made
+  status: "in_progress" | "completed";
+  review: "pending" | "approved";
+}
+
+export interface Session {
+  name: string;
+  email: string;
+  role: Role;
+}

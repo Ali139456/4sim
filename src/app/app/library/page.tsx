@@ -1,0 +1,190 @@
+"use client";
+
+import Link from "next/link";
+import { Suspense, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Copy, LayoutGrid, Pencil, Play, Search, Sparkles, Trash2, X } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { useT } from "@/lib/i18n";
+import type { Category } from "@/lib/types";
+import { Avatar, Badge, Button, Card, Empty, IconButton, Input, PageHeader, cn } from "@/components/ui";
+import { FactoryArt } from "@/components/FactoryArt";
+
+const CATS: (Category | "All")[] = ["All", "Safety", "Quality", "Lean", "Human factors", "Ergonomics"];
+
+export default function LibraryPage() {
+  return (
+    <Suspense>
+      <Library />
+    </Suspense>
+  );
+}
+
+function Library() {
+  const session = useStore((s) => s.session)!;
+  const scenarios = useStore((s) => s.scenarios);
+  const agents = useStore((s) => s.agents);
+  const createScenario = useStore((s) => s.createScenario);
+  const duplicateScenario = useStore((s) => s.duplicateScenario);
+  const deleteScenario = useStore((s) => s.deleteScenario);
+  const t = useT();
+  const router = useRouter();
+  const params = useSearchParams();
+  const staff = session.role === "educator" || session.role === "admin";
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState<Category | "All">("All");
+  const [status, setStatus] = useState<"all" | "published" | "draft">("all");
+  const showNew = staff && params.get("new") === "1";
+
+  const list = useMemo(
+    () =>
+      scenarios
+        .filter((s) => staff || s.status === "published")
+        .filter((s) => cat === "All" || s.category === cat)
+        .filter((s) => status === "all" || s.status === status)
+        .filter((s) => `${s.title} ${s.summary}`.toLowerCase().includes(q.toLowerCase())),
+    [scenarios, staff, cat, status, q],
+  );
+
+  function startNew(withAi: boolean) {
+    const s = createScenario();
+    router.push(`/app/builder/${s.id}${withAi ? "?cobuild=1" : ""}`);
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={t("library")}
+        subtitle={staff ? "All simulations. Drafts are only visible to educators." : "Pick a simulation to play."}
+        actions={
+          staff && (
+            <Button variant="ai" onClick={() => router.push("/app/library?new=1")}>
+              <Sparkles size={16} /> {t("newSimulation")}
+            </Button>
+          )
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full max-w-xs">
+          <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`${t("search")}…`} className="pl-9" />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {CATS.map((c) => (
+            <button
+              key={c}
+              onClick={() => setCat(c)}
+              className={cn(
+                "h-8 rounded-full border px-3 text-[13px] transition-colors",
+                cat === c ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-line-strong",
+              )}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+        {staff && (
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value as typeof status)}
+            className="ml-auto h-8 rounded-lg border border-line bg-surface px-2 text-[13px]"
+          >
+            <option value="all">All statuses</option>
+            <option value="published">{t("published")}</option>
+            <option value="draft">{t("draft")}</option>
+          </select>
+        )}
+      </div>
+
+      {list.length === 0 ? (
+        <Empty icon={<LayoutGrid size={28} />} title="No simulations match" text="Try another filter or create a new simulation." />
+      ) : (
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {list.map((s) => (
+            <Card key={s.id} className="group flex flex-col overflow-hidden transition-shadow hover:shadow-lg hover:shadow-black/5">
+              <div className="relative h-40">
+                <FactoryArt art={s.art} className="absolute inset-0 h-full w-full" />
+                <div className="absolute top-3 left-3 flex gap-1.5">
+                  <Badge className="bg-white/90 text-ink">{s.category}</Badge>
+                  {staff && <Badge tone={s.status === "published" ? "ok" : "warn"}>{s.status === "published" ? t("published") : t("draft")}</Badge>}
+                </div>
+                <div className="absolute right-3 bottom-3 rounded-md bg-black/50 px-2 py-0.5 text-[12px] text-white backdrop-blur">
+                  {s.minutes} min · Level {s.level}
+                </div>
+              </div>
+              <div className="flex flex-1 flex-col p-4">
+                <h3 className="font-semibold">{s.title}</h3>
+                <p className="mt-1 line-clamp-2 flex-1 text-[13px] text-muted">{s.summary || "No summary yet."}</p>
+                <div className="mt-4 flex items-center justify-between">
+                  <div className="flex -space-x-1.5">
+                    {s.cast.slice(0, 5).map((c) => (
+                      <Avatar key={c.agentId} agent={agents.find((a) => a.id === c.agentId)} size={26} ring />
+                    ))}
+                    {s.cast.length === 0 && <span className="text-[12px] text-muted">No cast yet</span>}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {staff && (
+                      <>
+                        <IconButton label="Duplicate" onClick={() => duplicateScenario(s.id)}>
+                          <Copy size={15} />
+                        </IconButton>
+                        <IconButton
+                          label="Delete"
+                          onClick={() => confirm(`Delete "${s.title}"?`) && deleteScenario(s.id)}
+                          className="hover:text-danger"
+                        >
+                          <Trash2 size={15} />
+                        </IconButton>
+                        <Link href={`/app/builder/${s.id}`}>
+                          <Button size="sm">
+                            <Pencil size={14} /> {t("edit")}
+                          </Button>
+                        </Link>
+                      </>
+                    )}
+                    <Link href={`/app/play/${s.id}`}>
+                      <Button size="sm" variant="primary" disabled={s.nodes.length < 2}>
+                        <Play size={14} /> {t("play")}
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {showNew && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={() => router.push("/app/library")}>
+          <div className="animate-rise w-full max-w-xl rounded-2xl bg-surface p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 className="text-lg font-semibold">{t("newSimulation")}</h2>
+                <p className="text-sm text-muted">How do you want to start?</p>
+              </div>
+              <IconButton label="Close" onClick={() => router.push("/app/library")}>
+                <X size={18} />
+              </IconButton>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <button onClick={() => startNew(true)} className="rounded-xl border border-ai/30 bg-ai-soft p-5 text-left transition hover:border-ai">
+                <Sparkles className="text-ai" size={22} />
+                <div className="mt-3 font-medium">With the Co-Builder</div>
+                <p className="mt-1 text-[13px] text-muted">
+                  Describe the situation or upload an SOP. The AI drafts characters, blocks and links. You verify.
+                </p>
+              </button>
+              <button onClick={() => startNew(false)} className="rounded-xl border border-line p-5 text-left transition hover:border-line-strong">
+                <LayoutGrid className="text-ink-2" size={22} />
+                <div className="mt-3 font-medium">Blank canvas</div>
+                <p className="mt-1 text-[13px] text-muted">Start with an empty flow and add blocks by hand.</p>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

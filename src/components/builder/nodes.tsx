@@ -1,0 +1,110 @@
+"use client";
+
+import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
+import { CircleDot, Flag, GitBranch, HelpCircle, MessageSquare, Split, UserRound, AlertTriangle } from "lucide-react";
+import type { Block, BlockType } from "@/lib/types";
+import { useStore } from "@/lib/store";
+import { Avatar, cn } from "../ui";
+
+export const BLOCK_META: Record<BlockType, { label: string; color: string; icon: typeof MessageSquare; hint: string }> = {
+  start: { label: "Start", color: "#0d1117", icon: CircleDot, hint: "Where the simulation begins" },
+  message: { label: "Narration", color: "#64748b", icon: MessageSquare, hint: "Sets the scene" },
+  agent: { label: "Character line", color: "#0f766e", icon: UserRound, hint: "A cast member speaks (AI-voiced)" },
+  decision: { label: "Decision", color: "#2563eb", icon: GitBranch, hint: "Learner picks an option; KPIs change" },
+  question: { label: "Open question", color: "#6e56cf", icon: HelpCircle, hint: "Learner answers in their own words" },
+  condition: { label: "KPI check", color: "#d97706", icon: Split, hint: "Branches on a KPI value" },
+  end: { label: "End", color: "#dc2626", icon: Flag, hint: "Outcome and debrief" },
+};
+
+export type BlockNode = Node<{ block: Block; issue?: boolean }, "block">;
+
+const handleCls = "!h-3 !w-3 !border-2 !border-surface";
+
+export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
+  const b = data.block;
+  const meta = BLOCK_META[b.type];
+  const Icon = meta.icon;
+  const agent = useStore((s) => s.agents.find((a) => a.id === b.data.agentId));
+
+  return (
+    <div
+      className={cn(
+        "w-[250px] rounded-2xl border bg-surface shadow-sm transition-shadow",
+        selected ? "border-ink shadow-lg ring-2 ring-ink/10" : "border-line hover:shadow-md",
+        b.type === "start" && "w-[150px]",
+      )}
+    >
+      {b.type !== "start" && <Handle type="target" position={Position.Left} className={handleCls} style={{ background: meta.color }} />}
+
+      <div className="flex items-center gap-2 px-3.5 pt-3">
+        <span className="flex h-6 w-6 items-center justify-center rounded-md text-white" style={{ background: meta.color }}>
+          <Icon size={13} strokeWidth={2.2} />
+        </span>
+        <span className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: meta.color }}>
+          {meta.label}
+        </span>
+        {data.issue && <AlertTriangle size={13} className="ml-auto text-warn" />}
+      </div>
+
+      <div className="px-3.5 pt-1.5 pb-3">
+        <div className="text-[14px] font-medium leading-snug text-ink">{b.data.title || meta.label}</div>
+
+        {(b.type === "agent" || b.type === "question") && (
+          <div className="mt-2 flex items-center gap-2">
+            <Avatar agent={agent} size={22} />
+            <span className="truncate text-[12px] text-ink-2">{agent ? agent.name : "No speaker"}</span>
+          </div>
+        )}
+
+        {b.data.text && b.type !== "start" && (
+          <p className="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-muted">{b.data.text}</p>
+        )}
+
+        {b.type === "condition" && (
+          <div className="mt-2 rounded-lg bg-subtle px-2.5 py-1.5 font-mono text-[12px] text-ink-2">
+            {b.data.kpi ?? "production"} {b.data.op ?? "<"} {b.data.value ?? 50}
+          </div>
+        )}
+
+        {b.type === "end" && (
+          <span
+            className={cn(
+              "mt-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium",
+              b.data.outcome === "success" ? "bg-ok-soft text-ok" : b.data.outcome === "fail" ? "bg-danger-soft text-danger" : "bg-warn-soft text-warn",
+            )}
+          >
+            {b.data.outcome ?? "partial"}
+          </span>
+        )}
+      </div>
+
+      {b.type === "decision" && (
+        <div className="border-t border-line">
+          {(b.data.options ?? []).map((o) => (
+            <div key={o.id} className="relative flex items-center gap-2 border-b border-line px-3.5 py-2 last:border-b-0 last:rounded-b-2xl">
+              {o.safetyCritical && <AlertTriangle size={12} className="shrink-0 text-danger" />}
+              <span className="line-clamp-2 text-[12px] text-ink-2">{o.label || "Option"}</span>
+              <Handle type="source" id={o.id} position={Position.Right} className={handleCls} style={{ background: meta.color, top: "50%" }} />
+            </div>
+          ))}
+          {(b.data.options ?? []).length === 0 && <div className="px-3.5 py-2 text-[12px] text-muted">Add options in the inspector</div>}
+        </div>
+      )}
+
+      {b.type === "condition" && (
+        <>
+          <Handle type="source" id="yes" position={Position.Right} className={handleCls} style={{ background: "#059669", top: "38%" }} />
+          <Handle type="source" id="no" position={Position.Right} className={handleCls} style={{ background: "#dc2626", top: "72%" }} />
+          <span className="absolute top-[38%] -right-8 -translate-y-1/2 text-[10px] font-semibold text-ok">YES</span>
+          <span className="absolute top-[72%] -right-7 -translate-y-1/2 text-[10px] font-semibold text-danger">NO</span>
+        </>
+      )}
+
+      {b.type !== "decision" && b.type !== "condition" && b.type !== "end" && (
+        <Handle type="source" position={Position.Right} className={handleCls} style={{ background: meta.color }} />
+      )}
+    </div>
+  );
+}
+
+export const nodeTypes = { block: BlockNodeView };

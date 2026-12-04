@@ -1,0 +1,189 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+/* ------------------------------------------------------------------
+   4SiM design tokens
+   Light, calm surfaces; a dark ink rail; one brand colour (deep teal);
+   violet reserved for anything the AI does; four fixed KPI colours.
+------------------------------------------------------------------- */
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --subtle: #f0f2f5;
+  --line: #e3e6eb;
+  --line-strong: #c9ced6;
+
+  --ink: #0d1117;
+  --ink-2: #353c48;
+  --muted: #667085;
+
+  --rail: #0b1015;
+  --rail-2: #151c24;
+  --rail-ink: #c7ced8;
+
+  --brand: #0f766e;
+  --brand-strong: #0b5f58;
+  --brand-soft: #e3f3f0;
+
+  --ai: #6e56cf;
+  --ai-soft: #f0edfc;
+
+  --warn: #b45309;
+  --warn-soft: #fef3e2;
+  --danger: #c2352b;
+  --danger-soft: #fdecea;
+  --ok: #15803d;
+  --ok-soft: #e7f6ec;
+
+  --kpi-production: #2563eb;
+  --kpi-quality: #7c3aed;
+  --kpi-safety: #059669;
+  --kpi-morale: #d97706;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-rail: var(--rail);
+  --color-rail-2: var(--rail-2);
+  --color-rail-ink: var(--rail-ink);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-ai: var(--ai);
+  --color-ai-soft: var(--ai-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-production: var(--kpi-production);
+  --color-quality: var(--kpi-quality);
+  --color-safety: var(--kpi-safety);
+  --color-morale: var(--kpi-morale);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "ss01", "cv11";
+}
+
+::selection {
+  background: var(--brand-soft);
+}
+
+/* Thin, quiet scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* Focus ring used everywhere */
+.focus-ring:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Subtle dotted canvas background used outside React Flow too */
+.dot-grid {
+  background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* React Flow tweaks */
+.react-flow__handle {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  background: var(--line-strong);
+}
+.react-flow__handle:hover {
+  background: var(--brand);
+}
+.react-flow__edge-path {
+  stroke: #9aa3b0;
+  stroke-width: 1.6;
+}
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--brand);
+}
+.react-flow__controls {
+  box-shadow: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.react-flow__controls-button {
+  border-bottom: 1px solid var(--line);
+}
+.react-flow__minimap {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.react-flow__attribution {
+  display: none;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-rise {
+  animation: rise 0.28s ease-out both;
+}
+
+@keyframes pulse-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+.typing span {
+  animation: pulse-dot 1.2s infinite;
+}
+.typing span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.typing span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

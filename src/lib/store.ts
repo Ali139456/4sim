@@ -1,0 +1,171 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { create } from "zustand";
+import { persist, createJSONStorage } from "zustand/middleware";
+import { nanoid } from "nanoid";
+import type { Agent, KnowledgeDoc, Lang, Run, Scenario, Session } from "./types";
+import { seedAgents, seedKnowledge, seedScenarios } from "./seed";
+
+const now = () => new Date().toISOString();
+
+interface State {
+  session: Session | null;
+  lang: Lang;
+  scenarios: Scenario[];
+  agents: Agent[];
+  knowledge: KnowledgeDoc[];
+  runs: Run[];
+
+  signIn: (s: Session) => void;
+  signOut: () => void;
+  setLang: (l: Lang) => void;
+
+  createScenario: (partial?: Partial<Scenario>) => Scenario;
+  updateScenario: (id: string, patch: Partial<Scenario> | ((s: Scenario) => Scenario)) => void;
+  deleteScenario: (id: string) => void;
+  duplicateScenario: (id: string) => Scenario | null;
+
+  createAgent: (partial?: Partial<Agent>) => Agent;
+  updateAgent: (id: string, patch: Partial<Agent>) => void;
+  deleteAgent: (id: string) => void;
+
+  addDoc: (doc: Omit<KnowledgeDoc, "id" | "createdAt">) => KnowledgeDoc;
+  updateDoc: (id: string, patch: Partial<KnowledgeDoc>) => void;
+  deleteDoc: (id: string) => void;
+
+  saveRun: (run: Run) => void;
+  updateRun: (id: string, patch: Partial<Run>) => void;
+
+  /** Replace everything with data loaded from Supabase. */
+  hydrateFromRemote: (data: Partial<Pick<State, "scenarios" | "agents" | "knowledge" | "runs">>) => void;
+  resetDemo: () => void;
+}
+
+export const useStore = create<State>()(
+  persist(
+    (set, get) => ({
+      session: null,
+      lang: "en",
+      scenarios: seedScenarios,
+      agents: seedAgents,
+      knowledge: seedKnowledge,
+      runs: [],
+
+      signIn: (session) => set({ session }),
+      signOut: () => set({ session: null }),
+      setLang: (lang) => set({ lang }),
+
+      createScenario: (partial) => {
+        const s: Scenario = {
+          id: `sc-${nanoid(8)}`,
+          title: "Untitled simulation",
+          summary: "",
+          briefing: "",
+          category: "Safety",
+          art: "line",
+          minutes: 15,
+          level: 1,
+          status: "draft",
+          kpis: { production: 70, quality: 70, safety: 70, morale: 70 },
+          cast: [],
+          nodes: [{ id: "s", type: "start", position: { x: 0, y: 120 }, data: { title: "Start" } }],
+          edges: [],
+          factors: [],
+          createdAt: now(),
+          updatedAt: now(),
+          ...partial,
+        };
+        set({ scenarios: [s, ...get().scenarios] });
+        return s;
+      },
+      updateScenario: (id, patch) =>
+        set({
+          scenarios: get().scenarios.map((s) => {
+            if (s.id !== id) return s;
+            const next = typeof patch === "function" ? patch(s) : { ...s, ...patch };
+            return { ...next, updatedAt: now() };
+          }),
+        }),
+      deleteScenario: (id) => set({ scenarios: get().scenarios.filter((s) => s.id !== id) }),
+      duplicateScenario: (id) => {
+        const src = get().scenarios.find((s) => s.id === id);
+        if (!src) return null;
+        const copy: Scenario = {
+          ...structuredClone(src),
+          id: `sc-${nanoid(8)}`,
+          title: `${src.title} (copy)`,
+          status: "draft",
+          createdAt: now(),
+          updatedAt: now(),
+        };
+        set({ scenarios: [copy, ...get().scenarios] });
+        return copy;
+      },
+
+      createAgent: (partial) => {
+        const a: Agent = {
+          id: `ag-${nanoid(8)}`,
+          name: "New character",
+          title: "Role",
+          color: "#475569",
+          background: "",
+          traits: [],
+          speakingStyle: "",
+          rules: [],
+          redLines: [],
+          knowledgeIds: [],
+          createdAt: now(),
+          updatedAt: now(),
+          ...partial,
+        };
+        set({ agents: [...get().agents, a] });
+        return a;
+      },
+      updateAgent: (id, patch) =>
+        set({ agents: get().agents.map((a) => (a.id === id ? { ...a, ...patch, updatedAt: now() } : a)) }),
+      deleteAgent: (id) =>
+        set({
+          agents: get().agents.filter((a) => a.id !== id),
+          scenarios: get().scenarios.map((s) => ({ ...s, cast: s.cast.filter((c) => c.agentId !== id) })),
+        }),
+
+      addDoc: (doc) => {
+        const d: KnowledgeDoc = { ...doc, id: `kb-${nanoid(8)}`, createdAt: now() };
+        set({ knowledge: [d, ...get().knowledge] });
+        return d;
+      },
+      updateDoc: (id, patch) => set({ knowledge: get().knowledge.map((d) => (d.id === id ? { ...d, ...patch } : d)) }),
+      deleteDoc: (id) =>
+        set({
+          knowledge: get().knowledge.filter((d) => d.id !== id),
+          agents: get().agents.map((a) => ({ ...a, knowledgeIds: a.knowledgeIds.filter((k) => k !== id) })),
+        }),
+
+      saveRun: (run) => {
+        const exists = get().runs.some((r) => r.id === run.id);
+        set({ runs: exists ? get().runs.map((r) => (r.id === run.id ? run : r)) : [run, ...get().runs] });
+      },
+      updateRun: (id, patch) => set({ runs: get().runs.map((r) => (r.id === id ? { ...r, ...patch } : r)) }),
+
+      hydrateFromRemote: (data) => set((s) => ({ ...s, ...data })),
+      resetDemo: () => set({ scenarios: seedScenarios, agents: seedAgents, knowledge: seedKnowledge, runs: [] }),
+    }),
+    {
+      name: "4sim-store-v1",
+      storage: createJSONStorage(() => localStorage),
+      version: 1,
+    },
+  ),
+);
+
+/** Wait for the persisted store to load before rendering data-dependent UI. */
+export function useHydrated() {
+  const [h, setH] = useState(false);
+  useEffect(() => {
+    const unsub = useStore.persist.onFinishHydration(() => setH(true));
+    if (useStore.persist.hasHydrated()) setH(true);
+    return unsub;
+  }, []);
+  return h;
+}
