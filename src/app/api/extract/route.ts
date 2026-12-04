@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { guard } from "@/lib/guard";
 
 export const runtime = "nodejs";
 
@@ -7,6 +8,8 @@ const MAX_CHARS = 100_000;
 
 /** Pull plain text out of an uploaded PDF, Word or text file for the knowledge base. */
 export async function POST(req: Request) {
+  const refused = await guard(req, { name: "extract", perMinute: 10, maxBytes: 4.5 * 1024 * 1024, staffOnly: true });
+  if (refused) return refused;
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "No file was sent." }, { status: 400 });

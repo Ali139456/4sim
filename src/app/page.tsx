@@ -19,13 +19,15 @@ const DEMO: { role: Role; name: string; email: string; title: string; text: stri
   { role: "admin", name: "Platform Admin", email: "admin@4sim.demo", title: "Admin", text: "Everything plus settings", icon: ShieldCheck, tone: "amber" },
 ];
 
+// Set NEXT_PUBLIC_DEMO_MODE=off in production to remove the shared demo logins.
+const DEMO_ON = process.env.NEXT_PUBLIC_DEMO_MODE !== "off";
+
 export default function LoginPage() {
   const hydrated = useHydrated();
   const session = useStore((s) => s.session);
   const signIn = useStore((s) => s.signIn);
   const router = useRouter();
   const { theme, toggle } = useTheme();
-  const [role, setRole] = useState<Role>("educator");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -38,7 +40,6 @@ export default function LoginPage() {
   }, [hydrated, session, router]);
 
   function fill(r: (typeof DEMO)[number]) {
-    setRole(r.role);
     setEmail(r.email);
     setPassword(DEMO_PASSWORD);
     setMode("signin");
@@ -49,7 +50,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     const demo = DEMO.find((d) => d.email === email.trim().toLowerCase());
-    if (demo && mode === "signin") {
+    if (demo && mode === "signin" && DEMO_ON) {
       if (password !== DEMO_PASSWORD) return setError("Wrong password for the demo account.");
       signIn({ name: demo.name, email: demo.email, role: demo.role });
       router.replace("/app");
@@ -62,12 +63,12 @@ export default function LoginPage() {
       const res =
         mode === "signin"
           ? await db.auth.signInWithPassword({ email, password })
-          : await db.auth.signUp({ email, password, options: { data: { role, full_name: email.split("@")[0] } } });
+          : await db.auth.signUp({ email, password, options: { data: { full_name: email.split("@")[0] } } });
       if (res.error) throw res.error;
       const user = res.data.user;
       if (!user) throw new Error("Check your email to confirm the account, then sign in.");
       const { data: profile } = await db.from("profiles").select("full_name, role").eq("id", user.id).maybeSingle();
-      signIn({ name: profile?.full_name ?? email.split("@")[0], email, role: (profile?.role as Role) ?? role });
+      signIn({ name: profile?.full_name ?? email.split("@")[0], email, role: (profile?.role as Role) ?? "learner" });
       router.replace("/app");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-in failed.");
@@ -119,7 +120,7 @@ export default function LoginPage() {
             <span className="text-lg font-semibold">4SiM</span>
           </div>
           <h2 className="text-[26px] font-semibold tracking-tight">{mode === "signin" ? "Sign in to 4SiM" : "Create an account"}</h2>
-          <p className="mt-1 text-[14px] text-muted">Pick a demo account below, or use your own email.</p>
+          <p className="mt-1 text-[14px] text-muted">{DEMO_ON ? "Pick a demo account below, or use your own email." : "Use your university email."}</p>
 
           <form onSubmit={submit} className="mt-6 space-y-3.5">
             <Field label="Email">
@@ -129,19 +130,11 @@ export default function LoginPage() {
               <Input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
             </Field>
             {mode === "signup" && (
-              <Field label="Role">
-                <select value={role} onChange={(e) => setRole(e.target.value as Role)} className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm">
-                  {DEMO.map((d) => (
-                    <option key={d.role} value={d.role}>
-                      {d.title}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <p className="rounded-lg bg-subtle px-3 py-2 text-[12.5px] text-muted">New accounts start as learners. An admin gives educator, researcher or admin access.</p>
             )}
             {error && <p className="text-[13px] text-danger">{error}</p>}
             <Button variant="primary" size="lg" className="w-full" disabled={busy}>
-              {mode === "signin" ? "Sign in" : `Create ${role} account`} <ArrowRight size={16} />
+              {mode === "signin" ? "Sign in" : "Create account"} <ArrowRight size={16} />
             </Button>
             {supabaseEnabled && (
               <button type="button" className="text-[13px] text-brand hover:underline" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
@@ -150,6 +143,7 @@ export default function LoginPage() {
             )}
           </form>
 
+          {DEMO_ON && (
           <div className="mt-7 rounded-xl border border-line bg-surface">
             <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
               <span className="text-[13px] font-medium">Demo accounts</span>
@@ -193,6 +187,7 @@ export default function LoginPage() {
               })}
             </div>
           </div>
+          )}
         </div>
       </section>
     </div>

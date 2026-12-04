@@ -1,5 +1,7 @@
 "use client";
 
+import { supabase } from "@/lib/supabase/client";
+
 import { nanoid } from "nanoid";
 import type { Agent, Block, CastMember, KnowledgeDoc, Kpis, Lang, Link, Run, Scenario } from "../types";
 import { autoLayout } from "../engine";
@@ -82,7 +84,7 @@ export async function getAgentLine(args: {
   try {
     const res = await fetch("/api/ai/agent", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...(await authHeader()) },
       body: JSON.stringify(payload),
     });
     if (!res.ok) return { text: fallbackText, ai: false };
@@ -134,7 +136,7 @@ export async function runCoBuilder(args: {
   if (status.configured) {
     const res = await fetch("/api/ai/cobuild", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...(await authHeader()) },
       body: JSON.stringify({
         instruction: args.instruction,
         documentText: args.documentText,
@@ -296,4 +298,12 @@ function offlineDraft(instruction: string, agents: Agent[], doc?: string): Omit<
     ],
   };
   return draftToScenario(d, agents);
+}
+
+/** Supabase sign-in token for the API routes, when the user has a real account. */
+export async function authHeader(): Promise<Record<string, string>> {
+  const db = supabase();
+  if (!db) return {};
+  const { data } = await db.auth.getSession();
+  return data.session ? { authorization: `Bearer ${data.session.access_token}` } : {};
 }

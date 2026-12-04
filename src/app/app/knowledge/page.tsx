@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { BookOpen, Check, FileText, FileUp, Loader2, Plus, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { authHeader } from "@/lib/ai/client";
 import { useT } from "@/lib/i18n";
 import type { Agent, KnowledgeDoc } from "@/lib/types";
 import { Avatar, Badge, Button, Card, Empty, Field, IconButton, IconTile, Input, PageHeader, Textarea, cn } from "@/components/ui";
@@ -163,9 +164,12 @@ function AddKnowledge({ agents, onClose, onSave }: { agents: Agent[]; onClose: (
     try {
       const body = new FormData();
       body.append("file", f);
-      const res = await fetch("/api/extract", { method: "POST", body });
+      const res = await fetch("/api/extract", { method: "POST", body, headers: await authHeader() });
       const out = await res.json();
-      if (!res.ok) throw new Error(out.error || "This file could not be read.");
+      if (!res.ok)
+        throw new Error(
+          out.error === "rate_limited" ? "Too many uploads in a minute. Wait a moment and try again." : out.error === "staff_only" ? "Only educators and admins can upload files." : out.error === "sign_in_required" || out.error === "invalid_session" ? "Please sign in again, then retry." : out.error || "This file could not be read.",
+        );
       setContent(out.text);
       if (!title.trim()) setTitle(f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "));
       if (/iso|standard|en\s?\d/i.test(f.name)) setKind("Standard");
