@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BarChart3, Download } from "lucide-react";
+import { BarChart3, CheckCircle2, Download, Gauge, ShieldAlert } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { scoreRun } from "@/lib/engine";
 import { KPI_KEYS } from "@/lib/types";
-import { Badge, Button, Card, Empty, PageHeader, cn } from "@/components/ui";
+import { Badge, Button, Card, Empty, IconTile, PageHeader, cn } from "@/components/ui";
 
 export default function ResultsPage() {
   const session = useStore((s) => s.session)!;
@@ -53,6 +53,9 @@ export default function ResultsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        tone="blue"
+        eyebrow="Rule-based scoring"
+        icon={<BarChart3 size={24} />}
         title={learner ? t("myTraining") : t("results")}
         subtitle={researcher ? "Learners are pseudonymised. Export for analysis." : "Scores are rule-based and provisional until a trainer approves them."}
         actions={
@@ -66,13 +69,18 @@ export default function ResultsPage() {
 
       <div className="grid grid-cols-3 gap-4">
         {[
-          { label: "Completed runs", value: list.length },
-          { label: "Average score", value: list.length ? avg : "–" },
-          { label: "Safety gate triggered", value: gated },
+          { label: "Completed runs", value: list.length, tone: "blue", icon: CheckCircle2 },
+          { label: "Average score", value: list.length ? avg : "–", tone: "teal", icon: Gauge },
+          { label: "Safety gate triggered", value: gated, tone: "rose", icon: ShieldAlert },
         ].map((s) => (
-          <Card key={s.label} className="p-5">
-            <div className="text-[13px] text-muted">{s.label}</div>
-            <div className="mt-2 font-mono text-[28px] font-semibold">{s.value}</div>
+          <Card key={s.label} className="flex items-center gap-4 p-5">
+            <IconTile tone={s.tone} size={46}>
+              <s.icon size={22} />
+            </IconTile>
+            <div>
+              <div className="text-[13px] text-muted">{s.label}</div>
+              <div className="font-mono text-[28px] font-semibold leading-tight">{s.value}</div>
+            </div>
           </Card>
         ))}
       </div>
@@ -83,7 +91,7 @@ export default function ResultsPage() {
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={cn("h-8 rounded-full border px-3 text-[13px] capitalize", filter === f ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2")}
+              className={cn("h-8 rounded-full border px-3 text-[13px] capitalize", filter === f ? "border-transparent bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-md shadow-blue-600/20" : "border-line bg-surface text-ink-2")}
             >
               {f === "pending" ? "Awaiting review" : f}
             </button>

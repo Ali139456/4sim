@@ -8,11 +8,11 @@ export const cn = clsx;
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "ai";
 const variants: Record<Variant, string> = {
-  primary: "bg-ink text-white hover:bg-ink-2 shadow-sm",
-  secondary: "bg-surface text-ink border border-line hover:border-line-strong hover:bg-subtle",
+  primary: "btn-primary text-white",
+  secondary: "btn-secondary bg-surface text-ink border border-line hover:border-line-strong hover:bg-subtle",
   ghost: "text-ink-2 hover:bg-subtle",
   danger: "bg-danger text-white hover:opacity-90",
-  ai: "bg-ai text-white hover:opacity-90 shadow-sm",
+  ai: "btn-ai text-white",
 };
 
 export function Button({
@@ -25,7 +25,7 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap",
+        "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-all disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap",
         size === "sm" && "h-8 px-3 text-[13px]",
         size === "md" && "h-10 px-4 text-sm",
         size === "lg" && "h-12 px-5 text-[15px]",
@@ -61,7 +61,7 @@ export function IconButton({
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("rounded-2xl border border-line bg-surface", className)}>{children}</div>;
+  return <div className={cn("card-shadow rounded-2xl border border-line/70 bg-surface", className)}>{children}</div>;
 }
 
 export function Badge({
@@ -178,15 +178,62 @@ export function Empty({ icon, title, text, action }: { icon?: ReactNode; title: 
   );
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+export type BandTone = "teal" | "violet" | "blue" | "amber" | "emerald" | "slate";
+
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+  icon,
+  tone = "teal",
+  eyebrow,
+}: {
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+  icon?: ReactNode;
+  tone?: BandTone;
+  eyebrow?: string;
+}) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-[26px] font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+    <div className={cn("hero-band animate-rise rounded-3xl px-7 py-7 shadow-lg shadow-black/5", `band-${tone}`)}>
+      <div className="flex flex-wrap items-center justify-between gap-5">
+        <div className="flex items-center gap-4">
+          {icon && (
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/30 backdrop-blur">
+              {icon}
+            </span>
+          )}
+          <div>
+            {eyebrow && <p className="text-[12px] font-medium uppercase tracking-wider text-white/70">{eyebrow}</p>}
+            <h1 className="text-[28px] font-semibold tracking-tight">{title}</h1>
+            {subtitle && <p className="mt-1 max-w-2xl text-sm text-white/80">{subtitle}</p>}
+          </div>
+        </div>
+        {actions && <div className="flex items-center gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
+  );
+}
+
+/** Small coloured icon tile. */
+export const TILE: Record<string, string> = {
+  teal: "bg-gradient-to-br from-teal-400 to-cyan-600 text-white shadow-cyan-600/30",
+  violet: "bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-fuchsia-600/30",
+  blue: "bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-blue-600/30",
+  amber: "bg-gradient-to-br from-amber-400 to-orange-600 text-white shadow-orange-600/30",
+  rose: "bg-gradient-to-br from-rose-400 to-pink-600 text-white shadow-pink-600/30",
+  emerald: "bg-gradient-to-br from-emerald-400 to-green-600 text-white shadow-green-600/30",
+};
+
+export function IconTile({ tone, size = 40, children }: { tone: keyof typeof TILE | string; size?: number; children: ReactNode }) {
+  return (
+    <span
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-xl shadow-lg", TILE[tone] ?? TILE.teal)}
+      style={{ width: size, height: size }}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -219,7 +266,7 @@ export function Tabs<T extends string>({
           onClick={() => onChange(it.value)}
           className={cn(
             "h-8 rounded-lg px-3 text-[13px] font-medium transition-colors",
-            value === it.value ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
+            value === it.value ? "bg-surface text-brand-strong shadow-sm ring-1 ring-brand/20" : "text-muted hover:text-ink",
           )}
         >
           {it.label}

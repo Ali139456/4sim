@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Copy, LayoutGrid, Pencil, Play, Search, Sparkles, Trash2, X } from "lucide-react";
+import { Copy, LayoutGrid, LibraryBig, Pencil, Play, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import type { Category } from "@/lib/types";
@@ -54,6 +54,9 @@ function Library() {
   return (
     <div className="space-y-6">
       <PageHeader
+        tone="teal"
+        eyebrow="Simulations"
+        icon={<LibraryBig size={24} />}
         title={t("library")}
         subtitle={staff ? "All simulations. Drafts are only visible to educators." : "Pick a simulation to play."}
         actions={
@@ -77,7 +80,7 @@ function Library() {
               onClick={() => setCat(c)}
               className={cn(
                 "h-8 rounded-full border px-3 text-[13px] transition-colors",
-                cat === c ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-line-strong",
+                cat === c ? "border-transparent bg-gradient-to-r from-teal-600 to-cyan-500 text-white shadow-md shadow-cyan-600/20" : "border-line bg-surface text-ink-2 hover:border-line-strong",
               )}
             >
               {c}

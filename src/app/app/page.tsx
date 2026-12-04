@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, BookOpen, CheckCircle2, Clock, PenTool, Play, Sparkles, Users } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
-import { Badge, Button, Card, Avatar } from "@/components/ui";
+import { Badge, Button, Card, Avatar, IconTile } from "@/components/ui";
 import { Cover } from "@/components/Cover";
 
 export default function HomePage() {
@@ -26,24 +26,29 @@ export default function HomePage() {
 
   const stats = staff
     ? [
-        { label: "Simulations", value: scenarios.length, sub: `${published.length} published`, icon: PenTool },
-        { label: "AI characters", value: agents.length, sub: "reusable across scenarios", icon: Users },
-        { label: "Knowledge docs", value: knowledge.length, sub: `${knowledge.filter((k) => k.approved).length} approved`, icon: BookOpen },
-        { label: "Awaiting review", value: pending.length, sub: "results to approve", icon: CheckCircle2 },
+        { label: "Simulations", value: scenarios.length, sub: `${published.length} published`, icon: PenTool, tone: "teal" },
+        { label: "AI characters", value: agents.length, sub: "reusable across scenarios", icon: Users, tone: "violet" },
+        { label: "Knowledge docs", value: knowledge.length, sub: `${knowledge.filter((k) => k.approved).length} approved`, icon: BookOpen, tone: "amber" },
+        { label: "Awaiting review", value: pending.length, sub: "results to approve", icon: CheckCircle2, tone: "rose" },
       ]
     : [
-        { label: "Available", value: published.length, sub: "simulations", icon: Play },
-        { label: "Completed", value: completed.length, sub: "runs", icon: CheckCircle2 },
-        { label: "Average score", value: avg ?? "–", sub: "rule-based", icon: Sparkles },
-        { label: "Minutes trained", value: completed.reduce((a, r) => a + (scenarios.find((s) => s.id === r.scenarioId)?.minutes ?? 0), 0), sub: "estimated", icon: Clock },
+        { label: "Available", value: published.length, sub: "simulations", icon: Play, tone: "teal" },
+        { label: "Completed", value: completed.length, sub: "runs", icon: CheckCircle2, tone: "emerald" },
+        { label: "Average score", value: avg ?? "–", sub: "rule-based", icon: Sparkles, tone: "violet" },
+        { label: "Minutes trained", value: completed.reduce((a, r) => a + (scenarios.find((s) => s.id === r.scenarioId)?.minutes ?? 0), 0), sub: "estimated", icon: Clock, tone: "amber" },
       ];
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="hero-band band-teal animate-rise flex flex-wrap items-center justify-between gap-4 rounded-3xl px-8 py-8 shadow-lg shadow-cyan-900/10">
         <div>
-          <p className="text-sm text-muted">{t("welcome")},</p>
-          <h1 className="text-[28px] font-semibold tracking-tight">{first}</h1>
+          <p className="text-sm text-white/75">{t("welcome")},</p>
+          <h1 className="text-[32px] font-semibold tracking-tight">{first} 👋</h1>
+          <p className="mt-1 max-w-xl text-sm text-white/80">
+            {staff
+              ? "Build, test and publish multi-character simulations for the factory floor."
+              : "Pick a simulation, make the calls, and get a rule-based debrief."}
+          </p>
         </div>
         {staff ? (
           <Link href="/app/library?new=1">
@@ -67,7 +72,9 @@ export default function HomePage() {
             <Card key={s.label} className="p-5">
               <div className="flex items-center justify-between text-[13px] text-muted">
                 {s.label}
-                <Icon size={16} />
+                <IconTile tone={s.tone} size={36}>
+                  <Icon size={17} />
+                </IconTile>
               </div>
               <div className="mt-3 font-mono text-[30px] font-semibold tabular-nums">{s.value}</div>
               <div className="text-[12px] text-muted">{s.sub}</div>
@@ -159,7 +166,7 @@ export default function HomePage() {
             ].map((s) => (
               <Link key={s.n} href={s.href}>
                 <Card className="h-full p-4 transition-colors hover:border-line-strong">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-[12px] font-semibold text-white">{s.n}</span>
+                  <span className={`flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br text-[13px] font-semibold text-white shadow-md ${["from-teal-400 to-cyan-600", "from-violet-500 to-fuchsia-600", "from-amber-400 to-orange-600", "from-emerald-400 to-green-600"][s.n - 1]}`}>{s.n}</span>
                   <div className="mt-3 text-[14px] font-medium">{s.title}</div>
                   <p className="mt-1 text-[13px] text-muted">{s.text}</p>
                 </Card>

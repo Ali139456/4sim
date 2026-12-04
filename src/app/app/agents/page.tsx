@@ -43,6 +43,9 @@ function Agents() {
   return (
     <div className="space-y-6">
       <PageHeader
+        tone="violet"
+        eyebrow="Cast library"
+        icon={<Users size={24} />}
         title={t("agents")}
         subtitle="Reusable AI characters. Each simulation casts them and adds a scene-specific layer."
         actions={

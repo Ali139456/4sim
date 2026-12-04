@@ -6,13 +6,13 @@ import { FactoryArt } from "./FactoryArt";
 
 // Real photographs (Unsplash License: free to use, no attribution required — credited anyway).
 export const PHOTOS: Record<Art | "hero", { id: string; credit: string; label: string }> = {
-  line: { id: "photo-1777464375799-768774f30542", credit: "Aditi Toys", label: "Production line" },
-  warehouse: { id: "photo-1740914994657-f1cdffdc418e", credit: "Kseniia Ilinykh", label: "Warehouse" },
-  cobot: { id: "photo-1716191299980-a6e8827ba10b", credit: "Homa Appliances", label: "Robot cell" },
+  line: { id: "photo-1567789884554-0b844b597180", credit: "Lenny Kuhne", label: "Production line" },
+  warehouse: { id: "photo-1761195696590-3490ea770aa1", credit: "Trans Russia", label: "Warehouse" },
+  cobot: { id: "photo-1606206873764-fd15e242df52", credit: "Testalize.me", label: "Robot cell" },
   mezzanine: { id: "photo-1593313637552-29c2c0dacd35", credit: "Jeriden Villegas", label: "Work at height" },
-  lab: { id: "photo-1764835711461-117d67799a7d", credit: "xing bowen", label: "Quality lab" },
-  packing: { id: "photo-1786026632781-5d580ee117c6", credit: "GB The Green Brand", label: "Packing" },
-  hero: { id: "photo-1764185800646-f75f7e16e465", credit: "MGR P", label: "Factory floor" },
+  lab: { id: "photo-1587845323226-bad89242c735", credit: "Laura Ockel", label: "Quality lab" },
+  packing: { id: "photo-1716191300038-28ba994616a1", credit: "Homa Appliances", label: "Packing" },
+  hero: { id: "photo-1700726783633-23c0c6383b00", credit: "Hyundai Motor Group", label: "Smart factory" },
 };
 
 export const photoUrl = (key: Art | "hero", w = 1200) =>

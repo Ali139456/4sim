@@ -5,9 +5,10 @@ import { BookOpen, Check, FileUp, Plus, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import type { KnowledgeDoc } from "@/lib/types";
-import { Avatar, Badge, Button, Card, Empty, Field, IconButton, Input, PageHeader, Textarea, cn } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Empty, Field, IconButton, IconTile, Input, PageHeader, Textarea, cn } from "@/components/ui";
 
 const KINDS: KnowledgeDoc["kind"][] = ["SOP", "Standard", "Incident report", "Manual", "Note"];
+const KIND_TONE: Record<string, string> = { SOP: "teal", Standard: "blue", "Incident report": "rose", Manual: "amber", Note: "violet" };
 
 export default function KnowledgePage() {
   const knowledge = useStore((s) => s.knowledge);
@@ -34,6 +35,9 @@ export default function KnowledgePage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        tone="amber"
+        eyebrow="Sources of truth"
+        icon={<BookOpen size={24} />}
         title={t("knowledge")}
         subtitle="SOPs, ISO standards and incident reports. Link them to agents so they answer from real sources."
         actions={
@@ -97,10 +101,10 @@ export default function KnowledgePage() {
             {knowledge.map((d) => {
               const linked = agents.filter((a) => a.knowledgeIds.includes(d.id)).length;
               return (
-                <button key={d.id} onClick={() => setSel(d.id)} className={cn("flex w-full items-start gap-3 rounded-xl p-3 text-left", sel === d.id ? "bg-subtle" : "hover:bg-subtle/60")}>
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                <button key={d.id} onClick={() => setSel(d.id)} className={cn("flex w-full items-start gap-3 rounded-xl p-3 text-left", sel === d.id ? "bg-gradient-to-r from-amber-50 to-pink-50 ring-1 ring-orange-200" : "hover:bg-subtle/60")}>
+                  <IconTile tone={KIND_TONE[d.kind] ?? "teal"} size={36}>
                     <BookOpen size={16} />
-                  </span>
+                  </IconTile>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-medium">{d.title}</span>
                     <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted">
