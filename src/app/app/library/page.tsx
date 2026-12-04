@@ -8,7 +8,7 @@ import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import type { Category } from "@/lib/types";
 import { Avatar, Badge, Button, Card, Empty, IconButton, Input, PageHeader, cn } from "@/components/ui";
-import { FactoryArt } from "@/components/FactoryArt";
+import { Cover } from "@/components/Cover";
 
 const CATS: (Category | "All")[] = ["All", "Safety", "Quality", "Lean", "Human factors", "Ergonomics"];
 
@@ -104,7 +104,8 @@ function Library() {
           {list.map((s) => (
             <Card key={s.id} className="group flex flex-col overflow-hidden transition-shadow hover:shadow-lg hover:shadow-black/5">
               <div className="relative h-40">
-                <FactoryArt art={s.art} className="absolute inset-0 h-full w-full" />
+                <Cover art={s.art} image={s.image} w={800} className="absolute inset-0 h-full w-full" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/25" />
                 <div className="absolute top-3 left-3 flex gap-1.5">
                   <Badge className="bg-white/90 text-ink">{s.category}</Badge>
                   {staff && <Badge tone={s.status === "published" ? "ok" : "warn"}>{s.status === "published" ? t("published") : t("draft")}</Badge>}

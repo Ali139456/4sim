@@ -7,7 +7,7 @@ import { useHydrated, useStore } from "@/lib/store";
 import { supabase, supabaseEnabled } from "@/lib/supabase/client";
 import type { Role } from "@/lib/types";
 import { Button, Field, Input, cn } from "@/components/ui";
-import { FactoryArt } from "@/components/FactoryArt";
+import { Cover } from "@/components/Cover";
 
 const ROLES: { role: Role; name: string; email: string; title: string; text: string; icon: typeof PenTool }[] = [
   { role: "educator", name: "Sanna Mäkinen", email: "educator@4sim.demo", title: "Educator", text: "Build simulations, cast characters, review results.", icon: PenTool },
@@ -69,7 +69,7 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       <section className="relative hidden overflow-hidden bg-rail lg:block">
-        <FactoryArt art="line" className="absolute inset-0 h-full w-full opacity-60" />
+        <Cover art="hero" w={1800} className="absolute inset-0 h-full w-full opacity-70" />
         <div className="absolute inset-0 bg-gradient-to-t from-rail via-rail/70 to-rail/20" />
         <div className="relative flex h-full flex-col justify-between p-12 text-white">
           <div className="flex items-center gap-2.5">

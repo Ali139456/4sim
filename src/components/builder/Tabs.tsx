@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useState } from "react";
-import { AlertTriangle, BookOpen, ExternalLink, Plus, Trash2, UserPlus } from "lucide-react";
+import { Fragment, useRef, useState } from "react";
+import { AlertTriangle, BookOpen, ExternalLink, ImageUp, Plus, Trash2, UserPlus } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { KPI_KEYS, type Art, type CastMember, type Category, type Scenario } from "@/lib/types";
 import { Avatar, Badge, Button, Card, Empty, Field, IconButton, Input, KPI_COLOR, Textarea, cn } from "../ui";
-import { FactoryArt } from "../FactoryArt";
+import { Cover, PHOTOS, fileToCover } from "../Cover";
 
 // ------------------------------------------------------------------ Cast
 export function CastTab({ scenario }: { scenario: Scenario }) {
@@ -289,6 +289,7 @@ const ARTS: Art[] = ["line", "warehouse", "cobot", "mezzanine", "lab", "packing"
 export function DetailsTab({ scenario }: { scenario: Scenario }) {
   const updateScenario = useStore((s) => s.updateScenario);
   const set = (patch: Partial<Scenario>) => updateScenario(scenario.id, patch);
+  const fileRef = useRef<HTMLInputElement>(null);
   return (
     <div className="mx-auto grid max-w-5xl gap-6 p-8 lg:grid-cols-[1fr_320px]">
       <Card className="space-y-4 p-6">
@@ -325,19 +326,43 @@ export function DetailsTab({ scenario }: { scenario: Scenario }) {
         </Field>
       </Card>
       <Card className="h-fit space-y-3 p-5">
-        <div className="text-[13px] font-medium text-ink-2">Cover illustration</div>
+        <div className="text-[13px] font-medium text-ink-2">Cover photo</div>
+        <div className="relative overflow-hidden rounded-xl">
+          <Cover art={scenario.art} image={scenario.image} w={700} className="block aspect-[16/9] w-full" />
+          {scenario.image && (
+            <button onClick={() => set({ image: undefined })} className="absolute top-2 right-2 rounded-md bg-black/60 px-2 py-1 text-[11px] text-white">
+              Remove own photo
+            </button>
+          )}
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (f) set({ image: await fileToCover(f) });
+            e.target.value = "";
+          }}
+        />
+        <Button className="w-full" onClick={() => fileRef.current?.click()}>
+          <ImageUp size={15} /> Upload your own photo
+        </Button>
+        <div className="pt-1 text-[12px] text-muted">Or pick a setting</div>
         <div className="grid grid-cols-2 gap-2">
           {ARTS.map((a) => (
             <button
               key={a}
-              onClick={() => set({ art: a })}
-              className={cn("overflow-hidden rounded-xl border-2", scenario.art === a ? "border-brand" : "border-transparent")}
+              onClick={() => set({ art: a, image: undefined })}
+              className={cn("relative overflow-hidden rounded-xl border-2", !scenario.image && scenario.art === a ? "border-brand" : "border-transparent")}
             >
-              <FactoryArt art={a} className="block aspect-[16/9] w-full" />
+              <Cover art={a} w={320} className="block aspect-[16/9] w-full" />
+              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 pt-3 pb-1 text-left text-[11px] text-white">{PHOTOS[a].label}</span>
             </button>
           ))}
         </div>
-        <p className="text-[12px] text-muted">Hand-drawn illustrations, not AI images.</p>
+        <p className="text-[11.5px] text-muted">Real photographs from Unsplash ({ARTS.map((a) => PHOTOS[a].credit).join(", ")}). Use photos of your own plant where you can.</p>
       </Card>
     </div>
   );

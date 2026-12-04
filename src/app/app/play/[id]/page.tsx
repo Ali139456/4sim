@@ -11,7 +11,7 @@ import { applyEffects, blockById, evaluateCondition, newRun, nextId, scoreRun } 
 import { speak, stopSpeaking, useSpeechInput } from "@/lib/speech";
 import { KPI_KEYS, type Block, type DecisionOption, type KpiDelta, type Run, type RunEvent, type Scenario } from "@/lib/types";
 import { Avatar, Badge, Button, KpiMeter, Typing, cn } from "@/components/ui";
-import { FactoryArt } from "@/components/FactoryArt";
+import { Cover } from "@/components/Cover";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
@@ -204,7 +204,7 @@ function Room({ scenario }: { scenario: Scenario }) {
     return (
       <div className="h-full overflow-y-auto bg-bg">
         <div className="relative h-64">
-          <FactoryArt art={scenario.art} className="absolute inset-0 h-full w-full" />
+          <Cover art={scenario.art} image={scenario.image} w={1800} className="absolute inset-0 h-full w-full" />
           <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/30 to-transparent" />
           <Link href="/app/library" className="absolute top-4 left-4 flex items-center gap-1.5 rounded-lg bg-black/40 px-3 py-1.5 text-[13px] text-white backdrop-blur">
             <ArrowLeft size={15} /> {t("library")}

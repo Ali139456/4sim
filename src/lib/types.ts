@@ -104,6 +104,7 @@ export interface Scenario {
   briefing: string;
   category: Category;
   art: Art;
+  image?: string; // educator-uploaded cover photo (data URL or https URL)
   minutes: number;
   level: 1 | 2 | 3;
   status: ScenarioStatus;

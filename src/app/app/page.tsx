@@ -5,7 +5,7 @@ import { ArrowRight, BookOpen, CheckCircle2, Clock, PenTool, Play, Sparkles, Use
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { Badge, Button, Card, Avatar } from "@/components/ui";
-import { FactoryArt } from "@/components/FactoryArt";
+import { Cover } from "@/components/Cover";
 
 export default function HomePage() {
   const session = useStore((s) => s.session)!;
@@ -80,7 +80,7 @@ export default function HomePage() {
         {featured && (
           <Card className="overflow-hidden">
             <div className="relative h-56">
-              <FactoryArt art={featured.art} className="absolute inset-0 h-full w-full" />
+              <Cover art={featured.art} image={featured.image} className="absolute inset-0 h-full w-full" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
               <div className="absolute bottom-0 p-6 text-white">
                 <Badge tone="brand" className="bg-white/15 text-white backdrop-blur">
