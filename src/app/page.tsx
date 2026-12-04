@@ -70,20 +70,17 @@ export default function LoginPage() {
     <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       <section className="relative hidden overflow-hidden bg-rail lg:block">
         <Cover art="hero" w={1800} className="absolute inset-0 h-full w-full" />
-        <div className="absolute inset-0 bg-gradient-to-br from-teal-500/20 via-transparent to-violet-600/30" />
-        <div className="absolute inset-x-0 bottom-0 h-[65%] bg-gradient-to-t from-[#0a1022] via-[#0a1022]/70 to-transparent" />
-        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#0a1022]/60 to-transparent" />
-        <div className="absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-teal-500/30 blur-3xl" />
+        <div className="absolute inset-0 bg-[#0a1022]/55" />
         <div className="relative flex h-full flex-col justify-between p-12 text-white">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400 via-cyan-500 to-violet-600 text-sm font-bold shadow-lg shadow-cyan-500/40">4S</span>
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-sm font-bold">4S</span>
             <span className="text-lg font-semibold">4SiM</span>
           </div>
           <div className="max-w-md">
-            <p className="inline-flex rounded-full bg-white/10 px-3 py-1 text-[12px] font-medium uppercase tracking-wider text-teal-200 ring-1 ring-white/20 backdrop-blur">Erasmus+ · KA220-HED</p>
+            <p className="inline-flex rounded-full bg-white/10 px-3 py-1 text-[12px] font-medium uppercase tracking-wider text-teal-200 ring-1 ring-white/20">Erasmus+ · KA220-HED</p>
             <h1 className="mt-3 text-[38px] font-semibold leading-[1.1] tracking-tight">
               Practise the hard calls on the factory floor{" "}
-              <span className="bg-gradient-to-r from-teal-300 via-cyan-300 to-fuchsia-300 bg-clip-text text-transparent">before they happen.</span>
+              <span className="text-teal-300">before they happen.</span>
             </h1>
             <p className="mt-4 text-[15px] leading-relaxed text-white/70">
               Multi-character AI simulations for manufacturing leadership, safety and quality. Every character
@@ -91,7 +88,7 @@ export default function LoginPage() {
             </p>
             <div className="mt-8 flex flex-wrap gap-2 text-[13px]">
               {["5 languages", "Rule-based scoring", "Trainer approved"].map((x) => (
-                <span key={x} className="rounded-full bg-white/10 px-3 py-1.5 text-white/90 ring-1 ring-white/20 backdrop-blur">
+                <span key={x} className="rounded-full bg-white/10 px-3 py-1.5 text-white/90 ring-1 ring-white/20">
                   {x}
                 </span>
               ))}
@@ -100,9 +97,9 @@ export default function LoginPage() {
         </div>
       </section>
 
-      <section className="app-canvas flex items-center justify-center px-6 py-12">
+      <section className="flex items-center justify-center bg-bg px-6 py-12">
         <div className="w-full max-w-[440px]">
-          <h2 className="text-[30px] font-semibold tracking-tight">Welcome to <span className="bg-gradient-to-r from-teal-600 via-cyan-600 to-violet-600 bg-clip-text text-transparent">4SiM</span></h2>
+          <h2 className="text-[30px] font-semibold tracking-tight">Welcome to <span className="text-teal-600">4SiM</span></h2>
           <p className="mt-1 text-sm text-muted">Choose how you use 4SiM today.</p>
 
           <div className="mt-6 grid grid-cols-2 gap-2.5">
@@ -115,7 +112,7 @@ export default function LoginPage() {
                   className={cn(
                     "rounded-xl border p-3.5 text-left transition-all",
                     role === r.role
-                      ? "border-transparent bg-gradient-to-br from-teal-50 to-violet-50 shadow-lg shadow-cyan-900/10 ring-2 ring-cyan-500"
+                      ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600"
                       : "border-line bg-surface hover:border-line-strong hover:shadow-md",
                   )}
                 >

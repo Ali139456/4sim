@@ -358,7 +358,7 @@ export function DetailsTab({ scenario }: { scenario: Scenario }) {
               className={cn("relative overflow-hidden rounded-xl border-2", !scenario.image && scenario.art === a ? "border-brand" : "border-transparent")}
             >
               <Cover art={a} w={320} className="block aspect-[16/9] w-full" />
-              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 pt-3 pb-1 text-left text-[11px] text-white">{PHOTOS[a].label}</span>
+              <span className="absolute inset-x-0 bottom-0 bg-black/60 px-2 pt-3 pb-1 text-left text-[11px] text-white">{PHOTOS[a].label}</span>
             </button>
           ))}
         </div>

@@ -196,42 +196,48 @@ export function PageHeader({
   eyebrow?: string;
 }) {
   return (
-    <div className={cn("hero-band animate-rise rounded-3xl px-7 py-7 shadow-lg shadow-black/5", `band-${tone}`)}>
-      <div className="flex flex-wrap items-center justify-between gap-5">
-        <div className="flex items-center gap-4">
-          {icon && (
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/30 backdrop-blur">
-              {icon}
-            </span>
-          )}
-          <div>
-            {eyebrow && <p className="text-[12px] font-medium uppercase tracking-wider text-white/70">{eyebrow}</p>}
-            <h1 className="text-[28px] font-semibold tracking-tight">{title}</h1>
-            {subtitle && <p className="mt-1 max-w-2xl text-sm text-white/80">{subtitle}</p>}
-          </div>
+    <div className="flex flex-wrap items-center justify-between gap-5">
+      <div className="flex items-center gap-4">
+        {icon && (
+          <IconTile tone={tone} size={48}>
+            {icon}
+          </IconTile>
+        )}
+        <div>
+          {eyebrow && <p className={cn("text-[12px] font-semibold uppercase tracking-wider", TEXT[tone] ?? "text-brand")}>{eyebrow}</p>}
+          <h1 className="text-[26px] font-semibold tracking-tight">{title}</h1>
+          {subtitle && <p className="mt-0.5 max-w-2xl text-sm text-muted">{subtitle}</p>}
         </div>
-        {actions && <div className="flex items-center gap-2">{actions}</div>}
       </div>
+      {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
-/** Small coloured icon tile. */
+const TEXT: Record<string, string> = {
+  teal: "text-teal-600",
+  violet: "text-violet-600",
+  blue: "text-blue-600",
+  amber: "text-orange-600",
+  rose: "text-rose-600",
+  emerald: "text-emerald-600",
+  slate: "text-slate-600",
+};
+
+/** Small solid-colour icon tile. */
 export const TILE: Record<string, string> = {
-  teal: "bg-gradient-to-br from-teal-400 to-cyan-600 text-white shadow-cyan-600/30",
-  violet: "bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-fuchsia-600/30",
-  blue: "bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-blue-600/30",
-  amber: "bg-gradient-to-br from-amber-400 to-orange-600 text-white shadow-orange-600/30",
-  rose: "bg-gradient-to-br from-rose-400 to-pink-600 text-white shadow-pink-600/30",
-  emerald: "bg-gradient-to-br from-emerald-400 to-green-600 text-white shadow-green-600/30",
+  teal: "bg-teal-600 text-white",
+  violet: "bg-violet-600 text-white",
+  blue: "bg-blue-600 text-white",
+  amber: "bg-orange-500 text-white",
+  rose: "bg-rose-500 text-white",
+  emerald: "bg-emerald-600 text-white",
+  slate: "bg-slate-600 text-white",
 };
 
 export function IconTile({ tone, size = 40, children }: { tone: keyof typeof TILE | string; size?: number; children: ReactNode }) {
   return (
-    <span
-      className={cn("inline-flex shrink-0 items-center justify-center rounded-xl shadow-lg", TILE[tone] ?? TILE.teal)}
-      style={{ width: size, height: size }}
-    >
+    <span className={cn("inline-flex shrink-0 items-center justify-center rounded-xl", TILE[tone] ?? TILE.teal)} style={{ width: size, height: size }}>
       {children}
     </span>
   );

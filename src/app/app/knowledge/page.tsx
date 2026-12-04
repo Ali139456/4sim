@@ -101,7 +101,7 @@ export default function KnowledgePage() {
             {knowledge.map((d) => {
               const linked = agents.filter((a) => a.knowledgeIds.includes(d.id)).length;
               return (
-                <button key={d.id} onClick={() => setSel(d.id)} className={cn("flex w-full items-start gap-3 rounded-xl p-3 text-left", sel === d.id ? "bg-gradient-to-r from-amber-50 to-pink-50 ring-1 ring-orange-200" : "hover:bg-subtle/60")}>
+                <button key={d.id} onClick={() => setSel(d.id)} className={cn("flex w-full items-start gap-3 rounded-xl p-3 text-left", sel === d.id ? "bg-orange-50 ring-1 ring-orange-200" : "hover:bg-subtle/60")}>
                   <IconTile tone={KIND_TONE[d.kind] ?? "teal"} size={36}>
                     <BookOpen size={16} />
                   </IconTile>

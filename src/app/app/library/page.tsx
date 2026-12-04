@@ -80,7 +80,7 @@ function Library() {
               onClick={() => setCat(c)}
               className={cn(
                 "h-8 rounded-full border px-3 text-[13px] transition-colors",
-                cat === c ? "border-transparent bg-gradient-to-r from-teal-600 to-cyan-500 text-white shadow-md shadow-cyan-600/20" : "border-line bg-surface text-ink-2 hover:border-line-strong",
+                cat === c ? "border-teal-600 bg-teal-600 text-white" : "border-line bg-surface text-ink-2 hover:border-line-strong",
               )}
             >
               {c}
@@ -108,7 +108,7 @@ function Library() {
             <Card key={s.id} className="group flex flex-col overflow-hidden transition-shadow hover:shadow-lg hover:shadow-black/5">
               <div className="relative h-40">
                 <Cover art={s.art} image={s.image} w={800} className="absolute inset-0 h-full w-full" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/25" />
+                <div className="absolute inset-0 bg-black/15" />
                 <div className="absolute top-3 left-3 flex gap-1.5">
                   <Badge className="bg-white/90 text-ink">{s.category}</Badge>
                   {staff && <Badge tone={s.status === "published" ? "ok" : "warn"}>{s.status === "published" ? t("published") : t("draft")}</Badge>}

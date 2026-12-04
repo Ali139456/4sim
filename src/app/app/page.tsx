@@ -40,10 +40,10 @@ export default function HomePage() {
 
   return (
     <div className="space-y-8">
-      <div className="hero-band band-teal animate-rise flex flex-wrap items-center justify-between gap-4 rounded-3xl px-8 py-8 shadow-lg shadow-cyan-900/10">
+      <div className="hero-band band-teal animate-rise flex flex-wrap items-center justify-between gap-4 rounded-2xl px-8 py-7">
         <div>
           <p className="text-sm text-white/75">{t("welcome")},</p>
-          <h1 className="text-[32px] font-semibold tracking-tight">{first} 👋</h1>
+          <h1 className="text-[32px] font-semibold tracking-tight">{first}</h1>
           <p className="mt-1 max-w-xl text-sm text-white/80">
             {staff
               ? "Build, test and publish multi-character simulations for the factory floor."
@@ -88,7 +88,7 @@ export default function HomePage() {
           <Card className="overflow-hidden">
             <div className="relative h-56">
               <Cover art={featured.art} image={featured.image} className="absolute inset-0 h-full w-full" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+              <div className="absolute inset-0 bg-black/45" />
               <div className="absolute bottom-0 p-6 text-white">
                 <Badge tone="brand" className="bg-white/15 text-white backdrop-blur">
                   {featured.category} · {featured.minutes} min
@@ -166,7 +166,7 @@ export default function HomePage() {
             ].map((s) => (
               <Link key={s.n} href={s.href}>
                 <Card className="h-full p-4 transition-colors hover:border-line-strong">
-                  <span className={`flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br text-[13px] font-semibold text-white shadow-md ${["from-teal-400 to-cyan-600", "from-violet-500 to-fuchsia-600", "from-amber-400 to-orange-600", "from-emerald-400 to-green-600"][s.n - 1]}`}>{s.n}</span>
+                  <span className={`flex h-8 w-8 items-center justify-center rounded-xl text-[13px] font-semibold text-white ${["bg-teal-600", "bg-violet-600", "bg-orange-500", "bg-emerald-600"][s.n - 1]}`}>{s.n}</span>
                   <div className="mt-3 text-[14px] font-medium">{s.title}</div>
                   <p className="mt-1 text-[13px] text-muted">{s.text}</p>
                 </Card>
