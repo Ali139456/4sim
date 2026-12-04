@@ -120,14 +120,17 @@ function Library() {
               <div className="flex flex-1 flex-col p-4">
                 <h3 className="font-semibold">{s.title}</h3>
                 <p className="mt-1 line-clamp-2 flex-1 text-[13px] text-muted">{s.summary || "No summary yet."}</p>
-                <div className="mt-4 flex items-center justify-between">
-                  <div className="flex -space-x-1.5">
-                    {s.cast.slice(0, 5).map((c) => (
-                      <Avatar key={c.agentId} agent={agents.find((a) => a.id === c.agentId)} size={32} ring />
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-3 border-t border-line pt-3">
+                  <div className="flex shrink-0 items-center -space-x-1.5">
+                    {s.cast.slice(0, 4).map((c) => (
+                      <Avatar key={c.agentId} agent={agents.find((a) => a.id === c.agentId)} size={30} ring />
                     ))}
+                    {s.cast.length > 4 && (
+                      <span className="relative flex h-[30px] w-[30px] items-center justify-center rounded-full bg-subtle text-[11px] font-semibold text-ink-2 ring-2 ring-surface">+{s.cast.length - 4}</span>
+                    )}
                     {s.cast.length === 0 && <span className="text-[12px] text-muted">No cast yet</span>}
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="ml-auto flex shrink-0 items-center gap-1">
                     {staff && (
                       <>
                         <IconButton label="Duplicate" onClick={() => duplicateScenario(s.id)}>
