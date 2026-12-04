@@ -53,9 +53,11 @@ async function gemini(o: GeminiOpts): Promise<string> {
   const send = (b: string) =>
     fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": GEMINI_KEY }, body: b });
 
+  const t0 = Date.now();
   let res = await send(body(generationConfig, o.user));
   // If the schema itself is refused, retry with the schema written into the prompt.
   if (res.status === 400 && o.jsonSchema) {
+    console.warn(`[ai] ${o.model} schema refused after ${Date.now() - t0}ms: ${(await res.clone().text()).slice(0, 200)}`);
     const rest = { ...generationConfig };
     delete rest.responseJsonSchema;
     res = await send(body(rest, `${o.user}
@@ -70,7 +72,9 @@ ${JSON.stringify(o.jsonSchema)}`));
   const data = (await res.json()) as {
     candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
     promptFeedback?: { blockReason?: string };
+    usageMetadata?: Record<string, number>;
   };
+  console.log(`[ai] ${o.model} ${Date.now() - t0}ms usage=${JSON.stringify(data.usageMetadata ?? {})}`);
   if (data.promptFeedback?.blockReason) throw new AiError(422, `blocked: ${data.promptFeedback.blockReason}`);
   const c = data.candidates?.[0];
   const text = (c?.content?.parts ?? [])
