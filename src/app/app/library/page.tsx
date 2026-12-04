@@ -123,7 +123,7 @@ function Library() {
                 <div className="mt-4 flex items-center justify-between">
                   <div className="flex -space-x-1.5">
                     {s.cast.slice(0, 5).map((c) => (
-                      <Avatar key={c.agentId} agent={agents.find((a) => a.id === c.agentId)} size={26} ring />
+                      <Avatar key={c.agentId} agent={agents.find((a) => a.id === c.agentId)} size={32} ring />
                     ))}
                     {s.cast.length === 0 && <span className="text-[12px] text-muted">No cast yet</span>}
                   </div>

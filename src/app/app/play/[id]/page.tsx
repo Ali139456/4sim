@@ -10,7 +10,7 @@ import { aiStatus, getAgentLine } from "@/lib/ai/client";
 import { applyEffects, blockById, evaluateCondition, newRun, nextId, scoreRun } from "@/lib/engine";
 import { speak, stopSpeaking, useSpeechInput } from "@/lib/speech";
 import { KPI_KEYS, type Block, type DecisionOption, type KpiDelta, type Run, type RunEvent, type Scenario } from "@/lib/types";
-import { Avatar, Badge, Button, KpiMeter, Typing, cn } from "@/components/ui";
+import { Avatar, Badge, Button, KPI_COLOR, KpiMeter, Progress, Typing, cn } from "@/components/ui";
 import { Cover } from "@/components/Cover";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -45,6 +45,8 @@ function Room({ scenario }: { scenario: Scenario }) {
   const knowledge = useStore((s) => s.knowledge);
   const lang = useStore((s) => s.lang);
   const saveRun = useStore((s) => s.saveRun);
+  const deleteRuns = useStore((s) => s.deleteRuns);
+  const allRuns = useStore((s) => s.runs);
   const t = useT();
   const test = useSearchParams().get("test") === "1";
 
@@ -163,8 +165,32 @@ function Room({ scenario }: { scenario: Scenario }) {
     setBusy(false);
   }
 
+  // Staff plays (educator, researcher, admin) are always test runs, so they never land in the review queue or the research data.
+  const me = test || session.role !== "learner" ? `${session.name} (test)` : session.name;
+  // A run this learner left half-way, which they can pick up again.
+  const unfinished = run
+    ? undefined
+    : [...allRuns].reverse().find((r) => r.scenarioId === scenario.id && r.learner === me && r.status === "in_progress" && r.events.length > 0);
+
+  function resume(r: Run) {
+    runRef.current = r;
+    setRun(r);
+    const cur = blockById(scenario, r.currentBlockId);
+    if (!cur) return advanceFrom(r.currentBlockId);
+    if (cur.type === "decision" || cur.type === "question" || cur.type === "end") {
+      // Already waiting for the learner (or about to finish).
+      if (cur.type === "question" && !r.events.some((e) => "blockId" in e && e.blockId === cur.id)) advanceFrom(cur.id);
+      if (cur.type === "end") advanceFrom(cur.id);
+      return;
+    }
+    // Left while a line was playing: carry on from the next block.
+    const played = r.events.some((e) => "blockId" in e && e.blockId === cur.id);
+    advanceFrom(played ? nextId(scenario, cur.id) : cur.id);
+  }
+
   function start() {
-    const r = newRun(scenario, test ? `${session.name} (test)` : session.name);
+    if (unfinished) deleteRuns([unfinished.id]);
+    const r = newRun(scenario, me);
     commit({ ...r, currentBlockId: null });
     advanceFrom(r.currentBlockId);
   }
@@ -210,14 +236,14 @@ function Room({ scenario }: { scenario: Scenario }) {
             <ArrowLeft size={15} /> {t("library")}
           </Link>
         </div>
-        <div className="relative mx-auto -mt-20 max-w-3xl px-6 pb-16">
+        <div className="relative mx-auto -mt-20 max-w-3xl px-4 pb-16 sm:px-6">
           <div className="flex flex-wrap gap-2">
             <Badge className="bg-surface shadow-sm">{scenario.category}</Badge>
             <Badge className="bg-surface shadow-sm">{scenario.minutes} min</Badge>
             <Badge className="bg-surface shadow-sm">Level {scenario.level}</Badge>
-            {test && <Badge tone="warn">Play-test</Badge>}
+            {(test || session.role !== "learner") && <Badge tone="warn">Play-test</Badge>}
           </div>
-          <h1 className="mt-3 text-[32px] font-semibold tracking-tight">{scenario.title}</h1>
+          <h1 className="mt-3 text-[26px] font-semibold tracking-tight sm:text-[32px]">{scenario.title}</h1>
           <p className="mt-3 text-[15.5px] leading-relaxed text-ink-2">{scenario.briefing || scenario.summary}</p>
 
           <h2 className="mt-8 text-[13px] font-semibold uppercase tracking-wide text-muted">Who you&apos;ll work with</h2>
@@ -248,9 +274,20 @@ function Room({ scenario }: { scenario: Scenario }) {
           </div>
 
           <div className="mt-8 flex flex-wrap items-center gap-4">
-            <Button variant="primary" size="lg" onClick={start} disabled={scenario.nodes.length < 2}>
-              {t("startSimulation")} <ArrowRight size={17} />
-            </Button>
+            {unfinished ? (
+              <>
+                <Button variant="primary" size="lg" onClick={() => resume(unfinished)}>
+                  <RotateCcw size={16} /> Resume where you left off
+                </Button>
+                <Button size="lg" onClick={start} disabled={scenario.nodes.length < 2}>
+                  Start over
+                </Button>
+              </>
+            ) : (
+              <Button variant="primary" size="lg" onClick={start} disabled={scenario.nodes.length < 2}>
+                {t("startSimulation")} <ArrowRight size={17} />
+              </Button>
+            )}
             <span className="flex items-center gap-1.5 text-[13px] text-muted">
               <Sparkles size={14} className="text-ai" />
               {aiLive ? "Characters are voiced by AI. Your score is calculated by rules." : "AI is offline: characters use scripted lines."}
@@ -273,12 +310,27 @@ function Room({ scenario }: { scenario: Scenario }) {
             <ArrowLeft size={17} />
           </Link>
           <span className="truncate text-[14px] font-semibold">{scenario.title}</span>
-          {test && <Badge tone="warn">Play-test</Badge>}
+          {(test || session.role !== "learner") && <Badge tone="warn">Play-test</Badge>}
           <span className="ml-auto hidden shrink-0 text-[12px] text-muted sm:inline">
             {run.events.filter((e) => e.kind === "decision").length} decisions made
           </span>
         </div>
 
+        {/* Phones and tablets: the KPI side panel is hidden, so show a compact strip. */}
+        <div className="grid shrink-0 grid-cols-4 gap-3 border-b border-line bg-surface px-3 py-2 lg:hidden">
+          {KPI_KEYS.map((k) => (
+            <div key={k} className="min-w-0">
+              <div className="flex items-baseline justify-between gap-1 text-[11px]">
+                <span className="truncate text-muted">{t(k)}</span>
+                <span className="font-mono font-semibold">
+                  {run.kpis[k]}
+                  {delta?.[k] ? <span className={delta[k]! > 0 ? "text-ok" : "text-danger"}> {delta[k]! > 0 ? "+" : ""}{delta[k]}</span> : null}
+                </span>
+              </div>
+              <Progress value={run.kpis[k]} color={KPI_COLOR[k]} className="mt-1 h-1" />
+            </div>
+          ))}
+        </div>
         <div className="flex-1 overflow-y-auto">
           <div className="mx-auto max-w-2xl space-y-4 px-4 py-5 sm:px-6 sm:py-8 2xl:max-w-3xl">
             {run.events.map((e, i) => (
@@ -326,7 +378,7 @@ function Room({ scenario }: { scenario: Scenario }) {
 
         {!done && (
           <div className="border-t border-line bg-surface">
-            <div className="mx-auto max-w-2xl px-6 py-4">
+            <div className="mx-auto max-w-2xl px-3 py-3 sm:px-6 sm:py-4">
               {waiting?.type === "decision" && (
                 <div className="animate-rise space-y-2.5">
                   <div className="text-[13px] font-semibold text-ink-2">{waiting.data.text || waiting.data.title || "What do you do?"}</div>
@@ -424,7 +476,7 @@ function Room({ scenario }: { scenario: Scenario }) {
                   className={cn("flex w-full items-center gap-3 rounded-xl p-2 text-left", talkTo === c.agentId ? "bg-subtle" : "hover:bg-subtle/60")}
                 >
                   <span className="relative">
-                    <Avatar agent={a} size={34} />
+                    <Avatar agent={a} size={40} />
                     <span
                       className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-surface"
                       style={{ background: c.mood < 35 ? "#059669" : c.mood < 70 ? "#d97706" : "#dc2626" }}
@@ -473,7 +525,7 @@ function EventView({ e, agentOf, aiLabel }: { e: RunEvent; agentOf: (id?: string
     const a = agentOf(e.agentId);
     return (
       <div className="animate-rise flex items-start gap-3">
-        <Avatar agent={a} size={34} />
+        <Avatar agent={a} size={40} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-[12.5px]">
             <span className="font-semibold">{a?.name ?? "Unknown"}</span>

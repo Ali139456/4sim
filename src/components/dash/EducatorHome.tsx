@@ -118,7 +118,7 @@ export function EducatorHome() {
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-[14px] font-semibold">Review queue</h3>
-              <p className="text-[12.5px] text-muted">Provisional scores need your sign-off</p>
+              <p className="text-[12.5px] text-muted">Open a result to mark answers, comment and change the grade</p>
             </div>
             {pending.length > 0 && <Badge tone="warn">{pending.length} pending</Badge>}
           </div>
@@ -135,7 +135,10 @@ export function EducatorHome() {
                     </div>
                   </Link>
                   <span className="font-mono text-[13px] font-semibold">{r.score}</span>
-                  <Button size="sm" onClick={() => updateRun(r.id, { review: "approved" })}>
+                  <Link href={`/app/results/${r.id}`} className="inline-flex h-8 items-center gap-1 rounded-lg bg-brand px-2.5 text-[12.5px] font-medium text-white hover:bg-brand-strong">
+                    <FilePen size={13} /> Assess
+                  </Link>
+                  <Button size="sm" title="Approve the score as it is" onClick={() => updateRun(r.id, { review: "approved", approvedBy: session.name, approvedAt: new Date().toISOString() })}>
                     <CheckCircle2 size={13} /> Approve
                   </Button>
                 </div>

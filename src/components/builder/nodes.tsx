@@ -51,8 +51,11 @@ export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
 
         {(b.type === "agent" || b.type === "question") && (
           <div className="mt-2 flex items-center gap-2">
-            <Avatar agent={agent} size={22} />
-            <span className="truncate text-[12px] text-ink-2">{agent ? agent.name : "No speaker"}</span>
+            <Avatar agent={agent} size={28} />
+            <span className="min-w-0 truncate text-[12px] text-ink-2">
+              {agent ? agent.name : "No speaker"}
+              {agent?.title && <span className="text-muted"> · {agent.title}</span>}
+            </span>
           </div>
         )}
 

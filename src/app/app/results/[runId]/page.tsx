@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { use } from "react";
+import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, CheckCircle2, MessageSquareQuote, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { scoreRun } from "@/lib/engine";
 import { KPI_KEYS } from "@/lib/types";
-import { Avatar, Badge, Button, Card, KPI_COLOR, cn } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Input, KPI_COLOR, Textarea, cn } from "@/components/ui";
+import type { Grade, Rating, Run } from "@/lib/types";
 
 export default function DebriefPage({ params }: { params: Promise<{ runId: string }> }) {
   const { runId } = use(params);
@@ -52,7 +53,8 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-8">
             <div>
-              <div className="font-mono text-[56px] leading-none font-semibold">{score}</div>
+              <div className="font-mono text-[56px] leading-none font-semibold">{run.scoreChange ? run.scoreChange.to : score}</div>
+              {run.scoreChange && <div className="mt-1 text-[12px] text-muted">rule-based {run.scoreChange.from}, adjusted by trainer</div>}
               <div className={cn("mt-1 font-medium", verdict === "Strong" ? "text-ok" : verdict === "Competent" ? "text-brand" : "text-danger")}>{verdict}</div>
             </div>
             <div className="grid flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
@@ -88,17 +90,47 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
           <p className="mt-2 text-[13px] text-muted">
             The score comes from fixed rules. The AI only voiced the characters. A trainer confirms every result before it counts.
           </p>
+          {run.review === "approved" && run.approvedBy && (
+            <p className="mt-2 text-[12.5px] text-ok">
+              Approved by {run.approvedBy}
+              {run.approvedAt && ` on ${new Date(run.approvedAt).toLocaleDateString()}`}
+            </p>
+          )}
+          {run.scoreChange && (
+            <div className="mt-3 rounded-lg bg-subtle p-3 text-[12.5px]">
+              <div className="font-medium">
+                Score changed {run.scoreChange.from} → {run.scoreChange.to}
+              </div>
+              <div className="text-muted">
+                “{run.scoreChange.reason}” · {run.scoreChange.by}, {new Date(run.scoreChange.at).toLocaleDateString()}
+              </div>
+            </div>
+          )}
+          {run.trainerNote && (!staff ? run.review === "approved" : false) && (
+            <div className="mt-3 rounded-lg border border-brand/30 bg-brand-soft p-3 text-[13px]">
+              <div className="text-[11.5px] font-semibold text-brand">Feedback from your trainer</div>
+              <p className="mt-1 whitespace-pre-wrap">{run.trainerNote}</p>
+            </div>
+          )}
+          {staff && <AssessPanel key={run.id} run={run} ruleScore={score} by={session.name} onSave={(patch) => updateRun(run.id, patch)} />}
           {staff && (
             <Button
               className="mt-4 w-full"
               variant={run.review === "approved" ? "secondary" : "primary"}
-              onClick={() => updateRun(run.id, { review: run.review === "approved" ? "pending" : "approved" })}
+              onClick={() =>
+                updateRun(
+                  run.id,
+                  run.review === "approved"
+                    ? { review: "pending", approvedBy: undefined, approvedAt: undefined }
+                    : { review: "approved", approvedBy: session.name, approvedAt: new Date().toISOString() },
+                )
+              }
             >
               {run.review === "approved" ? (
                 "Reopen review"
               ) : (
                 <>
-                  <CheckCircle2 size={16} /> Approve result
+                  <CheckCircle2 size={16} /> Approve and release to learner
                 </>
               )}
             </Button>
@@ -140,7 +172,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
       </div>
 
       <Card className="p-7">
-        <h2 className="font-semibold">Your decisions</h2>
+        <h2 className="font-semibold">{staff ? "Decisions" : "Your decisions"}</h2>
         <div className="mt-4 space-y-4">
           {decisions.map((e, i) => {
             if (e.kind !== "decision") return null;
@@ -170,6 +202,12 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                     Stronger option: <span className="text-ink-2">{best.label}</span>
                   </p>
                 )}
+                <ItemComment
+                  staff={staff}
+                  released={run.review === "approved"}
+                  value={run.assessment?.decisions?.[String(run.events.indexOf(e))]}
+                  onSave={(v) => updateRun(run.id, { assessment: { ...run.assessment, decisions: { ...run.assessment?.decisions, [String(run.events.indexOf(e))]: v } } })}
+                />
               </div>
             );
           })}
@@ -179,7 +217,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
 
       {answers.length > 0 && (
         <Card className="p-7">
-          <h2 className="font-semibold">Your answers</h2>
+          <h2 className="font-semibold">{staff ? "Open answers to mark" : "Your answers"}</h2>
           <div className="mt-4 space-y-4">
             {answers.map((e, i) => {
               if (e.kind !== "learner") return null;
@@ -189,7 +227,20 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               return (
                 <div key={i} className="rounded-xl border border-line p-4">
                   <div className="flex items-center gap-2 text-[13px] text-muted">
-                    <Avatar agent={agents.find((a) => a.id === block?.data.agentId)} size={22} /> {block?.data.text}
+                    {(() => {
+                      const sp = agents.find((a) => a.id === block?.data.agentId);
+                      return (
+                        <>
+                          <Avatar agent={sp} size={30} />
+                          {sp && (
+                            <span className="shrink-0 font-medium text-ink-2">
+                              {sp.name} <span className="font-normal text-muted">· {sp.title}</span>
+                            </span>
+                          )}
+                          <span className="min-w-0">{block?.data.text}</span>
+                        </>
+                      );
+                    })()}
                   </div>
                   <p className="mt-2 flex gap-2 text-[14px]">
                     <MessageSquareQuote size={16} className="mt-0.5 shrink-0 text-muted" />
@@ -205,6 +256,13 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                       ))}
                     </div>
                   )}
+                  <AnswerMark
+                    staff={staff}
+                    released={run.review === "approved"}
+                    value={run.assessment?.answers?.[String(run.events.indexOf(e))]}
+                    suggested={must.length ? (hit.length === must.length ? "met" : hit.length ? "partly" : "not") : undefined}
+                    onSave={(v) => updateRun(run.id, { assessment: { ...run.assessment, answers: { ...run.assessment?.answers, [String(run.events.indexOf(e))]: v } } })}
+                  />
                 </div>
               );
             })}
@@ -240,4 +298,152 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
 
 function sum(e: Partial<Record<string, number>>) {
   return Object.values(e).reduce<number>((a, b) => a + (b ?? 0), 0);
+}
+
+const RATINGS: { value: Rating; label: string; tone: "ok" | "warn" | "danger" }[] = [
+  { value: "met", label: "Met", tone: "ok" },
+  { value: "partly", label: "Partly met", tone: "warn" },
+  { value: "not", label: "Not met", tone: "danger" },
+];
+const GRADES: Grade[] = ["Not yet competent", "Competent", "Strong"];
+const gradeFor = (score: number): Grade => (score >= 85 ? "Strong" : score >= 70 ? "Competent" : "Not yet competent");
+
+/** Trainer comment under a decision; learners see it once the result is released. */
+function ItemComment({ staff, released, value, onSave }: { staff: boolean; released: boolean; value?: string; onSave: (v: string) => void }) {
+  if (!staff) {
+    if (!released || !value) return null;
+    return (
+      <p className="mt-3 rounded-lg border-l-2 border-brand bg-brand-soft/60 px-3 py-2 text-[13px]">
+        <span className="font-semibold text-brand">Trainer: </span>
+        {value}
+      </p>
+    );
+  }
+  return (
+    <Input
+      defaultValue={value ?? ""}
+      onBlur={(e) => e.target.value.trim() !== (value ?? "") && onSave(e.target.value.trim())}
+      placeholder="Add a comment for the learner…"
+      className="mt-3 h-9 text-[13px]"
+    />
+  );
+}
+
+/** Mark an open answer Met / Partly met / Not met, with a comment. */
+function AnswerMark({
+  staff,
+  released,
+  value,
+  suggested,
+  onSave,
+}: {
+  staff: boolean;
+  released: boolean;
+  value?: { rating?: Rating; comment?: string };
+  suggested?: Rating;
+  onSave: (v: { rating?: Rating; comment?: string }) => void;
+}) {
+  if (!staff) {
+    if (!released || (!value?.rating && !value?.comment)) return null;
+    const r = RATINGS.find((x) => x.value === value.rating);
+    return (
+      <div className="mt-3 rounded-lg border-l-2 border-brand bg-brand-soft/60 px-3 py-2 text-[13px]">
+        <span className="font-semibold text-brand">Trainer: </span>
+        {r && <Badge tone={r.tone}>{r.label}</Badge>} {value.comment}
+      </div>
+    );
+  }
+  return (
+    <div className="mt-3 space-y-2 rounded-lg bg-subtle p-3">
+      <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
+        <span className="mr-1 font-medium text-ink-2">Your mark:</span>
+        {RATINGS.map((r) => (
+          <button
+            key={r.value}
+            onClick={() => onSave({ ...value, rating: r.value })}
+            className={cn(
+              "h-7 rounded-md border px-2.5 font-medium",
+              value?.rating === r.value
+                ? r.tone === "ok"
+                  ? "border-ok bg-ok-soft text-ok"
+                  : r.tone === "warn"
+                    ? "border-warn bg-warn-soft text-warn"
+                    : "border-danger bg-danger-soft text-danger"
+                : "border-line bg-surface text-ink-2 hover:border-line-strong",
+            )}
+          >
+            {r.label}
+          </button>
+        ))}
+        {!value?.rating && suggested && <span className="text-muted">suggested from keywords: {RATINGS.find((r) => r.value === suggested)?.label}</span>}
+      </div>
+      <Input
+        defaultValue={value?.comment ?? ""}
+        onBlur={(e) => e.target.value.trim() !== (value?.comment ?? "") && onSave({ ...value, comment: e.target.value.trim() })}
+        placeholder="Comment on this answer…"
+        className="h-9 bg-surface text-[13px]"
+      />
+    </div>
+  );
+}
+
+/** The trainer's overall grade: final score, grade, reason for any change, and feedback. */
+function AssessPanel({ run, ruleScore, by, onSave }: { run: Run; ruleScore: number; by: string; onSave: (patch: Partial<Run>) => void }) {
+  const current = run.scoreChange?.to ?? run.score ?? ruleScore;
+  const [score, setScore] = useState(String(current));
+  const [reason, setReason] = useState(run.scoreChange?.reason ?? "");
+  const n = Math.round(Number(score));
+  const valid = score !== "" && n >= 0 && n <= 100;
+  const changed = valid && n !== (run.scoreChange?.from ?? ruleScore);
+  const dirty = valid && (n !== current || (changed && reason.trim() !== (run.scoreChange?.reason ?? "")));
+
+  function saveScore() {
+    if (!valid) return;
+    const from = run.scoreChange?.from ?? ruleScore;
+    onSave(
+      n === from
+        ? { score: from, scoreChange: undefined }
+        : { score: n, scoreChange: { from, to: n, reason: reason.trim(), by, at: new Date().toISOString() } },
+    );
+  }
+
+  return (
+    <div className="mt-4 space-y-3 border-t border-line pt-4">
+      <div className="text-[13px] font-semibold">Your assessment</div>
+      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+        <span className="text-ink-2">Final score</span>
+        <Input type="number" min={0} max={100} value={score} onChange={(e) => setScore(e.target.value)} className="h-8 w-20" />
+        <span className="text-muted">rule-based {run.scoreChange?.from ?? ruleScore}</span>
+      </div>
+      {changed && <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for changing the score (required)" className="h-9 text-[13px]" />}
+      {dirty && (
+        <Button size="sm" variant="primary" disabled={changed && !reason.trim()} onClick={saveScore}>
+          Save score
+        </Button>
+      )}
+      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+        <span className="text-ink-2">Grade</span>
+        <select
+          value={run.assessment?.grade ?? gradeFor(current)}
+          onChange={(e) => onSave({ assessment: { ...run.assessment, grade: e.target.value as Grade } })}
+          className="h-8 rounded-lg border border-line bg-surface px-2 text-[12.5px]"
+        >
+          {GRADES.map((g) => (
+            <option key={g}>{g}</option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label className="text-[12.5px] text-ink-2">Overall feedback for the learner</label>
+        <Textarea
+          rows={3}
+          defaultValue={run.trainerNote ?? ""}
+          onBlur={(e) => e.target.value.trim() !== (run.trainerNote ?? "") && onSave({ trainerNote: e.target.value.trim() || undefined })}
+          placeholder="What went well, what to practise next…"
+          className="mt-1 text-[13px]"
+        />
+      </div>
+      <p className="text-[11.5px] text-muted">Marks and comments save as you go. The learner sees them once you approve.</p>
+    </div>
+  );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import { useState } from "react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
 import type { Agent, KpiKey } from "@/lib/types";
 
@@ -122,18 +123,44 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-export function Avatar({ agent, size = 36, ring }: { agent?: Pick<Agent, "name" | "color"> & { photo?: string }; size?: number; ring?: boolean }) {
-  if (agent?.photo) {
+/** Hand-picked looks for the seed characters; any other agent gets one generated from its id. */
+const AVATAR_LOOK: Record<string, string> = {
+  "ag-jari": "hair=shortCombover&facialHair=shadow&facialHairProbability=100",
+  "ag-mika": "hair=cap&facialHairProbability=0",
+  "ag-leena": "hair=bobCut&facialHairProbability=0",
+  "ag-anna": "hair=straightBun&facialHairProbability=0",
+  "ag-pekka": "hair=balding&facialHair=walrus&facialHairProbability=100",
+  "ag-sofia": "hair=long&facialHairProbability=0",
+  "ag-nikola": "hair=buzzcut&facialHair=beardMustache&facialHairProbability=100",
+};
+
+type AvatarAgent = Pick<Agent, "name" | "color"> & { id?: string; title?: string; photo?: string };
+
+/** Uploaded photo first, otherwise an illustrated avatar (DiceBear "Personas", CC BY 4.0 / free to use). */
+export function avatarSrc(agent: AvatarAgent) {
+  if (agent.photo) return agent.photo;
+  const seed = encodeURIComponent(agent.id ?? agent.name);
+  const bg = (agent.color || "#94a3b8").replace("#", "");
+  const look = (agent.id && AVATAR_LOOK[agent.id]) || "";
+  return `https://api.dicebear.com/9.x/personas/svg?seed=${seed}&backgroundColor=${bg}&eyes=open&mouth=smile,lips${look ? `&${look}` : ""}`;
+}
+
+export function Avatar({ agent, size = 36, ring }: { agent?: AvatarAgent; size?: number; ring?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const label = agent ? (agent.title ? `${agent.name} · ${agent.title}` : agent.name) : undefined;
+  if (agent && !failed) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={agent.photo}
+        src={avatarSrc(agent)}
         alt=""
+        title={label}
         width={size}
         height={size}
+        loading="lazy"
+        onError={() => setFailed(true)}
         className={cn("inline-block shrink-0 rounded-full object-cover", ring && "ring-2 ring-surface")}
         style={{ width: size, height: size, background: agent.color }}
-        aria-hidden
       />
     );
   }
@@ -144,9 +171,9 @@ export function Avatar({ agent, size = 36, ring }: { agent?: Pick<Agent, "name" 
     .join("");
   return (
     <span
+      title={label}
       className={cn("inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white", ring && "ring-2 ring-surface")}
       style={{ width: size, height: size, background: agent?.color ?? "#94a3b8", fontSize: size * 0.38 }}
-      aria-hidden
     >
       {initials}
     </span>

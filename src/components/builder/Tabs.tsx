@@ -61,7 +61,7 @@ export function CastTab({ scenario }: { scenario: Scenario }) {
               }}
               className="flex items-center gap-3 rounded-xl p-2.5 text-left hover:bg-subtle"
             >
-              <Avatar agent={a} size={34} />
+              <Avatar agent={a} size={40} />
               <span className="min-w-0">
                 <span className="block truncate text-[14px] font-medium">{a.name}</span>
                 <span className="block truncate text-[12px] text-muted">{a.title}</span>

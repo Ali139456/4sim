@@ -1,10 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { BookOpen, Check, FileUp, Plus, Trash2, X } from "lucide-react";
+import { BookOpen, Check, FileText, FileUp, Loader2, Plus, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
-import type { KnowledgeDoc } from "@/lib/types";
+import type { Agent, KnowledgeDoc } from "@/lib/types";
 import { Avatar, Badge, Button, Card, Empty, Field, IconButton, IconTile, Input, PageHeader, Textarea, cn } from "@/components/ui";
 
 const KINDS: KnowledgeDoc["kind"][] = ["SOP", "Standard", "Incident report", "Manual", "Note"];
@@ -19,18 +19,8 @@ export default function KnowledgePage() {
   const updateAgent = useStore((s) => s.updateAgent);
   const t = useT();
   const [sel, setSel] = useState<string | null>(knowledge[0]?.id ?? null);
-  const [draft, setDraft] = useState<{ title: string; kind: KnowledgeDoc["kind"]; content: string } | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [adding, setAdding] = useState(false);
   const doc = knowledge.find((d) => d.id === sel);
-
-  async function onFile(f: File) {
-    if (!/\.(txt|md|csv|json)$/i.test(f.name) && !f.type.startsWith("text/")) {
-      alert("Text files only for now (.txt, .md). For a PDF, copy its text and paste it.");
-      return;
-    }
-    const content = (await f.text()).slice(0, 100_000);
-    setDraft({ title: f.name.replace(/\.[^.]+$/, ""), kind: /iso|standard/i.test(f.name) ? "Standard" : "SOP", content });
-  }
 
   return (
     <div className="space-y-6">
@@ -41,60 +31,30 @@ export default function KnowledgePage() {
         title={t("knowledge")}
         subtitle="SOPs, ISO standards and incident reports. Link them to agents so they answer from real sources."
         actions={
-          <>
-            <input ref={fileRef} type="file" hidden accept=".txt,.md,.csv,.json,text/*" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
-            <Button onClick={() => fileRef.current?.click()}>
-              <FileUp size={16} /> Upload
-            </Button>
-            <Button variant="primary" onClick={() => setDraft({ title: "", kind: "SOP", content: "" })}>
-              <Plus size={16} /> Paste text
-            </Button>
-          </>
+          <Button variant="primary" onClick={() => setAdding(true)}>
+            <Plus size={16} /> Add knowledge
+          </Button>
         }
       />
 
-      {draft && (
-        <Card className="animate-rise space-y-4 border-brand/40 p-6">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold">New document</h3>
-            <IconButton label="Cancel" onClick={() => setDraft(null)}>
-              <X size={17} />
-            </IconButton>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
-            <Field label="Title">
-              <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="SOP-LOTO-03 Lock-out / tag-out" />
-            </Field>
-            <Field label="Type">
-              <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as KnowledgeDoc["kind"] })} className="h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-3 text-sm">
-                {KINDS.map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
-            </Field>
-          </div>
-          <Field label="Content">
-            <Textarea rows={8} value={draft.content} onChange={(e) => setDraft({ ...draft, content: e.target.value })} className="font-mono text-[12.5px]" />
-          </Field>
-          <div className="flex justify-end gap-2">
-            <Button onClick={() => setDraft(null)}>Cancel</Button>
-            <Button
-              variant="primary"
-              disabled={!draft.title.trim() || !draft.content.trim()}
-              onClick={() => {
-                const d = addDoc({ ...draft, approved: false });
-                setSel(d.id);
-                setDraft(null);
-              }}
-            >
-              Save as draft
-            </Button>
-          </div>
-        </Card>
+      {adding && (
+        <AddKnowledge
+          agents={agents}
+          onClose={() => setAdding(false)}
+          onSave={(d, agentIds) => {
+            const doc = addDoc(d);
+            for (const id of agentIds) {
+              const a = agents.find((x) => x.id === id);
+              if (a && !a.knowledgeIds.includes(doc.id)) updateAgent(id, { knowledgeIds: [...a.knowledgeIds, doc.id] });
+            }
+            setSel(doc.id);
+            setAdding(false);
+          }}
+        />
       )}
 
       {knowledge.length === 0 ? (
-        <Empty icon={<BookOpen size={28} />} title="No documents yet" text="Upload an SOP or standard to get started." />
+        <Empty icon={<BookOpen size={28} />} title="No documents yet" text="Add an SOP or standard to get started." action={<Button variant="primary" onClick={() => setAdding(true)}><Plus size={16} /> Add knowledge</Button>} />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
           <Card className="h-fit p-2">
@@ -161,11 +121,14 @@ export default function KnowledgePage() {
                       <button
                         key={a.id}
                         onClick={() => updateAgent(a.id, { knowledgeIds: on ? a.knowledgeIds.filter((x) => x !== doc.id) : [...a.knowledgeIds, doc.id] })}
-                        className={cn("flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-[13px]", on ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-ink-2 hover:border-line-strong")}
+                        className={cn("flex items-center gap-3 rounded-2xl border py-2 pr-4 pl-2 text-left", on ? "border-brand bg-brand-soft" : "border-line hover:border-line-strong")}
                       >
-                        <Avatar agent={a} size={24} />
-                        {a.name}
-                        {on && <Check size={13} />}
+                        <Avatar agent={a} size={44} />
+                        <span className="min-w-0">
+                          <span className={cn("block text-[14px] font-medium leading-tight", on ? "text-brand-strong" : "text-ink")}>{a.name}</span>
+                          <span className="block text-[12.5px] text-muted">{a.title}</span>
+                        </span>
+                        {on && <Check size={15} className="ml-1 text-brand" />}
                       </button>
                     );
                   })}
@@ -175,6 +138,155 @@ export default function KnowledgePage() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+type NewDoc = Omit<KnowledgeDoc, "id" | "createdAt">;
+
+function AddKnowledge({ agents, onClose, onSave }: { agents: Agent[]; onClose: () => void; onSave: (d: NewDoc, agentIds: string[]) => void }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [title, setTitle] = useState("");
+  const [kind, setKind] = useState<KnowledgeDoc["kind"]>("SOP");
+  const [content, setContent] = useState("");
+  const [fileInfo, setFileInfo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [linked, setLinked] = useState<string[]>([]);
+  const [approve, setApprove] = useState(false);
+
+  async function readFile(f?: File | null) {
+    if (!f) return;
+    setError("");
+    setBusy(true);
+    try {
+      const body = new FormData();
+      body.append("file", f);
+      const res = await fetch("/api/extract", { method: "POST", body });
+      const out = await res.json();
+      if (!res.ok) throw new Error(out.error || "This file could not be read.");
+      setContent(out.text);
+      if (!title.trim()) setTitle(f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "));
+      if (/iso|standard|en\s?\d/i.test(f.name)) setKind("Standard");
+      else if (/incident|near.?miss/i.test(f.name)) setKind("Incident report");
+      else if (/manual/i.test(f.name)) setKind("Manual");
+      setFileInfo(`${f.name} · ${out.pages ? `${out.pages} pages · ` : ""}${out.chars.toLocaleString()} characters${out.truncated ? " (first 100,000 kept)" : ""}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "This file could not be read.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 backdrop-blur-sm sm:items-center" onClick={onClose}>
+      <div className="animate-rise my-8 w-full max-w-2xl rounded-2xl bg-surface p-5 shadow-2xl sm:p-6" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Add knowledge">
+        <div className="flex items-start justify-between">
+          <div>
+            <h2 className="text-lg font-semibold">Add knowledge</h2>
+            <p className="text-[13px] text-muted">Upload a document or paste its text. Agents only use it once it is approved.</p>
+          </div>
+          <IconButton label="Close" onClick={onClose}>
+            <X size={18} />
+          </IconButton>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            readFile(e.dataTransfer.files?.[0]);
+          }}
+          className={cn(
+            "mt-5 flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors",
+            dragging ? "border-brand bg-brand-soft" : "border-line hover:border-line-strong hover:bg-subtle",
+          )}
+        >
+          {busy ? <Loader2 size={24} className="animate-spin text-brand" /> : <FileUp size={24} className="text-muted" />}
+          <span className="text-[14px] font-medium">{busy ? "Reading the file…" : "Drop a file here, or click to choose"}</span>
+          <span className="text-[12px] text-muted">PDF, Word (.docx), .txt, .md or .csv · up to 4 MB</span>
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          hidden
+          accept=".pdf,.docx,.txt,.md,.csv,.json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/*"
+          onChange={(e) => {
+            readFile(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+        {fileInfo && (
+          <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-ok">
+            <FileText size={13} /> {fileInfo}
+          </p>
+        )}
+        {error && <p className="mt-2 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger">{error}</p>}
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_190px]">
+          <Field label="Title">
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="SOP-LOTO-03 Lock-out / tag-out" />
+          </Field>
+          <Field label="Type">
+            <select value={kind} onChange={(e) => setKind(e.target.value as KnowledgeDoc["kind"])} className="h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-3 text-sm">
+              {KINDS.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <Field label="Content" hint={content ? `${content.length.toLocaleString()} characters. Check it and remove anything private.` : "Filled in from the file, or paste text here."}>
+          <Textarea rows={7} value={content} onChange={(e) => setContent(e.target.value)} className="font-mono text-[12.5px]" placeholder="Paste the text of an SOP, standard or incident report…" />
+        </Field>
+
+        {agents.length > 0 && (
+          <div className="mt-4">
+            <div className="text-[13px] font-medium text-ink-2">Which characters should know this?</div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {agents.map((a) => {
+                const on = linked.includes(a.id);
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => setLinked(on ? linked.filter((x) => x !== a.id) : [...linked, a.id])}
+                    className={cn("flex items-center gap-2.5 rounded-2xl border py-1.5 pr-3.5 pl-1.5 text-left", on ? "border-brand bg-brand-soft" : "border-line hover:border-line-strong")}
+                  >
+                    <Avatar agent={a} size={36} />
+                    <span>
+                      <span className={cn("block text-[13px] font-medium leading-tight", on ? "text-brand-strong" : "text-ink")}>{a.name}</span>
+                      <span className="block text-[11.5px] text-muted">{a.title}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <label className="mt-4 flex items-start gap-2 text-[13px]">
+          <input type="checkbox" checked={approve} onChange={(e) => setApprove(e.target.checked)} className="mt-0.5" />
+          <span>
+            Approve for AI use now
+            <span className="block text-[12px] text-muted">I have checked this document is correct. Leave unticked to review it later.</span>
+          </span>
+        </label>
+
+        <div className="mt-5 flex justify-end gap-2">
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={busy || !title.trim() || !content.trim()} onClick={() => onSave({ title: title.trim(), kind, content, approved: approve }, linked)}>
+            <Check size={15} /> {approve ? "Add and approve" : "Add as draft"}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -99,7 +99,7 @@ function Agents() {
                   onClick={() => setSel(a.id)}
                   className={cn("flex w-full items-center gap-3 rounded-xl p-2.5 text-left", sel === a.id ? "bg-subtle" : "hover:bg-subtle/60")}
                 >
-                  <Avatar agent={a} size={36} />
+                  <Avatar agent={a} size={44} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-medium">{a.name}</span>
                     <span className="block truncate text-[12px] text-muted">{a.title}</span>
@@ -282,6 +282,13 @@ function AgentEditor({ agent, onDeleted, onDuplicated }: { agent: Agent; onDelet
         </div>
       </Card>
 
+      <p className="text-[11.5px] text-muted">
+        Default avatars:{" "}
+        <a href="https://www.dicebear.com/styles/personas/" target="_blank" rel="noreferrer" className="underline">
+          &ldquo;Personas&rdquo; by Draftbit
+        </a>{" "}
+        via DiceBear, CC BY 4.0. Upload a photo to replace one.
+      </p>
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           onClick={() => {

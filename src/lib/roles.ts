@@ -38,7 +38,7 @@ export function canAccess(role: Role, path: string) {
 }
 
 /** Test runs made by educators from the builder are not research data. */
-export const isTestRun = (r: Run) => r.learner === "(test)";
+export const isTestRun = (r: Run) => r.learner.endsWith("(test)");
 
 /** Stable pseudonyms (P-001, P-002 …) in order of each learner's first run. */
 export function pseudonyms(runs: Run[]) {

@@ -2,18 +2,20 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BarChart3, CheckCircle2, Download, FlaskConical, Gauge, ShieldAlert, Trash2 } from "lucide-react";
+import { BarChart3, CheckCircle2, Download, FileSpreadsheet, FilePen, FlaskConical, Gauge, ShieldAlert, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { scoreRun } from "@/lib/engine";
 import { KPI_KEYS } from "@/lib/types";
 import { Badge, Button, Card, Empty, IconButton, IconTile, PageHeader, cn } from "@/components/ui";
-import { isTestRun } from "@/lib/roles";
+import { downloadRunsCsv, isTestRun, pseudonyms } from "@/lib/roles";
+import { downloadRunsXlsx } from "@/lib/exportXlsx";
 
 export default function ResultsPage() {
   const session = useStore((s) => s.session)!;
   const runs = useStore((s) => s.runs);
   const scenarios = useStore((s) => s.scenarios);
+  const agents = useStore((s) => s.agents);
   const t = useT();
   const updateRun = useStore((s) => s.updateRun);
   const deleteRuns = useStore((s) => s.deleteRuns);
@@ -26,17 +28,33 @@ export default function ResultsPage() {
   const list = runs
     .filter((r) => r.status === "completed")
     .filter((r) => !learner || r.learner === session.name)
+    .filter((r) => !researcher || !isTestRun(r))
     .filter((r) => (filter === "all" ? true : filter === "test" ? isTestRun(r) : r.review === filter));
 
-  // Researchers see pseudonymised learners.
-  const ids = new Map<string, string>();
-  const who = (name: string) => {
-    if (!researcher) return name;
-    if (!ids.has(name)) ids.set(name, `P-${String(ids.size + 1).padStart(3, "0")}`);
-    return ids.get(name)!;
-  };
+  // Researchers see pseudonymised learners, numbered the same way as on their dashboard.
+  const codes = pseudonyms(runs.filter((r) => r.status === "completed" && !isTestRun(r)));
+  const who = (name: string) => (researcher ? codes(name) : name);
+  const pendingRuns = list.filter((r) => r.review === "pending" && !isTestRun(r));
+
+  function approveAll() {
+    if (!confirm(`Approve all ${pendingRuns.length} provisional results?`)) return;
+    const at = new Date().toISOString();
+    pendingRuns.forEach((r) => updateRun(r.id, { review: "approved", approvedBy: session.name, approvedAt: at }));
+  }
+
+  function downloadMyData() {
+    const mine = runs.filter((r) => r.learner === session.name);
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), learner: session.name, email: session.email, runs: mine }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `4sim-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   function exportCsv() {
+    if (researcher) return downloadRunsCsv(list, scenarios, who);
     const header = ["run_id", "participant", "scenario", "started", "finished", "outcome", "score", "safety_gate", "review", ...KPI_KEYS.map((k) => `end_${k}`), "decisions"];
     const rows = list.map((r) => {
       const s = scenarios.find((x) => x.id === r.scenarioId);
@@ -64,8 +82,17 @@ export default function ResultsPage() {
         title={learner ? t("myTraining") : t("results")}
         subtitle={researcher ? "Learners are pseudonymised. Export for analysis." : "Scores are rule-based and provisional until a trainer approves them."}
         actions={
-          !learner && (
+          learner ? (
+            <Button onClick={downloadMyData}>
+              <Download size={16} /> Download my data
+            </Button>
+          ) : (
             <>
+              {staff && pendingRuns.length > 1 && (
+                <Button onClick={approveAll}>
+                  <CheckCircle2 size={15} /> Approve all ({pendingRuns.length})
+                </Button>
+              )}
               {staff && testRuns.length > 0 && (
                 <Button
                   variant="ghost"
@@ -75,8 +102,15 @@ export default function ResultsPage() {
                   <Trash2 size={15} /> Clear test runs
                 </Button>
               )}
-              <Button onClick={exportCsv} disabled={!list.length}>
-                <Download size={16} /> Export CSV
+              <Button variant="ghost" onClick={exportCsv} disabled={!list.length}>
+                <Download size={15} /> CSV
+              </Button>
+              <Button
+                variant="primary"
+                disabled={!list.length}
+                onClick={() => downloadRunsXlsx(list, scenarios, agents, who, `4sim-${researcher ? "research" : "results"}-${new Date().toISOString().slice(0, 10)}.xlsx`)}
+              >
+                <FileSpreadsheet size={16} /> Download Excel
               </Button>
             </>
           )
@@ -149,7 +183,7 @@ export default function ResultsPage() {
                     </td>
                     <td className="px-3 py-3 text-right">
                       <span className="font-mono font-semibold">{r.score}</span>
-                      <span className="block text-[11px] text-muted">{v}</span>
+                      <span className="block text-[11px] text-muted">{r.assessment?.grade ?? v}{r.scoreChange ? " · adjusted" : ""}</span>
                     </td>
                     <td className="px-5 py-3">
                       <span className="flex flex-wrap items-center gap-1">
@@ -164,8 +198,11 @@ export default function ResultsPage() {
                     {staff && (
                       <td className="px-5 py-3">
                         <span className="flex items-center justify-end gap-1">
+                          <Link href={`/app/results/${r.id}`} className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-line-strong hover:text-ink">
+                            <FilePen size={13} /> {r.review === "pending" ? "Assess" : "Open"}
+                          </Link>
                           {r.review === "pending" && (
-                            <Button size="sm" onClick={() => updateRun(r.id, { review: "approved" })}>
+                            <Button size="sm" onClick={() => updateRun(r.id, { review: "approved", approvedBy: session.name, approvedAt: new Date().toISOString() })}>
                               <CheckCircle2 size={13} /> Approve
                             </Button>
                           )}

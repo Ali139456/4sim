@@ -156,7 +156,21 @@ export interface Run {
   safetyGate?: boolean; // true = a safety-critical choice was made
   status: "in_progress" | "completed";
   review: "pending" | "approved";
+  /** Trainer review trail (who approved, when, and any score change with its reason). */
+  approvedBy?: string;
+  approvedAt?: string;
+  scoreChange?: { from: number; to: number; reason: string; by: string; at: string };
+  trainerNote?: string;
+  /** Trainer's marking: keyed by the event's index in `events`. */
+  assessment?: {
+    answers?: Record<string, { rating?: Rating; comment?: string }>;
+    decisions?: Record<string, string>;
+    grade?: Grade;
+  };
 }
+
+export type Rating = "met" | "partly" | "not";
+export type Grade = "Not yet competent" | "Competent" | "Strong";
 
 export interface Session {
   name: string;
