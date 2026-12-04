@@ -105,7 +105,7 @@ export default function LoginPage() {
         </div>
       </section>
 
-      <section className="page-glow relative flex items-center justify-center px-6 py-12">
+      <section className="page-glow relative flex items-center justify-center px-5 py-12 sm:px-6">
         <button
           onClick={toggle}
           aria-label="Toggle theme"
@@ -114,6 +114,10 @@ export default function LoginPage() {
           {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
         </button>
         <div className="w-full max-w-[440px]">
+          <div className="mb-8 flex items-center gap-2.5 lg:hidden">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-[13px] font-bold text-white">4S</span>
+            <span className="text-lg font-semibold">4SiM</span>
+          </div>
           <h2 className="text-[26px] font-semibold tracking-tight">{mode === "signin" ? "Sign in to 4SiM" : "Create an account"}</h2>
           <p className="mt-1 text-[14px] text-muted">Pick a demo account below, or use your own email.</p>
 

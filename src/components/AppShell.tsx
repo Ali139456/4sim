@@ -372,7 +372,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           ) : fullBleed ? (
             children
           ) : (
-            <div className="mx-auto max-w-[1240px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8">{children}</div>
+            <div className="mx-auto max-w-[1240px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8 2xl:max-w-[1480px] min-[2200px]:max-w-[1760px]">{children}</div>
           )}
         </main>
       </div>

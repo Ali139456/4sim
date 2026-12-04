@@ -268,19 +268,19 @@ function Room({ scenario }: { scenario: Scenario }) {
   return (
     <div className="flex h-full">
       <div className="flex min-w-0 flex-1 flex-col bg-bg">
-        <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
+        <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 sm:gap-3 sm:px-4">
           <Link href="/app/library" className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle" aria-label="Leave">
             <ArrowLeft size={17} />
           </Link>
           <span className="truncate text-[14px] font-semibold">{scenario.title}</span>
           {test && <Badge tone="warn">Play-test</Badge>}
-          <span className="ml-auto text-[12px] text-muted">
+          <span className="ml-auto hidden shrink-0 text-[12px] text-muted sm:inline">
             {run.events.filter((e) => e.kind === "decision").length} decisions made
           </span>
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-2xl space-y-4 px-6 py-8">
+          <div className="mx-auto max-w-2xl space-y-4 px-4 py-5 sm:px-6 sm:py-8 2xl:max-w-3xl">
             {run.events.map((e, i) => (
               <EventView key={i} e={e} agentOf={agentOf} aiLabel={t("aiCharacter")} />
             ))}

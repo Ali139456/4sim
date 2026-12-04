@@ -291,7 +291,7 @@ export function DetailsTab({ scenario }: { scenario: Scenario }) {
   const set = (patch: Partial<Scenario>) => updateScenario(scenario.id, patch);
   const fileRef = useRef<HTMLInputElement>(null);
   return (
-    <div className="mx-auto grid max-w-5xl gap-6 p-8 lg:grid-cols-[1fr_320px]">
+    <div className="mx-auto grid max-w-5xl gap-6 p-4 sm:p-8 lg:grid-cols-[1fr_320px]">
       <Card className="space-y-4 p-6">
         <Field label="Title">
           <Input value={scenario.title} onChange={(e) => set({ title: e.target.value })} />

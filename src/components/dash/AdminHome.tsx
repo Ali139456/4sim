@@ -59,14 +59,14 @@ export function AdminHome() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <p className="font-mono text-[12px] text-muted">{today()} · admin console</p>
-          <h1 className="mt-1 text-[28px] font-semibold tracking-tight">Platform overview</h1>
+          <h1 className="mt-1 text-[22px] font-semibold tracking-tight sm:text-[28px]">Platform overview</h1>
           <p className="mt-1 max-w-2xl text-[14px] text-muted">
             Accounts, roles, content and system health for the whole 4SiM workspace.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href="/app/settings">
             <Button>
               <Settings size={15} /> Settings

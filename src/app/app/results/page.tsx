@@ -67,7 +67,7 @@ export default function ResultsPage() {
         }
       />
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
         {[
           { label: "Completed runs", value: list.length, tone: "blue", icon: CheckCircle2 },
           { label: "Average score", value: list.length ? avg : "–", tone: "teal", icon: Gauge },

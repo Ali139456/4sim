@@ -195,13 +195,13 @@ export function PageHeader({
   eyebrow?: string;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-5">
-      <div>
+    <div className="flex flex-wrap items-end justify-between gap-4 sm:gap-5">
+      <div className="min-w-0">
         {eyebrow && <p className="font-mono text-[12px] text-muted">{eyebrow}</p>}
-        <h1 className="mt-1 text-[26px] font-semibold tracking-tight">{title}</h1>
+        <h1 className="mt-1 text-[22px] font-semibold tracking-tight sm:text-[26px]">{title}</h1>
         {subtitle && <p className="mt-1 max-w-2xl text-[14px] text-muted">{subtitle}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -307,7 +307,7 @@ export function Tabs<T extends string>({
   items: { value: T; label: string; count?: number }[];
 }) {
   return (
-    <div role="tablist" className="inline-flex rounded-lg border border-line bg-subtle p-0.5">
+    <div role="tablist" className="inline-flex max-w-full overflow-x-auto rounded-lg border border-line bg-subtle p-0.5">
       {items.map((it) => (
         <button
           key={it.value}
@@ -315,7 +315,7 @@ export function Tabs<T extends string>({
           aria-selected={value === it.value}
           onClick={() => onChange(it.value)}
           className={cn(
-            "h-7 rounded-md px-3 text-[13px] font-medium transition-colors",
+            "h-7 shrink-0 whitespace-nowrap rounded-md px-3 text-[13px] font-medium transition-colors",
             value === it.value ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink",
           )}
         >

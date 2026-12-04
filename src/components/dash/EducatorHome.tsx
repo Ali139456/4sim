@@ -32,9 +32,9 @@ export function EducatorHome() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <p className="font-mono text-[12px] text-muted">{today()}</p>
-          <h1 className="mt-1 text-[28px] font-semibold tracking-tight">
+          <h1 className="mt-1 text-[22px] font-semibold tracking-tight sm:text-[28px]">
             {greeting()}, {session.name.split(" ")[0]}
           </h1>
           <p className="mt-1 max-w-xl text-[14px] text-muted">
@@ -49,7 +49,7 @@ export function EducatorHome() {
             {drafts.length ? ` and ${drafts.length} draft${drafts.length > 1 ? "s" : ""} to finish.` : "."}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href="/app/library">
             <Button>
               <LibraryBig size={15} /> {t("library")}
@@ -172,7 +172,7 @@ export function EducatorHome() {
                 ))}
                 <span className="pl-4 text-[12.5px] text-muted">{featured.cast.length} characters</span>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Link href={`/app/builder/${featured.id}`}>
                   <Button size="sm">{t("edit")}</Button>
                 </Link>

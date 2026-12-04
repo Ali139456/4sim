@@ -60,15 +60,15 @@ export function ResearcherHome() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <p className="font-mono text-[12px] text-muted">{today()} · anonymised dataset</p>
-          <h1 className="mt-1 text-[28px] font-semibold tracking-tight">Research analytics</h1>
+          <h1 className="mt-1 text-[22px] font-semibold tracking-tight sm:text-[28px]">Research analytics</h1>
           <p className="mt-1 max-w-2xl text-[14px] text-muted">
             <span className="font-medium text-ok">{data.length} completed runs</span> from {participants} participant{participants === 1 ? "" : "s"}. Names are replaced
             with codes (P-001 …) and educators&apos; test runs are left out.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href="/app/results">
             <Button>Open dataset</Button>
           </Link>

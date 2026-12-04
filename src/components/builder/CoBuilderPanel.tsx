@@ -88,7 +88,7 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
   }
 
   return (
-    <aside className="flex w-[360px] shrink-0 flex-col border-r border-line bg-surface">
+    <aside className="absolute inset-y-0 left-0 z-30 flex w-full flex-col border-r border-line bg-surface shadow-xl sm:w-[360px] md:static md:z-auto md:shrink-0 md:shadow-none">
       <div className="flex h-12 items-center justify-between border-b border-line px-4">
         <div className="flex items-center gap-2 text-[14px] font-semibold">
           <span className="flex h-6 w-6 items-center justify-center rounded-md bg-ai text-white">

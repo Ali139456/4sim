@@ -44,7 +44,7 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
   const otherAgents = agents.filter((a) => !scenario.cast.some((c) => c.agentId === a.id));
 
   return (
-    <aside className="flex w-[340px] shrink-0 flex-col border-l border-line bg-surface">
+    <aside className="absolute inset-y-0 right-0 z-30 flex w-full flex-col border-l border-line bg-surface shadow-xl sm:w-[340px] md:static md:z-auto md:shrink-0 md:shadow-none">
       <div className="flex h-12 items-center justify-between border-b border-line px-4">
         <div className="flex items-center gap-2 text-[13px] font-semibold" style={{ color: meta.color }}>
           <meta.icon size={15} /> {meta.label}

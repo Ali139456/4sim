@@ -74,18 +74,18 @@ function Builder({ id }: { id: string }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
+      <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-2 sm:gap-3 sm:px-4">
         <Link href="/app/library" className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle" aria-label="Back">
           <ArrowLeft size={18} />
         </Link>
         <input
           value={scenario.title}
           onChange={(e) => updateScenario(scenario.id, { title: e.target.value })}
-          className="min-w-0 max-w-[320px] flex-1 rounded-lg bg-transparent px-2 py-1 text-[15px] font-semibold hover:bg-subtle focus:bg-subtle focus:outline-none"
+          className="min-w-0 max-w-[320px] flex-1 basis-32 rounded-lg bg-transparent px-2 py-1 text-[15px] font-semibold hover:bg-subtle focus:bg-subtle focus:outline-none"
         />
         <Badge tone={scenario.status === "published" ? "ok" : "warn"}>{scenario.status === "published" ? t("published") : t("draft")}</Badge>
 
-        <div className="mx-auto">
+        <div className="order-last w-full overflow-x-auto md:order-none md:mx-auto md:w-auto">
           <Tabs<Tab>
             value={tab}
             onChange={setTab}
@@ -110,7 +110,7 @@ function Builder({ id }: { id: string }) {
             {issues.length ? `${issues.length} to check` : "Ready"}
           </button>
           {showIssues && issues.length > 0 && (
-            <div className="animate-rise absolute top-11 right-0 z-30 w-[360px] rounded-2xl border border-line bg-surface p-2 shadow-xl">
+            <div className="animate-rise absolute top-11 right-0 z-30 w-[min(360px,calc(100vw-1.5rem))] rounded-2xl border border-line bg-surface p-2 shadow-xl">
               {issues.map((i, k) => (
                 <button
                   key={k}
@@ -146,7 +146,7 @@ function Builder({ id }: { id: string }) {
         )}
       </div>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         {tab === "flow" && (
           <>
             {coOpen && <CoBuilderPanel scenario={scenario} onClose={() => setCoOpen(false)} />}
