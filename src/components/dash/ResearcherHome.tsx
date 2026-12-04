@@ -132,12 +132,12 @@ export function ResearcherHome() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-        <Card className="overflow-hidden">
+        <Card className="overflow-x-auto">
           <div className="px-5 pt-5">
             <h3 className="text-[14px] font-semibold">By simulation</h3>
             <p className="text-[12.5px] text-muted">Compare difficulty and safety across scenarios</p>
           </div>
-          <table className="mt-3 w-full text-[13px]">
+          <table className="mt-3 w-full min-w-[560px] text-[13px]">
             <thead className="border-y border-line bg-subtle text-left text-[12px] text-muted">
               <tr>
                 <th className="px-5 py-2 font-medium">Simulation</th>

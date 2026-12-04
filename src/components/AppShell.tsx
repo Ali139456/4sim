@@ -19,6 +19,8 @@ import {
   LayoutDashboard,
   LibraryBig,
   LogOut,
+  Menu,
+  X,
   Moon,
   Search,
   Settings,
@@ -91,6 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { theme, toggle } = useTheme();
   const [ai, setAi] = useState<{ configured: boolean; model: string } | null>(null);
   const [q, setQ] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -111,6 +114,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         e.preventDefault();
         searchRef.current?.focus();
       }
+      if (e.key === "Escape") setMenuOpen(false);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -151,8 +155,30 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-dvh overflow-hidden bg-bg text-ink">
       <SupabaseSync />
-      <aside className="flex w-[244px] shrink-0 flex-col border-r border-line bg-rail">
-        <Link href="/app" className="m-2 flex items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-rail-2">
+      {/* Mobile: the sidebar is a drawer behind the menu button. */}
+      <div
+        onClick={() => setMenuOpen(false)}
+        className={cn("fixed inset-0 z-40 bg-black/40 transition-opacity lg:hidden", menuOpen ? "opacity-100" : "pointer-events-none opacity-0")}
+        aria-hidden
+      />
+      <aside
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("a")) setMenuOpen(false);
+        }}
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[85vw] flex-col border-r border-line bg-rail shadow-xl transition-transform duration-200",
+          "lg:static lg:z-auto lg:w-[244px] lg:max-w-none lg:translate-x-0 lg:shadow-none",
+          menuOpen ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <button
+          onClick={() => setMenuOpen(false)}
+          aria-label="Close menu"
+          className="absolute top-3.5 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-rail-2 hover:text-ink lg:hidden"
+        >
+          <X size={17} />
+        </button>
+        <Link href="/app" className="m-2 mr-11 flex items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-rail-2 lg:mr-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-[12px] font-bold text-white">4S</span>
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block text-[14px] font-semibold">4SiM</span>
@@ -161,7 +187,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {meta.view}
             </span>
           </span>
-          <ChevronsUpDown size={14} className="text-muted" />
+          <ChevronsUpDown size={14} className="hidden text-muted lg:block" />
         </Link>
 
         <nav className="mt-2 space-y-0.5 px-2">
@@ -254,11 +280,18 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-bg px-5">
-          <div className="flex items-center gap-1.5 text-[13px]">
-            <span className="text-muted">4SiM</span>
-            <ChevronRight size={13} className="text-muted" />
-            <span className="font-medium">{crumb}</span>
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-bg px-3 sm:gap-3 sm:px-5">
+          <button
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open menu"
+            className="-ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle hover:text-ink lg:hidden"
+          >
+            <Menu size={18} />
+          </button>
+          <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
+            <span className="hidden text-muted sm:inline">4SiM</span>
+            <ChevronRight size={13} className="hidden text-muted sm:block" />
+            <span className="truncate font-medium">{crumb}</span>
           </div>
           <form
             onSubmit={(e) => {
@@ -280,7 +313,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <div className="ml-auto flex items-center gap-1.5">
             <label className="flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-[12.5px] text-ink-2">
-              <Globe size={14} className="text-muted" />
+              <Globe size={14} className="hidden text-muted sm:block" />
               <span className="sr-only">Language</span>
               <select value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} className="bg-transparent pr-0.5 focus:outline-none">
                 {LANGS.map((l) => (
@@ -298,8 +331,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
             </button>
-            <div className="ml-1.5 flex items-center gap-2.5 border-l border-line pl-3">
-              <span className="relative flex h-8 w-8 items-center justify-center rounded-full text-[11.5px] font-semibold text-white" style={{ background: meta.color }}>
+            <div className="ml-0.5 flex items-center gap-1.5 border-l border-line pl-2 sm:ml-1.5 sm:gap-2.5 sm:pl-3">
+              <span className="relative hidden h-8 w-8 items-center sm:flex justify-center rounded-full text-[11.5px] font-semibold text-white" style={{ background: meta.color }}>
                 {initials}
                 <span className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-bg" />
               </span>
@@ -339,7 +372,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           ) : fullBleed ? (
             children
           ) : (
-            <div className="mx-auto max-w-[1240px] px-8 py-8">{children}</div>
+            <div className="mx-auto max-w-[1240px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8">{children}</div>
           )}
         </main>
       </div>

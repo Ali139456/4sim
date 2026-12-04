@@ -102,8 +102,8 @@ export default function ResultsPage() {
       {list.length === 0 ? (
         <Empty icon={<BarChart3 size={28} />} title="No results yet" text="Completed simulations appear here." />
       ) : (
-        <Card className="overflow-hidden">
-          <table className="w-full text-[13.5px]">
+        <Card className="overflow-x-auto">
+          <table className="w-full min-w-[560px] text-[13.5px]">
             <thead className="bg-subtle text-left text-[12px] text-muted">
               <tr>
                 <th className="px-5 py-2.5 font-medium">Simulation</th>

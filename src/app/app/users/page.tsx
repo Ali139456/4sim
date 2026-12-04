@@ -59,8 +59,8 @@ export default function UsersPage() {
         />
       </div>
 
-      <Card className="overflow-hidden">
-        <table className="w-full text-[13px]">
+      <Card className="overflow-x-auto">
+        <table className="w-full min-w-[560px] text-[13px]">
           <thead className="border-b border-line bg-subtle text-left text-[12px] text-muted">
             <tr>
               <th className="px-5 py-2.5 font-medium">Person</th>

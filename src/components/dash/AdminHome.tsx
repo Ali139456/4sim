@@ -96,12 +96,12 @@ export function AdminHome() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <Card className="overflow-hidden">
+        <Card className="overflow-x-auto">
           <div className="px-5 pt-5">
             <h3 className="text-[14px] font-semibold">Roles and permissions</h3>
             <p className="text-[12.5px] text-muted">What each role can do in 4SiM</p>
           </div>
-          <table className="mt-3 w-full text-[13px]">
+          <table className="mt-3 w-full min-w-[560px] text-[13px]">
             <thead className="border-y border-line bg-subtle text-[12px] text-muted">
               <tr>
                 <th className="px-5 py-2 text-left font-medium">Permission</th>
