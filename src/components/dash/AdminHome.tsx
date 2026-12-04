@@ -49,7 +49,7 @@ export function AdminHome() {
       label: "AI characters",
       value: ai === null ? "Checking…" : ai.configured ? `Live · ${ai.model}` : "Offline · scripted lines",
       ok: !!ai?.configured,
-      hint: ai?.configured ? undefined : "Add ANTHROPIC_API_KEY in Vercel to turn on live characters.",
+      hint: ai?.configured ? undefined : "Add GEMINI_API_KEY in Vercel to turn on live characters.",
     },
     { icon: Database, label: "Data storage", value: supabaseEnabled ? "Supabase (synced)" : "This browser only", ok: supabaseEnabled },
     { icon: Globe, label: "Languages", value: LANGS.map((l) => l.code.toUpperCase()).join(" · "), ok: true },

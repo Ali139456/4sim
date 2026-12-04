@@ -3,13 +3,100 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod/v4";
 
-// One place for every AI call (PRD NFR-18: provider abstraction). Swap the
-// client here for Bedrock EU later without touching the rest of the app.
+// One place for every AI call (PRD NFR-18: provider abstraction).
+// GEMINI_API_KEY set -> Google Gemini. Otherwise ANTHROPIC_API_KEY -> Claude.
 
-export const AI_MODEL = process.env.AI_MODEL || "claude-opus-5-5";
+const GEMINI_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
+export const AI_PROVIDER: "gemini" | "anthropic" = GEMINI_KEY ? "gemini" : "anthropic";
+// Chat model (fast) and builder model (stronger). Override with AI_MODEL / AI_BUILD_MODEL.
+export const AI_MODEL =
+  process.env.AI_MODEL || (AI_PROVIDER === "gemini" ? "gemini-3.5-flash-lite" : "claude-opus-5-5");
+const BUILD_MODEL =
+  process.env.AI_BUILD_MODEL || (AI_PROVIDER === "gemini" ? process.env.AI_MODEL || "gemini-3.8-flash" : AI_MODEL);
 
 export function aiConfigured() {
-  return Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+  return Boolean(GEMINI_KEY || process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+}
+
+/** Provider error with an HTTP status, so routes can map 429 etc. */
+export class AiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+// ---------------------------------------------------------------- gemini
+type GeminiOpts = {
+  model: string;
+  system: string;
+  user: string;
+  maxTokens: number;
+  thinking: "MINIMAL" | "LOW" | "MEDIUM";
+  jsonSchema?: object;
+};
+
+async function gemini(o: GeminiOpts): Promise<string> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(o.model)}:generateContent`;
+  const generationConfig: Record<string, unknown> = { maxOutputTokens: o.maxTokens };
+  // thinkingLevel only exists on Gemini 3+; older ids reject it.
+  if (!/^gemini-[12]\./.test(o.model)) generationConfig.thinkingConfig = { thinkingLevel: o.thinking };
+  if (o.jsonSchema) {
+    generationConfig.responseMimeType = "application/json";
+    generationConfig.responseJsonSchema = o.jsonSchema;
+  }
+  const body = (cfg: Record<string, unknown>, user: string) =>
+    JSON.stringify({
+      systemInstruction: { parts: [{ text: o.system }] },
+      contents: [{ role: "user", parts: [{ text: user }] }],
+      generationConfig: cfg,
+    });
+  const send = (b: string) =>
+    fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": GEMINI_KEY }, body: b });
+
+  let res = await send(body(generationConfig, o.user));
+  // If the schema itself is refused, retry with the schema written into the prompt.
+  if (res.status === 400 && o.jsonSchema) {
+    const rest = { ...generationConfig };
+    delete rest.responseJsonSchema;
+    res = await send(body(rest, `${o.user}
+
+Return only JSON that matches this JSON Schema:
+${JSON.stringify(o.jsonSchema)}`));
+  }
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new AiError(res.status, `Gemini ${res.status}: ${detail.slice(0, 300)}`);
+  }
+  const data = (await res.json()) as {
+    candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
+    promptFeedback?: { blockReason?: string };
+  };
+  if (data.promptFeedback?.blockReason) throw new AiError(422, `blocked: ${data.promptFeedback.blockReason}`);
+  const c = data.candidates?.[0];
+  const text = (c?.content?.parts ?? [])
+    .filter((p) => !p.thought && p.text)
+    .map((p) => p.text)
+    .join("")
+    .trim();
+  if (!text) throw new AiError(502, `empty reply (${c?.finishReason ?? "no candidate"})`);
+  return text;
+}
+
+/** JSON Schema from zod, without keys Gemini does not use. */
+function geminiSchema(schema: z.ZodType): object {
+  const strip = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(strip);
+    if (v && typeof v === "object") {
+      const out: Record<string, unknown> = {};
+      for (const [k, val] of Object.entries(v)) {
+        if (k === "$schema" || k === "additionalProperties") continue;
+        out[k] = strip(val);
+      }
+      return out;
+    }
+    return v;
+  };
+  return strip(z.toJSONSchema(schema)) as object;
 }
 
 let client: Anthropic | null = null;
@@ -101,6 +188,17 @@ export async function agentReply(i: AgentReplyInput): Promise<string> {
   const kpiLine = Object.entries(i.kpis)
     .map(([k, v]) => `${k} ${v}`)
     .join(", ");
+
+  const userText = `Conversation so far:
+${transcript}
+
+Current plant indicators (0–100): ${kpiLine}
+
+${instruction}`;
+  if (AI_PROVIDER === "gemini") {
+    const out = await gemini({ model: AI_MODEL, system: agentSystemPrompt(i), user: userText, maxTokens: 2000, thinking: "MINIMAL" });
+    return out.replace(/^["“]|["”]$/g, "") || "…";
+  }
 
   const response = await getClient().beta.messages.create({
     model: AI_MODEL,
@@ -239,8 +337,20 @@ export async function coBuild(i: CoBuildInput): Promise<CoBuilderDraft> {
     `Educator's request: ${i.instruction}`,
   ].filter(Boolean);
 
+  if (AI_PROVIDER === "gemini") {
+    const out = await gemini({
+      model: BUILD_MODEL,
+      system: COBUILDER_SYSTEM,
+      user: parts.join("\n\n"),
+      maxTokens: 32000,
+      thinking: "MEDIUM",
+      jsonSchema: geminiSchema(DraftSchema),
+    });
+    return DraftSchema.parse(JSON.parse(out.replace(/^```(?:json)?\s*|\s*```$/g, "")));
+  }
+
   const stream = getClient().beta.messages.stream({
-    model: AI_MODEL,
+    model: BUILD_MODEL,
     max_tokens: 32000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",

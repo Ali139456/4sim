@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { guard } from "@/lib/guard";
-import { aiConfigured, coBuild, type CoBuildInput } from "@/lib/ai/server";
+import { AiError, aiConfigured, coBuild, type CoBuildInput } from "@/lib/ai/server";
 
 export const maxDuration = 300;
 
@@ -14,6 +14,11 @@ export async function POST(req: Request) {
     const draft = await coBuild(body);
     return NextResponse.json({ draft });
   } catch (err) {
+    if (err instanceof AiError)
+      return NextResponse.json(
+        { error: err.status === 429 ? "rate_limited" : "ai_error", detail: err.message },
+        { status: err.status === 429 ? 429 : 502 },
+      );
     if (err instanceof Anthropic.RateLimitError)
       return NextResponse.json({ error: "rate_limited" }, { status: 429 });
     if (err instanceof Anthropic.APIError)

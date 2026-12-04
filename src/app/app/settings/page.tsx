@@ -52,7 +52,7 @@ export default function SettingsPage() {
         <p className="mt-2 text-[13px] text-muted">
           {ai?.configured
             ? "Characters are voiced live and the Co-Builder drafts tailored simulations."
-            : "Set ANTHROPIC_API_KEY on the server (.env.local or Vercel project settings) to voice characters live. Until then, scripted lines and template drafts are used."}
+            : "Set GEMINI_API_KEY on the server (.env.local or Vercel project settings) to voice characters live. Until then, scripted lines and template drafts are used."}
         </p>
       </Card>
 

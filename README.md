@@ -29,8 +29,10 @@ Without any keys, the app still works fully: data is kept in the browser, charac
 
 | Variable | Purpose |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Voices characters live and enables the full Co-Builder (server only). |
-| `AI_MODEL` | Optional model override. The default is `claude-opus-5-5`. |
+| `GEMINI_API_KEY` | Google Gemini key (server only). Voices characters live and enables the full Co-Builder. Used first when set. |
+| `ANTHROPIC_API_KEY` | Alternative: Claude instead of Gemini (server only). |
+| `AI_MODEL` | Optional chat model override. Gemini default `gemini-3.5-flash-lite`; Claude default `claude-opus-5-5`. |
+| `AI_BUILD_MODEL` | Optional Co-Builder model override. Gemini default `gemini-3.8-flash`. |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Email accounts, plus shared data across users and devices. |
 
 ## Supabase
