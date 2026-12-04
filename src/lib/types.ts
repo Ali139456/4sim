@@ -25,6 +25,7 @@ export interface Agent {
   name: string;
   title: string; // job role, e.g. "Line Manager"
   color: string; // avatar colour
+  photo?: string; // optional profile picture (small JPEG data URL)
   background: string;
   traits: string[];
   speakingStyle: string;

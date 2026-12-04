@@ -122,7 +122,21 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-export function Avatar({ agent, size = 36, ring }: { agent?: Pick<Agent, "name" | "color">; size?: number; ring?: boolean }) {
+export function Avatar({ agent, size = 36, ring }: { agent?: Pick<Agent, "name" | "color"> & { photo?: string }; size?: number; ring?: boolean }) {
+  if (agent?.photo) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={agent.photo}
+        alt=""
+        width={size}
+        height={size}
+        className={cn("inline-block shrink-0 rounded-full object-cover", ring && "ring-2 ring-surface")}
+        style={{ width: size, height: size, background: agent.color }}
+        aria-hidden
+      />
+    );
+  }
   const initials = (agent?.name ?? "?")
     .split(" ")
     .map((p) => p[0])

@@ -1,12 +1,36 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BookOpen, Plus, Search, ShieldAlert, Trash2, Users } from "lucide-react";
+import { BookOpen, Camera, ImageUp, Plus, Search, ShieldAlert, Trash2, Users, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import type { Agent } from "@/lib/types";
 import { Avatar, Badge, Button, Card, Empty, Field, Input, PageHeader, Textarea, cn } from "@/components/ui";
+
+/** Crop to a centred square and shrink to 256px, so the photo stays small (~20 KB). */
+async function toAvatarDataUrl(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => reject(new Error("This file could not be read as an image."));
+      i.src = url;
+    });
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const out = 256;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = out;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, out, out);
+    ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, out, out);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 const COLORS = ["#2563eb", "#d97706", "#059669", "#7c3aed", "#db2777", "#0891b2", "#475569", "#b45309", "#4f46e5", "#0f766e"];
 
@@ -113,13 +137,71 @@ function AgentEditor({ agent, onDeleted }: { agent: Agent; onDeleted: () => void
   const scenarios = useStore((s) => s.scenarios);
   const set = (patch: Partial<Agent>) => updateAgent(agent.id, patch);
   const [traits, setTraits] = useState(agent.traits.join(", "));
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [photoError, setPhotoError] = useState("");
+  const [dragging, setDragging] = useState(false);
+
+  async function applyPhoto(file?: File | null) {
+    setPhotoError("");
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setPhotoError("Please choose an image file (JPG, PNG, WebP).");
+    if (file.size > 15 * 1024 * 1024) return setPhotoError("That image is over 15 MB. Please pick a smaller one.");
+    try {
+      set({ photo: await toAvatarDataUrl(file) });
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : "Could not use this image.");
+    }
+  }
   const usedIn = scenarios.filter((s) => s.cast.some((c) => c.agentId === agent.id));
 
   return (
     <div className="space-y-5">
       <Card className="p-6">
-        <div className="flex items-start gap-4">
-          <Avatar agent={agent} size={64} />
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+          <div className="flex shrink-0 flex-row items-center gap-3 sm:flex-col">
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragging(false);
+                applyPhoto(e.dataTransfer.files?.[0]);
+              }}
+              aria-label={agent.photo ? "Change photo" : "Upload photo"}
+              title="Click or drop an image"
+              className={cn("group relative rounded-full", dragging && "ring-2 ring-brand ring-offset-2 ring-offset-surface")}
+            >
+              <Avatar agent={agent} size={88} />
+              <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                <Camera size={22} />
+              </span>
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                applyPhoto(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <div className="flex flex-col gap-1 sm:items-center">
+              <Button size="sm" onClick={() => fileRef.current?.click()}>
+                <ImageUp size={13} /> {agent.photo ? "Change photo" : "Upload photo"}
+              </Button>
+              {agent.photo && (
+                <button onClick={() => set({ photo: undefined })} className="flex items-center gap-1 text-[12px] text-muted hover:text-danger">
+                  <X size={12} /> Remove
+                </button>
+              )}
+            </div>
+          </div>
           <div className="grid flex-1 gap-3 sm:grid-cols-2">
             <Field label="Name">
               <Input value={agent.name} onChange={(e) => set({ name: e.target.value })} />
@@ -128,8 +210,8 @@ function AgentEditor({ agent, onDeleted }: { agent: Agent; onDeleted: () => void
               <Input value={agent.title} onChange={(e) => set({ title: e.target.value })} />
             </Field>
             <div className="sm:col-span-2">
-              <span className="text-[13px] font-medium text-ink-2">Colour</span>
-              <div className="mt-1.5 flex gap-1.5">
+              <span className="text-[13px] font-medium text-ink-2">Colour {agent.photo && <span className="font-normal text-muted">(used when there is no photo)</span>}</span>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {COLORS.map((c) => (
                   <button
                     key={c}
@@ -143,6 +225,7 @@ function AgentEditor({ agent, onDeleted }: { agent: Agent; onDeleted: () => void
             </div>
           </div>
         </div>
+        {photoError && <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger">{photoError}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
           Used in:
           {usedIn.length ? usedIn.map((s) => <Badge key={s.id}>{s.title}</Badge>) : "no simulations yet"}
