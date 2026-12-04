@@ -6,6 +6,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BarChart3,
   BookOpen,
+  ChartSpline,
+  ClipboardCheck,
+  Gauge,
+  GraduationCap,
+  Lock,
+  Table2,
+  UserCog,
   ChevronRight,
   ChevronsUpDown,
   Globe,
@@ -26,15 +33,39 @@ import { SupabaseSync } from "@/lib/supabase/sync";
 import { supabase, supabaseEnabled } from "@/lib/supabase/client";
 import { useTheme } from "@/lib/theme";
 import type { Category, Role } from "@/lib/types";
-import { Progress, cn } from "./ui";
+import { Button, Progress, cn } from "./ui";
+import { ROLE_META, canAccess, isTestRun } from "@/lib/roles";
 
-const NAV: { href: string; key: string; icon: typeof LayoutDashboard; roles: Role[] }[] = [
-  { href: "/app", key: "home", icon: LayoutDashboard, roles: ["learner", "educator", "researcher", "admin"] },
-  { href: "/app/library", key: "library", icon: LibraryBig, roles: ["learner", "educator", "researcher", "admin"] },
-  { href: "/app/agents", key: "agents", icon: Users, roles: ["educator", "admin"] },
-  { href: "/app/knowledge", key: "knowledge", icon: BookOpen, roles: ["educator", "admin"] },
-  { href: "/app/results", key: "results", icon: BarChart3, roles: ["learner", "educator", "researcher", "admin"] },
-];
+type NavItem = { href: string; key: string; icon: typeof LayoutDashboard };
+
+/** Each role gets its own menu, in the order that matches its job. */
+const NAV: Record<Role, NavItem[]> = {
+  learner: [
+    { href: "/app", key: "home", icon: LayoutDashboard },
+    { href: "/app/library", key: "Simulations", icon: LibraryBig },
+    { href: "/app/results", key: "myTraining", icon: GraduationCap },
+  ],
+  educator: [
+    { href: "/app", key: "home", icon: LayoutDashboard },
+    { href: "/app/library", key: "library", icon: LibraryBig },
+    { href: "/app/agents", key: "agents", icon: Users },
+    { href: "/app/knowledge", key: "knowledge", icon: BookOpen },
+    { href: "/app/results", key: "Review results", icon: ClipboardCheck },
+  ],
+  researcher: [
+    { href: "/app", key: "Analytics", icon: ChartSpline },
+    { href: "/app/results", key: "Dataset", icon: Table2 },
+    { href: "/app/library", key: "Simulations", icon: LibraryBig },
+  ],
+  admin: [
+    { href: "/app", key: "Overview", icon: Gauge },
+    { href: "/app/users", key: "Users & roles", icon: UserCog },
+    { href: "/app/library", key: "library", icon: LibraryBig },
+    { href: "/app/agents", key: "agents", icon: Users },
+    { href: "/app/knowledge", key: "knowledge", icon: BookOpen },
+    { href: "/app/results", key: "results", icon: BarChart3 },
+  ],
+};
 
 export const CATEGORY_DOT: Record<Category, string> = {
   Safety: "#10b981",
@@ -42,13 +73,6 @@ export const CATEGORY_DOT: Record<Category, string> = {
   Lean: "#6366f1",
   "Human factors": "#f59e0b",
   Ergonomics: "#ec4899",
-};
-
-const ROLE_LABEL: Record<Role, string> = {
-  learner: "Learner",
-  educator: "Educator",
-  researcher: "Researcher",
-  admin: "Admin",
 };
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -97,7 +121,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const staff = session.role === "educator" || session.role === "admin";
-  const items = NAV.filter((n) => n.roles.includes(session.role));
+  const items = NAV[session.role];
+  const meta = ROLE_META[session.role];
+  const allowed = canAccess(session.role, path);
   const fullBleed = path.startsWith("/app/builder") || path.startsWith("/app/play");
   const published = scenarios.filter((s) => s.status === "published");
   const pending = runs.filter((r) => r.status === "completed" && r.review === "pending").length;
@@ -105,8 +131,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     "/app/library": staff ? scenarios.length : published.length,
     "/app/agents": agents.length,
     "/app/knowledge": knowledge.length,
+    "/app/results":
+      session.role === "learner"
+        ? runs.filter((r) => r.status === "completed" && r.learner === session.name).length
+        : session.role === "researcher"
+          ? runs.filter((r) => r.status === "completed" && !isTestRun(r)).length
+          : undefined,
   };
-  const current = [...NAV, { href: "/app/settings", key: "settings" }]
+  const current = [...items, { href: "/app/users", key: "Users & roles" }, { href: "/app/settings", key: "settings" }]
     .filter((n) => (n.href === "/app" ? path === "/app" : path.startsWith(n.href)))
     .pop();
   const crumb = path.startsWith("/app/builder") ? "Builder" : path.startsWith("/app/play") ? "Simulation" : current ? t(current.key) : "";
@@ -124,7 +156,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-[12px] font-bold text-white">4S</span>
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block text-[14px] font-semibold">4SiM</span>
-            <span className="block truncate text-[11.5px] text-muted">Erasmus+ · University of Oulu</span>
+            <span className="flex items-center gap-1.5 truncate text-[11.5px] text-muted">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: meta.color }} />
+              {meta.view}
+            </span>
           </span>
           <ChevronsUpDown size={14} className="text-muted" />
         </Link>
@@ -264,13 +299,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
             </button>
             <div className="ml-1.5 flex items-center gap-2.5 border-l border-line pl-3">
-              <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-brand text-[11.5px] font-semibold text-white">
+              <span className="relative flex h-8 w-8 items-center justify-center rounded-full text-[11.5px] font-semibold text-white" style={{ background: meta.color }}>
                 {initials}
                 <span className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-bg" />
               </span>
               <span className="hidden leading-tight lg:block">
                 <span className="block text-[13px] font-medium">{session.name}</span>
-                <span className="block text-[11px] text-muted">{ROLE_LABEL[session.role]}</span>
+                <span className="block text-[11px] font-medium" style={{ color: meta.color }}>
+                  {meta.label}
+                </span>
               </span>
               <button
                 onClick={async () => {
@@ -288,7 +325,22 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className={cn("min-h-0 flex-1", fullBleed ? "overflow-hidden" : "page-glow overflow-y-auto")}>
-          {fullBleed ? children : <div className="mx-auto max-w-[1240px] px-8 py-8">{children}</div>}
+          {!allowed ? (
+            <div className="mx-auto flex max-w-md flex-col items-center px-8 py-24 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-subtle text-muted">
+                <Lock size={20} />
+              </span>
+              <h1 className="mt-4 text-[18px] font-semibold">Not available for the {meta.label.toLowerCase()} role</h1>
+              <p className="mt-1 text-[13.5px] text-muted">This part of 4SiM belongs to another role. Your own workspace is one click away.</p>
+              <Link href="/app" className="mt-5">
+                <Button variant="primary">Back to my workspace</Button>
+              </Link>
+            </div>
+          ) : fullBleed ? (
+            children
+          ) : (
+            <div className="mx-auto max-w-[1240px] px-8 py-8">{children}</div>
+          )}
         </main>
       </div>
     </div>
