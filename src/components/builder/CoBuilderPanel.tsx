@@ -122,7 +122,7 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
             <div
               className={cn(
                 "max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed",
-                m.role === "user" ? "rounded-br-md bg-ink text-white" : "rounded-bl-md bg-subtle text-ink",
+                m.role === "user" ? "rounded-br-md bg-brand text-white" : "rounded-bl-md bg-subtle text-ink",
               )}
             >
               {m.text}

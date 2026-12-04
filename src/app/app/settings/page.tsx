@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Database, Globe, RotateCcw, Settings as SettingsIcon, Sparkles } from "lucide-react";
+import { Database, Globe, RotateCcw, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { LANGS, useT } from "@/lib/i18n";
 import { aiStatus } from "@/lib/ai/client";
@@ -21,7 +21,7 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <PageHeader tone="slate" eyebrow="Workspace" icon={<SettingsIcon size={24} />} title={t("settings")} subtitle="Language, AI connection and demo data." />
+      <PageHeader eyebrow="Workspace" title={t("settings")} subtitle="Language, AI connection and demo data." />
       <Card className="p-6">
         <h3 className="flex items-center gap-2 font-semibold">
           <Globe size={17} /> Language

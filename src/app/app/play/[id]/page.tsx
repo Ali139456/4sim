@@ -334,9 +334,9 @@ function Room({ scenario }: { scenario: Scenario }) {
                     <button
                       key={o.id}
                       onClick={() => choose(waiting, o)}
-                      className="group flex w-full items-start gap-3 rounded-xl border border-line bg-surface p-3.5 text-left transition hover:border-ink hover:shadow-sm"
+                      className="group flex w-full items-start gap-3 rounded-xl border border-line bg-surface p-3.5 text-left transition hover:border-brand hover:shadow-sm"
                     >
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-subtle text-[12px] font-semibold group-hover:bg-ink group-hover:text-white">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-subtle text-[12px] font-semibold group-hover:bg-brand group-hover:text-white">
                         {String.fromCharCode(65 + i)}
                       </span>
                       <span className="text-[14px] leading-snug">{o.label}</span>
@@ -494,7 +494,7 @@ function EventView({ e, agentOf, aiLabel }: { e: RunEvent; agentOf: (id?: string
     return (
       <div className="animate-rise flex flex-col items-end">
         <div className="text-[12px] text-muted">You{to ? ` → ${to.name}` : ""}</div>
-        <div className="mt-1 max-w-[85%] rounded-2xl rounded-tr-md bg-ink px-4 py-2.5 text-[14.5px] leading-relaxed text-white">{e.text}</div>
+        <div className="mt-1 max-w-[85%] rounded-2xl rounded-tr-md bg-brand px-4 py-2.5 text-[14.5px] leading-relaxed text-white">{e.text}</div>
       </div>
     );
   }

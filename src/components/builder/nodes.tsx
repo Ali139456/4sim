@@ -7,7 +7,7 @@ import { useStore } from "@/lib/store";
 import { Avatar, cn } from "../ui";
 
 export const BLOCK_META: Record<BlockType, { label: string; color: string; icon: typeof MessageSquare; hint: string }> = {
-  start: { label: "Start", color: "#0d1117", icon: CircleDot, hint: "Where the simulation begins" },
+  start: { label: "Start", color: "#71717a", icon: CircleDot, hint: "Where the simulation begins" },
   message: { label: "Narration", color: "#64748b", icon: MessageSquare, hint: "Sets the scene" },
   agent: { label: "Character line", color: "#0f766e", icon: UserRound, hint: "A cast member speaks (AI-voiced)" },
   decision: { label: "Decision", color: "#2563eb", icon: GitBranch, hint: "Learner picks an option; KPIs change" },
@@ -30,7 +30,7 @@ export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
     <div
       className={cn(
         "w-[250px] rounded-2xl border bg-surface shadow-sm transition-shadow",
-        selected ? "border-ink shadow-lg ring-2 ring-ink/10" : "border-line hover:shadow-md",
+        selected ? "border-brand shadow-lg ring-2 ring-brand/20" : "border-line hover:shadow-md",
         b.type === "start" && "w-[150px]",
       )}
     >

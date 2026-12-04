@@ -91,7 +91,7 @@ export default function ResultsPage() {
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={cn("h-8 rounded-full border px-3 text-[13px] capitalize", filter === f ? "border-blue-600 bg-blue-600 text-white" : "border-line bg-surface text-ink-2")}
+              className={cn("h-8 rounded-full border px-3 text-[13px] capitalize", filter === f ? "border-brand bg-brand-soft text-brand" : "border-line bg-surface text-ink-2")}
             >
               {f === "pending" ? "Awaiting review" : f}
             </button>

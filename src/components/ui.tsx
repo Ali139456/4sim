@@ -9,7 +9,7 @@ export const cn = clsx;
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "ai";
 const variants: Record<Variant, string> = {
   primary: "btn-primary text-white",
-  secondary: "btn-secondary bg-surface text-ink border border-line hover:border-line-strong hover:bg-subtle",
+  secondary: "btn-secondary bg-surface text-ink border border-line shadow-sm hover:bg-subtle",
   ghost: "text-ink-2 hover:bg-subtle",
   danger: "bg-danger text-white hover:opacity-90",
   ai: "btn-ai text-white",
@@ -25,10 +25,10 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-all disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap",
+        "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap",
         size === "sm" && "h-8 px-3 text-[13px]",
-        size === "md" && "h-10 px-4 text-sm",
-        size === "lg" && "h-12 px-5 text-[15px]",
+        size === "md" && "h-9 px-3.5 text-[13.5px]",
+        size === "lg" && "h-11 px-5 text-[14.5px]",
         variants[variant],
         className,
       )}
@@ -61,7 +61,7 @@ export function IconButton({
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("card-shadow rounded-2xl border border-line/70 bg-surface", className)}>{children}</div>;
+  return <div className={cn("card-shadow rounded-xl border border-line bg-surface", className)}>{children}</div>;
 }
 
 export function Badge({
@@ -92,7 +92,7 @@ export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputEleme
   return (
     <input
       className={cn(
-        "h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none",
+        "h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none",
         className,
       )}
       {...rest}
@@ -104,7 +104,7 @@ export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
   return (
     <textarea
       className={cn(
-        "w-full rounded-xl border border-line-strong/70 bg-surface px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-muted focus:border-brand focus:outline-none",
+        "w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-muted focus:border-brand focus:outline-none",
         className,
       )}
       {...rest}
@@ -178,68 +178,112 @@ export function Empty({ icon, title, text, action }: { icon?: ReactNode; title: 
   );
 }
 
-export type BandTone = "teal" | "violet" | "blue" | "amber" | "emerald" | "slate";
+export type BandTone = "teal" | "violet" | "blue" | "amber" | "emerald" | "slate" | "rose";
 
+/** Page title block in the dashboard style: small mono eyebrow, title, muted subtitle. */
 export function PageHeader({
   title,
   subtitle,
   actions,
-  icon,
-  tone = "teal",
   eyebrow,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   actions?: ReactNode;
   icon?: ReactNode;
   tone?: BandTone;
   eyebrow?: string;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-5">
-      <div className="flex items-center gap-4">
-        {icon && (
-          <IconTile tone={tone} size={48}>
-            {icon}
-          </IconTile>
-        )}
-        <div>
-          {eyebrow && <p className={cn("text-[12px] font-semibold uppercase tracking-wider", TEXT[tone] ?? "text-brand")}>{eyebrow}</p>}
-          <h1 className="text-[26px] font-semibold tracking-tight">{title}</h1>
-          {subtitle && <p className="mt-0.5 max-w-2xl text-sm text-muted">{subtitle}</p>}
-        </div>
+    <div className="flex flex-wrap items-end justify-between gap-5">
+      <div>
+        {eyebrow && <p className="font-mono text-[12px] text-muted">{eyebrow}</p>}
+        <h1 className="mt-1 text-[26px] font-semibold tracking-tight">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-2xl text-[14px] text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
-const TEXT: Record<string, string> = {
-  teal: "text-teal-600",
-  violet: "text-violet-600",
-  blue: "text-blue-600",
-  amber: "text-orange-600",
-  rose: "text-rose-600",
-  emerald: "text-emerald-600",
-  slate: "text-slate-600",
-};
-
-/** Small solid-colour icon tile. */
+/** Soft tinted icon tile that works in light and dark themes. */
 export const TILE: Record<string, string> = {
-  teal: "bg-teal-600 text-white",
-  violet: "bg-violet-600 text-white",
-  blue: "bg-blue-600 text-white",
-  amber: "bg-orange-500 text-white",
-  rose: "bg-rose-500 text-white",
-  emerald: "bg-emerald-600 text-white",
-  slate: "bg-slate-600 text-white",
+  teal: "bg-teal-500/12 text-teal-600 dark:text-teal-400",
+  violet: "bg-violet-500/12 text-violet-600 dark:text-violet-400",
+  blue: "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400",
+  amber: "bg-amber-500/14 text-amber-600 dark:text-amber-400",
+  rose: "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+  emerald: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
+  slate: "bg-zinc-500/12 text-zinc-600 dark:text-zinc-300",
 };
 
 export function IconTile({ tone, size = 40, children }: { tone: keyof typeof TILE | string; size?: number; children: ReactNode }) {
   return (
-    <span className={cn("inline-flex shrink-0 items-center justify-center rounded-xl", TILE[tone] ?? TILE.teal)} style={{ width: size, height: size }}>
+    <span className={cn("inline-flex shrink-0 items-center justify-center rounded-lg", TILE[tone] ?? TILE.blue)} style={{ width: size, height: size }}>
       {children}
     </span>
+  );
+}
+
+/** Mono delta pill, e.g. ↗ 8.2% */
+export function Delta({ children, tone = "ok" }: { children: ReactNode; tone?: "ok" | "danger" | "brand" | "neutral" }) {
+  const t = {
+    ok: "bg-ok-soft text-ok",
+    danger: "bg-danger-soft text-danger",
+    brand: "bg-brand-soft text-brand",
+    neutral: "bg-subtle text-muted",
+  }[tone];
+  return <span className={cn("inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-mono text-[11.5px] font-medium", t)}>{children}</span>;
+}
+
+export function Progress({ value, color = "var(--brand)", className }: { value: number; color?: string; className?: string }) {
+  return (
+    <div className={cn("h-1.5 overflow-hidden rounded-full bg-subtle", className)}>
+      <div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(0, Math.min(100, value))}%`, background: color }} />
+    </div>
+  );
+}
+
+/** Tiny area sparkline. */
+export function Sparkline({ data, color = "var(--ok)", width = 84, height = 30 }: { data: number[]; color?: string; width?: number; height?: number }) {
+  if (data.length < 2) return null;
+  const min = Math.min(...data);
+  const max = Math.max(...data);
+  const span = max - min || 1;
+  const pts = data.map((v, i) => [(i / (data.length - 1)) * width, height - 2 - ((v - min) / span) * (height - 4)]);
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+  const id = `sp${Math.abs(data.reduce((a, v, i) => a + v * (i + 1), 0)).toString(36)}`;
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="shrink-0 overflow-visible">
+      <defs>
+        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor={color} stopOpacity="0.25" />
+          <stop offset="1" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L${width},${height} L0,${height} Z`} fill={`url(#${id})`} />
+      <path d={line} fill="none" stroke={color} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Segmented control (All / On track / …). */
+export function Segmented<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: string }[] }) {
+  return (
+    <div className="inline-flex rounded-lg border border-line bg-subtle p-0.5">
+      {items.map((it) => (
+        <button
+          key={it.value}
+          onClick={() => onChange(it.value)}
+          className={cn(
+            "h-7 rounded-md px-2.5 text-[12.5px] font-medium transition-colors",
+            value === it.value ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink",
+          )}
+        >
+          {it.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -263,7 +307,7 @@ export function Tabs<T extends string>({
   items: { value: T; label: string; count?: number }[];
 }) {
   return (
-    <div role="tablist" className="inline-flex rounded-xl bg-subtle p-1">
+    <div role="tablist" className="inline-flex rounded-lg border border-line bg-subtle p-0.5">
       {items.map((it) => (
         <button
           key={it.value}
@@ -271,8 +315,8 @@ export function Tabs<T extends string>({
           aria-selected={value === it.value}
           onClick={() => onChange(it.value)}
           className={cn(
-            "h-8 rounded-lg px-3 text-[13px] font-medium transition-colors",
-            value === it.value ? "bg-surface text-brand-strong shadow-sm ring-1 ring-brand/20" : "text-muted hover:text-ink",
+            "h-7 rounded-md px-3 text-[13px] font-medium transition-colors",
+            value === it.value ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink",
           )}
         >
           {it.label}

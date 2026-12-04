@@ -52,3 +52,16 @@ Without any keys, the app still works fully: data is kept in the browser, charac
 - `src/lib/store.ts`: client store (localStorage). `src/lib/supabase/sync.tsx` mirrors it to Supabase.
 - `src/app/app/*`: screens: home, library, builder, agents, knowledge, play, results, settings.
 - `src/lib/i18n.ts`: UI strings in EN, FI, EL, IT and SR. Voice input and output use the Web Speech API (Chrome and Edge).
+
+## Demo accounts
+
+The login page lists these and fills them in with one click. They sign in locally (no Supabase account needed).
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Educator | educator@4sim.demo | 4sim-demo |
+| Learner | learner@4sim.demo | 4sim-demo |
+| Researcher | researcher@4sim.demo | 4sim-demo |
+| Admin | admin@4sim.demo | 4sim-demo |
+
+Light and dark themes: toggle with the moon/sun button in the top bar.

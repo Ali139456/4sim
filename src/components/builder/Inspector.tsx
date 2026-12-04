@@ -165,7 +165,7 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
                   onClick={() => setData({ outcome: o })}
                   className={cn(
                     "h-9 rounded-lg border text-[13px] capitalize",
-                    (d.outcome ?? "partial") === o ? "border-ink bg-ink text-white" : "border-line hover:border-line-strong",
+                    (d.outcome ?? "partial") === o ? "border-brand bg-brand text-white" : "border-line hover:border-line-strong",
                   )}
                 >
                   {o}

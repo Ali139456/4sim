@@ -31,7 +31,7 @@ function Library() {
   const router = useRouter();
   const params = useSearchParams();
   const staff = session.role === "educator" || session.role === "admin";
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(params.get("q") ?? "");
   const [cat, setCat] = useState<Category | "All">("All");
   const [status, setStatus] = useState<"all" | "published" | "draft">("all");
   const showNew = staff && params.get("new") === "1";
@@ -79,8 +79,8 @@ function Library() {
               key={c}
               onClick={() => setCat(c)}
               className={cn(
-                "h-8 rounded-full border px-3 text-[13px] transition-colors",
-                cat === c ? "border-teal-600 bg-teal-600 text-white" : "border-line bg-surface text-ink-2 hover:border-line-strong",
+                "h-8 rounded-lg border px-3 text-[13px] transition-colors",
+                cat === c ? "border-brand bg-brand-soft text-brand" : "border-line bg-surface text-ink-2 hover:border-line-strong",
               )}
             >
               {c}
@@ -110,7 +110,7 @@ function Library() {
                 <Cover art={s.art} image={s.image} w={800} className="absolute inset-0 h-full w-full" />
                 <div className="absolute inset-0 bg-black/15" />
                 <div className="absolute top-3 left-3 flex gap-1.5">
-                  <Badge className="bg-white/90 text-ink">{s.category}</Badge>
+                  <Badge className="bg-black/55 text-white backdrop-blur">{s.category}</Badge>
                   {staff && <Badge tone={s.status === "published" ? "ok" : "warn"}>{s.status === "published" ? t("published") : t("draft")}</Badge>}
                 </div>
                 <div className="absolute right-3 bottom-3 rounded-md bg-black/50 px-2 py-0.5 text-[12px] text-white backdrop-blur">

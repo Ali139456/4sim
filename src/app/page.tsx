@@ -2,18 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, FlaskConical, GraduationCap, PenTool, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, Copy, FlaskConical, GraduationCap, Moon, PenTool, ShieldCheck, Sun } from "lucide-react";
 import { useHydrated, useStore } from "@/lib/store";
 import { supabase, supabaseEnabled } from "@/lib/supabase/client";
+import { useTheme } from "@/lib/theme";
 import type { Role } from "@/lib/types";
 import { Button, Field, IconTile, Input, cn } from "@/components/ui";
 import { Cover } from "@/components/Cover";
 
-const ROLES: { role: Role; name: string; email: string; title: string; text: string; icon: typeof PenTool; tone: string }[] = [
-  { role: "educator", name: "Sanna Mäkinen", email: "educator@4sim.demo", title: "Educator", text: "Build simulations, cast characters, review results.", icon: PenTool, tone: "teal" },
-  { role: "learner", name: "Elias Nieminen", email: "learner@4sim.demo", title: "Learner", text: "Play simulations and get a debrief.", icon: GraduationCap, tone: "blue" },
-  { role: "researcher", name: "Dr. Maria Kostas", email: "researcher@4sim.demo", title: "Researcher", text: "See anonymised results and export data.", icon: FlaskConical, tone: "violet" },
-  { role: "admin", name: "Platform Admin", email: "admin@4sim.demo", title: "Admin", text: "Everything, plus settings and demo reset.", icon: ShieldCheck, tone: "amber" },
+/** Built-in demo accounts. They sign in locally and never touch Supabase. */
+const DEMO_PASSWORD = "4sim-demo";
+const DEMO: { role: Role; name: string; email: string; title: string; text: string; icon: typeof PenTool; tone: string }[] = [
+  { role: "educator", name: "Sanna Mäkinen", email: "educator@4sim.demo", title: "Educator", text: "Build, cast, review", icon: PenTool, tone: "blue" },
+  { role: "learner", name: "Elias Nieminen", email: "learner@4sim.demo", title: "Learner", text: "Play and get a debrief", icon: GraduationCap, tone: "emerald" },
+  { role: "researcher", name: "Dr. Maria Kostas", email: "researcher@4sim.demo", title: "Researcher", text: "Anonymised results, export", icon: FlaskConical, tone: "violet" },
+  { role: "admin", name: "Platform Admin", email: "admin@4sim.demo", title: "Admin", text: "Everything plus settings", icon: ShieldCheck, tone: "amber" },
 ];
 
 export default function LoginPage() {
@@ -21,29 +24,40 @@ export default function LoginPage() {
   const session = useStore((s) => s.session);
   const signIn = useStore((s) => s.signIn);
   const router = useRouter();
+  const { theme, toggle } = useTheme();
   const [role, setRole] = useState<Role>("educator");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (hydrated && session) router.replace("/app");
   }, [hydrated, session, router]);
 
-  function demoSignIn() {
-    const r = ROLES.find((x) => x.role === role)!;
-    signIn({ name: r.name, email: r.email, role: r.role });
-    router.replace("/app");
+  function fill(r: (typeof DEMO)[number]) {
+    setRole(r.role);
+    setEmail(r.email);
+    setPassword(DEMO_PASSWORD);
+    setMode("signin");
+    setError(null);
   }
 
-  async function emailSignIn(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const db = supabase();
-    if (!db) return;
-    setBusy(true);
     setError(null);
+    const demo = DEMO.find((d) => d.email === email.trim().toLowerCase());
+    if (demo && mode === "signin") {
+      if (password !== DEMO_PASSWORD) return setError("Wrong password for the demo account.");
+      signIn({ name: demo.name, email: demo.email, role: demo.role });
+      router.replace("/app");
+      return;
+    }
+    const db = supabase();
+    if (!supabaseEnabled || !db) return setError("Use one of the demo accounts below.");
+    setBusy(true);
     try {
       const res =
         mode === "signin"
@@ -53,11 +67,7 @@ export default function LoginPage() {
       const user = res.data.user;
       if (!user) throw new Error("Check your email to confirm the account, then sign in.");
       const { data: profile } = await db.from("profiles").select("full_name, role").eq("id", user.id).maybeSingle();
-      signIn({
-        name: profile?.full_name ?? email.split("@")[0],
-        email,
-        role: (profile?.role as Role) ?? role,
-      });
+      signIn({ name: profile?.full_name ?? email.split("@")[0], email, role: (profile?.role as Role) ?? role });
       router.replace("/app");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-in failed.");
@@ -67,28 +77,26 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
-      <section className="relative hidden overflow-hidden bg-rail lg:block">
+    <div className="grid min-h-dvh bg-bg text-ink lg:grid-cols-[1.05fr_1fr]">
+      <section className="relative hidden overflow-hidden lg:block">
         <Cover art="hero" w={1800} className="absolute inset-0 h-full w-full" />
-        <div className="absolute inset-0 bg-[#0a1022]/55" />
+        <div className="absolute inset-0 bg-[#0b0b0e]/55" />
         <div className="relative flex h-full flex-col justify-between p-12 text-white">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-sm font-bold">4S</span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#5b5bf0] text-[13px] font-bold">4S</span>
             <span className="text-lg font-semibold">4SiM</span>
           </div>
           <div className="max-w-md">
-            <p className="inline-flex rounded-full bg-white/10 px-3 py-1 text-[12px] font-medium uppercase tracking-wider text-teal-200 ring-1 ring-white/20">Erasmus+ · KA220-HED</p>
+            <p className="font-mono text-[12px] text-white/70">Erasmus+ · KA220-HED · University of Oulu</p>
             <h1 className="mt-3 text-[38px] font-semibold leading-[1.1] tracking-tight">
-              Practise the hard calls on the factory floor{" "}
-              <span className="text-teal-300">before they happen.</span>
+              Practise the hard calls on the factory floor <span className="text-[#a5a5ff]">before they happen.</span>
             </h1>
-            <p className="mt-4 text-[15px] leading-relaxed text-white/70">
-              Multi-character AI simulations for manufacturing leadership, safety and quality. Every character
-              speaks for themselves. The rules decide the score.
+            <p className="mt-4 text-[15px] leading-relaxed text-white/75">
+              Multi-character AI simulations for manufacturing leadership, safety and quality. Every character speaks for themselves. The rules decide the score.
             </p>
-            <div className="mt-8 flex flex-wrap gap-2 text-[13px]">
+            <div className="mt-8 flex flex-wrap gap-2 text-[12.5px]">
               {["5 languages", "Rule-based scoring", "Trainer approved"].map((x) => (
-                <span key={x} className="rounded-full bg-white/10 px-3 py-1.5 text-white/90 ring-1 ring-white/20">
+                <span key={x} className="rounded-md border border-white/20 bg-black/30 px-2.5 py-1 font-mono text-white/90">
                   {x}
                 </span>
               ))}
@@ -97,66 +105,90 @@ export default function LoginPage() {
         </div>
       </section>
 
-      <section className="flex items-center justify-center bg-bg px-6 py-12">
+      <section className="page-glow relative flex items-center justify-center px-6 py-12">
+        <button
+          onClick={toggle}
+          aria-label="Toggle theme"
+          className="absolute top-5 right-5 flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-2 hover:text-ink"
+        >
+          {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+        </button>
         <div className="w-full max-w-[440px]">
-          <h2 className="text-[30px] font-semibold tracking-tight">Welcome to <span className="text-teal-600">4SiM</span></h2>
-          <p className="mt-1 text-sm text-muted">Choose how you use 4SiM today.</p>
+          <h2 className="text-[26px] font-semibold tracking-tight">{mode === "signin" ? "Sign in to 4SiM" : "Create an account"}</h2>
+          <p className="mt-1 text-[14px] text-muted">Pick a demo account below, or use your own email.</p>
 
-          <div className="mt-6 grid grid-cols-2 gap-2.5">
-            {ROLES.map((r) => {
-              const Icon = r.icon;
-              return (
-                <button
-                  key={r.role}
-                  onClick={() => setRole(r.role)}
-                  className={cn(
-                    "rounded-xl border p-3.5 text-left transition-all",
-                    role === r.role
-                      ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600"
-                      : "border-line bg-surface hover:border-line-strong hover:shadow-md",
-                  )}
-                >
-                  <IconTile tone={r.tone} size={34}>
-                    <Icon size={16} />
-                  </IconTile>
-                  <div className="mt-2 text-sm font-medium">{r.title}</div>
-                  <div className="mt-0.5 text-[12px] leading-snug text-muted">{r.text}</div>
-                </button>
-              );
-            })}
-          </div>
+          <form onSubmit={submit} className="mt-6 space-y-3.5">
+            <Field label="Email">
+              <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@university.fi" autoComplete="username" />
+            </Field>
+            <Field label="Password">
+              <Input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+            </Field>
+            {mode === "signup" && (
+              <Field label="Role">
+                <select value={role} onChange={(e) => setRole(e.target.value as Role)} className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm">
+                  {DEMO.map((d) => (
+                    <option key={d.role} value={d.role}>
+                      {d.title}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            {error && <p className="text-[13px] text-danger">{error}</p>}
+            <Button variant="primary" size="lg" className="w-full" disabled={busy}>
+              {mode === "signin" ? "Sign in" : `Create ${role} account`} <ArrowRight size={16} />
+            </Button>
+            {supabaseEnabled && (
+              <button type="button" className="text-[13px] text-brand hover:underline" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
+                {mode === "signin" ? "New here? Create an account" : "Have an account? Sign in"}
+              </button>
+            )}
+          </form>
 
-          {supabaseEnabled ? (
-            <form onSubmit={emailSignIn} className="mt-6 space-y-3.5">
-              <Field label="Email">
-                <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@university.fi" />
-              </Field>
-              <Field label="Password">
-                <Input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} />
-              </Field>
-              {error && <p className="text-[13px] text-danger">{error}</p>}
-              <Button variant="primary" size="lg" className="w-full" disabled={busy}>
-                {mode === "signin" ? "Sign in" : `Create ${role} account`} <ArrowRight size={16} />
-              </Button>
-              <div className="flex items-center justify-between text-[13px]">
-                <button type="button" className="text-brand hover:underline" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
-                  {mode === "signin" ? "New here? Create an account" : "Have an account? Sign in"}
-                </button>
-                <button type="button" className="text-muted hover:text-ink" onClick={demoSignIn}>
-                  Continue as demo
-                </button>
-              </div>
-            </form>
-          ) : (
-            <div className="mt-6 space-y-3">
-              <Button variant="primary" size="lg" className="w-full" onClick={demoSignIn}>
-                Continue as {ROLES.find((r) => r.role === role)?.title} <ArrowRight size={16} />
-              </Button>
-              <p className="text-center text-[12px] text-muted">
-                Demo mode: data is saved in this browser. Add Supabase keys to enable email accounts.
-              </p>
+          <div className="mt-7 rounded-xl border border-line bg-surface">
+            <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+              <span className="text-[13px] font-medium">Demo accounts</span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(DEMO_PASSWORD);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                }}
+                className="flex items-center gap-1.5 rounded-md border border-line bg-subtle px-2 py-0.5 font-mono text-[11.5px] text-ink-2 hover:text-ink"
+                title="Copy password"
+              >
+                password: {DEMO_PASSWORD}
+                {copied ? <Check size={12} className="text-ok" /> : <Copy size={12} />}
+              </button>
             </div>
-          )}
+            <div className="divide-y divide-line">
+              {DEMO.map((d) => {
+                const Icon = d.icon;
+                const active = email === d.email;
+                return (
+                  <button
+                    key={d.role}
+                    type="button"
+                    onClick={() => fill(d)}
+                    className={cn("flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-subtle", active && "bg-brand-soft/60")}
+                  >
+                    <IconTile tone={d.tone} size={30}>
+                      <Icon size={15} />
+                    </IconTile>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13.5px] font-medium">
+                        {d.title} <span className="font-normal text-muted">· {d.text}</span>
+                      </span>
+                      <span className="block font-mono text-[12px] text-muted">{d.email}</span>
+                    </span>
+                    {active ? <Check size={15} className="text-brand" /> : <ArrowRight size={14} className="text-muted" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </section>
     </div>

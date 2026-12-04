@@ -1,44 +1,83 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ------------------------------------------------------------------
    4SiM design tokens
    Light, calm surfaces; a dark ink rail; one brand colour (deep teal);
    violet reserved for anything the AI does; four fixed KPI colours.
 ------------------------------------------------------------------- */
 :root {
-  --bg: #f4f6fb;
+  color-scheme: light;
+  --bg: #f9f9fb;
   --surface: #ffffff;
-  --subtle: #f0f2f5;
-  --line: #e3e6eb;
-  --line-strong: #c9ced6;
+  --subtle: #f3f3f6;
+  --line: #e8e8ed;
+  --line-strong: #d4d4dc;
 
-  --ink: #0d1117;
-  --ink-2: #353c48;
-  --muted: #667085;
+  --ink: #111114;
+  --ink-2: #3f3f46;
+  --muted: #71717a;
 
-  --rail: #0a1022;
-  --rail-2: #1a2342;
-  --rail-ink: #c3cbe0;
+  --rail: #f4f4f7;
+  --rail-2: #e9e9ee;
+  --rail-ink: #3f3f46;
 
-  --brand: #0d9488;
-  --brand-strong: #0f766e;
-  --brand-soft: #dcf5f1;
+  --brand: #5b5bf0;
+  --brand-strong: #4646d6;
+  --brand-soft: #ececfe;
 
-  --ai: #7c3aed;
-  --ai-soft: #f1eafe;
+  --ai: #8b5cf6;
+  --ai-soft: #f3eefe;
 
   --warn: #b45309;
-  --warn-soft: #fef3e2;
-  --danger: #c2352b;
-  --danger-soft: #fdecea;
-  --ok: #15803d;
-  --ok-soft: #e7f6ec;
+  --warn-soft: #fdf3e3;
+  --danger: #dc2626;
+  --danger-soft: #fdecec;
+  --ok: #059669;
+  --ok-soft: #e3f7ef;
 
-  --kpi-production: #2563eb;
-  --kpi-quality: #7c3aed;
-  --kpi-safety: #059669;
-  --kpi-morale: #d97706;
+  --kpi-production: #5b5bf0;
+  --kpi-quality: #8b5cf6;
+  --kpi-safety: #10b981;
+  --kpi-morale: #f59e0b;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #0b0b0e;
+  --surface: #121216;
+  --subtle: #1a1a1f;
+  --line: #232329;
+  --line-strong: #34343c;
+
+  --ink: #ededf1;
+  --ink-2: #b6b6c0;
+  --muted: #84848f;
+
+  --rail: #0b0b0e;
+  --rail-2: #18181d;
+  --rail-ink: #b6b6c0;
+
+  --brand: #7070f8;
+  --brand-strong: #8c8cfb;
+  --brand-soft: rgba(112, 112, 248, 0.15);
+
+  --ai: #a084fb;
+  --ai-soft: rgba(160, 132, 251, 0.15);
+
+  --warn: #f5a524;
+  --warn-soft: rgba(245, 165, 36, 0.13);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.13);
+  --ok: #34d399;
+  --ok-soft: rgba(52, 211, 153, 0.13);
+
+  --kpi-production: #7c7cfa;
+  --kpi-quality: #a084fb;
+  --kpi-safety: #34d399;
+  --kpi-morale: #fbbf24;
 }
 
 @theme inline {
@@ -78,44 +117,41 @@ body {
   color: var(--ink);
 }
 
-/* Solid buttons */
+/* Buttons */
 .btn-primary {
   background: var(--brand);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 .btn-primary:hover {
   background: var(--brand-strong);
 }
 .btn-ai {
   background: var(--ai);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 .btn-ai:hover {
-  background: #6d28d9;
+  filter: brightness(1.08);
 }
-
-/* Solid colour bands (welcome card) */
-.hero-band {
-  color: #fff;
-}
-.hero-band .btn-primary,
-.hero-band .btn-ai {
-  background: #fff;
-  color: var(--ink);
-}
-.hero-band .btn-primary:hover,
-.hero-band .btn-ai:hover {
-  background: #f1f5f9;
-}
-.band-teal { background: #0d9488; }
-.band-violet { background: #7c3aed; }
-.band-blue { background: #2563eb; }
-.band-amber { background: #ea580c; }
-.band-emerald { background: #059669; }
-.band-slate { background: #334155; }
 
 .card-shadow {
-  box-shadow:
-    0 1px 2px rgba(16, 24, 40, 0.04),
-    0 12px 32px -18px rgba(16, 24, 40, 0.18);
+  box-shadow: 0 1px 2px rgba(16, 16, 24, 0.04);
+}
+.dark .card-shadow {
+  box-shadow: none;
+}
+
+/* Faint glow behind the page header, like a spotlight */
+.page-glow {
+  background: radial-gradient(600px 220px at 30% 0%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 70%);
+}
+
+/* React Flow in dark mode */
+.dark .react-flow {
+  --xy-background-color: var(--bg);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--subtle);
+  --xy-controls-button-color: var(--ink-2);
+  --xy-controls-button-border-color: var(--line);
 }
 
 body {

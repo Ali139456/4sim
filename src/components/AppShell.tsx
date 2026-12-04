@@ -2,17 +2,21 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BarChart3,
   BookOpen,
-  Boxes,
+  ChevronRight,
+  ChevronsUpDown,
   Globe,
   LayoutDashboard,
   LibraryBig,
   LogOut,
+  Moon,
+  Search,
   Settings,
   Sparkles,
+  Sun,
   Users,
 } from "lucide-react";
 import { useHydrated, useStore } from "@/lib/store";
@@ -20,17 +24,25 @@ import { LANGS, useT } from "@/lib/i18n";
 import { aiStatus } from "@/lib/ai/client";
 import { SupabaseSync } from "@/lib/supabase/sync";
 import { supabase, supabaseEnabled } from "@/lib/supabase/client";
-import type { Role } from "@/lib/types";
-import { cn } from "./ui";
+import { useTheme } from "@/lib/theme";
+import type { Category, Role } from "@/lib/types";
+import { Progress, cn } from "./ui";
 
-const NAV: { href: string; key: string; icon: typeof LayoutDashboard; roles: Role[]; tint: string }[] = [
-  { href: "/app", key: "home", icon: LayoutDashboard, roles: ["learner", "educator", "researcher", "admin"], tint: "bg-teal-600" },
-  { href: "/app/library", key: "library", icon: LibraryBig, roles: ["learner", "educator", "researcher", "admin"], tint: "bg-blue-600" },
-  { href: "/app/agents", key: "agents", icon: Users, roles: ["educator", "admin"], tint: "bg-violet-600" },
-  { href: "/app/knowledge", key: "knowledge", icon: BookOpen, roles: ["educator", "admin"], tint: "bg-orange-500" },
-  { href: "/app/results", key: "results", icon: BarChart3, roles: ["learner", "educator", "researcher", "admin"], tint: "bg-emerald-600" },
-  { href: "/app/settings", key: "settings", icon: Settings, roles: ["learner", "educator", "researcher", "admin"], tint: "bg-slate-600" },
+const NAV: { href: string; key: string; icon: typeof LayoutDashboard; roles: Role[] }[] = [
+  { href: "/app", key: "home", icon: LayoutDashboard, roles: ["learner", "educator", "researcher", "admin"] },
+  { href: "/app/library", key: "library", icon: LibraryBig, roles: ["learner", "educator", "researcher", "admin"] },
+  { href: "/app/agents", key: "agents", icon: Users, roles: ["educator", "admin"] },
+  { href: "/app/knowledge", key: "knowledge", icon: BookOpen, roles: ["educator", "admin"] },
+  { href: "/app/results", key: "results", icon: BarChart3, roles: ["learner", "educator", "researcher", "admin"] },
 ];
+
+export const CATEGORY_DOT: Record<Category, string> = {
+  Safety: "#10b981",
+  Quality: "#8b5cf6",
+  Lean: "#6366f1",
+  "Human factors": "#f59e0b",
+  Ergonomics: "#ec4899",
+};
 
 const ROLE_LABEL: Record<Role, string> = {
   learner: "Learner",
@@ -45,10 +57,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const signOut = useStore((s) => s.signOut);
   const lang = useStore((s) => s.lang);
   const setLang = useStore((s) => s.setLang);
+  const scenarios = useStore((s) => s.scenarios);
+  const agents = useStore((s) => s.agents);
+  const knowledge = useStore((s) => s.knowledge);
+  const runs = useStore((s) => s.runs);
   const t = useT();
   const path = usePathname();
   const router = useRouter();
+  const { theme, toggle } = useTheme();
   const [ai, setAi] = useState<{ configured: boolean; model: string } | null>(null);
+  const [q, setQ] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (hydrated && !session) router.replace("/");
@@ -62,120 +81,213 @@ export function AppShell({ children }: { children: ReactNode }) {
     document.documentElement.lang = lang;
   }, [lang]);
 
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   if (!hydrated || !session) {
-    return <div className="flex h-dvh items-center justify-center text-sm text-muted">Loading…</div>;
+    return <div className="flex h-dvh items-center justify-center bg-bg text-sm text-muted">Loading…</div>;
   }
 
+  const staff = session.role === "educator" || session.role === "admin";
   const items = NAV.filter((n) => n.roles.includes(session.role));
   const fullBleed = path.startsWith("/app/builder") || path.startsWith("/app/play");
+  const published = scenarios.filter((s) => s.status === "published");
+  const pending = runs.filter((r) => r.status === "completed" && r.review === "pending").length;
+  const counts: Record<string, number | undefined> = {
+    "/app/library": staff ? scenarios.length : published.length,
+    "/app/agents": agents.length,
+    "/app/knowledge": knowledge.length,
+  };
+  const current = [...NAV, { href: "/app/settings", key: "settings" }]
+    .filter((n) => (n.href === "/app" ? path === "/app" : path.startsWith(n.href)))
+    .pop();
+  const crumb = path.startsWith("/app/builder") ? "Builder" : path.startsWith("/app/play") ? "Simulation" : current ? t(current.key) : "";
+  const initials = session.name
+    .split(" ")
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join("");
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="flex h-dvh overflow-hidden bg-bg text-ink">
       <SupabaseSync />
-      <aside className="relative flex w-[240px] shrink-0 flex-col bg-rail text-rail-ink">
-        <Link href="/app" className="relative flex items-center gap-2.5 px-5 pt-5 pb-6">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-[13px] font-bold text-white">4S</span>
-          <span className="leading-tight">
-            <span className="block text-[15px] font-semibold text-white">4SiM</span>
-            <span className="block text-[11px] text-rail-ink/60">Simulation training</span>
+      <aside className="flex w-[244px] shrink-0 flex-col border-r border-line bg-rail">
+        <Link href="/app" className="m-2 flex items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-rail-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-[12px] font-bold text-white">4S</span>
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block text-[14px] font-semibold">4SiM</span>
+            <span className="block truncate text-[11.5px] text-muted">Erasmus+ · University of Oulu</span>
           </span>
+          <ChevronsUpDown size={14} className="text-muted" />
         </Link>
-        <nav className="relative flex-1 space-y-1 px-3">
+
+        <nav className="mt-2 space-y-0.5 px-2">
           {items.map((n) => {
             const active = n.href === "/app" ? path === "/app" : path.startsWith(n.href);
             const Icon = n.icon;
+            const count = counts[n.href];
             return (
               <Link
                 key={n.href}
                 href={n.href}
                 className={cn(
-                  "flex h-10 items-center gap-3 rounded-xl px-2 text-[13.5px] transition-all",
-                  active ? "bg-rail-2 font-medium text-white" : "hover:bg-rail-2/60 hover:text-white",
+                  "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-colors",
+                  active ? "bg-surface font-medium text-ink shadow-sm ring-1 ring-line" : "text-rail-ink hover:bg-rail-2 hover:text-ink",
                 )}
               >
-                <span
-                  className={cn(
-                    "flex h-7 w-7 items-center justify-center rounded-lg text-white transition-opacity",
-                    n.tint,
-                    active ? "opacity-100" : "opacity-75",
-                  )}
-                >
-                  <Icon size={15} strokeWidth={2} />
-                </span>
-                {t(n.key)}
+                <Icon size={16} strokeWidth={1.8} className={active ? "text-brand" : "text-muted"} />
+                <span className="flex-1">{t(n.key)}</span>
+                {n.href === "/app/results" && pending > 0 && staff ? (
+                  <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[10.5px] font-semibold text-white">
+                    {pending}
+                  </span>
+                ) : count !== undefined ? (
+                  <span className="font-mono text-[11px] text-muted">{count}</span>
+                ) : null}
               </Link>
             );
           })}
-          {(session.role === "educator" || session.role === "admin") && (
-            <div className="pt-5">
-              <div className="px-3 pb-2 text-[11px] font-medium uppercase tracking-wider text-rail-ink/50">Create</div>
-              <Link
-                href="/app/library?new=1"
-                className="flex h-10 items-center gap-3 rounded-xl px-2 text-[13.5px] hover:bg-rail-2/60 hover:text-white"
-              >
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-600 text-white">
-                  <Sparkles size={15} strokeWidth={2} />
-                </span>
-                {t("newSimulation")}
-              </Link>
-            </div>
-          )}
         </nav>
-        <div className="m-3 rounded-xl bg-rail-2 p-3">
-          <div className="flex items-center gap-2 text-[12px]">
-            <span className={cn("h-2 w-2 rounded-full", ai?.configured ? "bg-[#34d399]" : "bg-[#fbbf24]")} />
-            {ai === null ? "Checking AI…" : ai.configured ? "AI characters live" : "AI offline · scripted mode"}
+
+        {staff && (
+          <div className="mt-5 px-2">
+            <div className="px-2.5 pb-1.5 text-[11.5px] font-medium text-muted">Create</div>
+            <Link
+              href="/app/library?new=1"
+              className="flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] text-rail-ink hover:bg-rail-2 hover:text-ink"
+            >
+              <Sparkles size={16} strokeWidth={1.8} className="text-ai" />
+              {t("newSimulation")}
+            </Link>
           </div>
-          <div className="mt-1 flex items-center gap-2 text-[12px] text-rail-ink/60">
-            <Boxes size={13} />
-            {supabaseEnabled ? "Synced with Supabase" : "Saved in this browser"}
+        )}
+
+        <div className="mt-5 min-h-0 flex-1 overflow-y-auto px-2">
+          <div className="px-2.5 pb-1.5 text-[11.5px] font-medium text-muted">Published simulations</div>
+          {published.slice(0, 5).map((s) => (
+            <Link
+              key={s.id}
+              href={staff ? `/app/builder/${s.id}` : `/app/play/${s.id}`}
+              className="flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] text-rail-ink hover:bg-rail-2 hover:text-ink"
+            >
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CATEGORY_DOT[s.category] }} />
+              <span className="truncate">{s.title}</span>
+            </Link>
+          ))}
+          {published.length === 0 && <p className="px-2.5 text-[12px] text-muted">Nothing published yet.</p>}
+        </div>
+
+        <div className="m-2 rounded-lg border border-line bg-surface p-3">
+          <div className="flex items-center justify-between text-[12.5px] font-medium">
+            Published
+            <span className="font-mono text-[11.5px] text-brand">
+              {scenarios.length ? Math.round((published.length / scenarios.length) * 100) : 0}%
+            </span>
           </div>
+          <Progress value={scenarios.length ? (published.length / scenarios.length) * 100 : 0} className="mt-2" />
+          <div className="mt-2 space-y-1 text-[11.5px] text-muted">
+            <div className="flex items-center gap-1.5">
+              <span className={cn("h-1.5 w-1.5 rounded-full", ai?.configured ? "bg-emerald-500" : "bg-amber-500")} />
+              {ai === null ? "Checking AI…" : ai.configured ? "AI characters live" : "AI offline · scripted mode"}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className={cn("h-1.5 w-1.5 rounded-full", supabaseEnabled ? "bg-emerald-500" : "bg-zinc-400")} />
+              {supabaseEnabled ? "Synced with Supabase" : "Saved in this browser"}
+            </div>
+          </div>
+        </div>
+        <div className="px-2 pb-2">
+          <Link
+            href="/app/settings"
+            className={cn(
+              "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] hover:bg-rail-2 hover:text-ink",
+              path.startsWith("/app/settings") ? "bg-surface font-medium text-ink ring-1 ring-line" : "text-rail-ink",
+            )}
+          >
+            <Settings size={16} strokeWidth={1.8} className="text-muted" />
+            {t("settings")}
+          </Link>
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col bg-bg">
-        <header className="flex h-14 shrink-0 items-center justify-end gap-3 border-b border-line bg-surface px-5">
-          <label className="flex items-center gap-1.5 rounded-full border border-line bg-white px-3 text-[13px] text-ink-2">
-            <Globe size={15} className="text-brand" />
-            <span className="sr-only">Language</span>
-            <select
-              value={lang}
-              onChange={(e) => setLang(e.target.value as typeof lang)}
-              className="h-8 bg-transparent pr-1 focus:outline-none"
-            >
-              {LANGS.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.native}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="flex items-center gap-2.5 pl-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-teal-600 text-[12px] font-semibold text-white">
-              {session.name
-                .split(" ")
-                .map((p) => p[0])
-                .slice(0, 2)
-                .join("")}
-            </span>
-            <span className="hidden leading-tight sm:block">
-              <span className="block text-[13px] font-medium">{session.name}</span>
-              <span className="block text-[11px] text-muted">{ROLE_LABEL[session.role]}</span>
-            </span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-bg px-5">
+          <div className="flex items-center gap-1.5 text-[13px]">
+            <span className="text-muted">4SiM</span>
+            <ChevronRight size={13} className="text-muted" />
+            <span className="font-medium">{crumb}</span>
           </div>
-          <button
-            onClick={async () => {
-              if (supabaseEnabled) await supabase()?.auth.signOut();
-              signOut();
-              router.replace("/");
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              router.push(`/app/library?q=${encodeURIComponent(q)}`);
             }}
-            className="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-ink-2 hover:bg-subtle"
+            className="ml-4 hidden h-8 w-[300px] items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-[13px] md:flex"
           >
-            <LogOut size={15} />
-            {t("signOut")}
-          </button>
+            <Search size={14} className="text-muted" />
+            <input
+              ref={searchRef}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search simulations…"
+              className="min-w-0 flex-1 bg-transparent placeholder:text-muted focus:outline-none"
+            />
+            <kbd className="rounded border border-line bg-subtle px-1.5 font-mono text-[10.5px] text-muted">Ctrl K</kbd>
+          </form>
+
+          <div className="ml-auto flex items-center gap-1.5">
+            <label className="flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-[12.5px] text-ink-2">
+              <Globe size={14} className="text-muted" />
+              <span className="sr-only">Language</span>
+              <select value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} className="bg-transparent pr-0.5 focus:outline-none">
+                {LANGS.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.native}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              onClick={toggle}
+              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              title={theme === "dark" ? "Light theme" : "Dark theme"}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-2 hover:text-ink"
+            >
+              {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+            <div className="ml-1.5 flex items-center gap-2.5 border-l border-line pl-3">
+              <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-brand text-[11.5px] font-semibold text-white">
+                {initials}
+                <span className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-bg" />
+              </span>
+              <span className="hidden leading-tight lg:block">
+                <span className="block text-[13px] font-medium">{session.name}</span>
+                <span className="block text-[11px] text-muted">{ROLE_LABEL[session.role]}</span>
+              </span>
+              <button
+                onClick={async () => {
+                  if (supabaseEnabled) await supabase()?.auth.signOut();
+                  signOut();
+                  router.replace("/");
+                }}
+                aria-label={t("signOut")}
+                title={t("signOut")}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-subtle hover:text-ink"
+              >
+                <LogOut size={15} />
+              </button>
+            </div>
+          </div>
         </header>
-        <main className={cn("min-h-0 flex-1", fullBleed ? "overflow-hidden" : "overflow-y-auto")}>
+        <main className={cn("min-h-0 flex-1", fullBleed ? "overflow-hidden" : "page-glow overflow-y-auto")}>
           {fullBleed ? children : <div className="mx-auto max-w-[1240px] px-8 py-8">{children}</div>}
         </main>
       </div>
