@@ -44,17 +44,24 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
   const otherAgents = agents.filter((a) => !scenario.cast.some((c) => c.agentId === a.id));
 
   return (
-    <aside className="absolute inset-y-0 right-0 z-30 flex w-full flex-col border-l border-line bg-surface shadow-xl sm:w-[340px] md:static md:z-auto md:shrink-0 md:shadow-none">
-      <div className="flex h-12 items-center justify-between border-b border-line px-4">
+    <aside className="absolute inset-y-0 right-0 z-30 flex min-h-0 w-full flex-col border-l border-line bg-surface shadow-xl sm:w-[340px] md:static md:z-auto md:shrink-0 md:shadow-none">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-line px-4">
         <div className="flex items-center gap-2 text-[13px] font-semibold" style={{ color: meta.color }}>
           <meta.icon size={15} /> {meta.label}
         </div>
-        <IconButton label="Close inspector" onClick={onClose}>
-          <X size={17} />
-        </IconButton>
+        <div className="flex items-center gap-0.5">
+          {block.type !== "start" && (
+            <IconButton label="Delete block" onClick={removeBlock} className="text-muted hover:bg-danger-soft hover:text-danger">
+              <Trash2 size={16} />
+            </IconButton>
+          )}
+          <IconButton label="Close inspector" onClick={onClose}>
+            <X size={17} />
+          </IconButton>
+        </div>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <p className="text-[12px] text-muted">{meta.hint}</p>
         <Field label="Title">
           <Input value={d.title ?? ""} onChange={(e) => setData({ title: e.target.value })} />
@@ -230,10 +237,11 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
       </div>
 
       {block.type !== "start" && (
-        <div className="border-t border-line p-3">
+        <div className="shrink-0 border-t border-line p-3">
           <Button variant="ghost" className="w-full text-danger hover:bg-danger-soft" onClick={removeBlock}>
             <Trash2 size={15} /> Delete block
           </Button>
+          <p className="mt-1 text-center text-[11px] text-muted">Tip: select a block or line and press Delete</p>
         </div>
       )}
     </aside>

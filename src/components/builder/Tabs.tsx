@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertTriangle, BookOpen, ExternalLink, ImageUp, Plus, Trash2, UserPlus } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
@@ -288,6 +289,8 @@ const ARTS: Art[] = ["line", "warehouse", "cobot", "mezzanine", "lab", "packing"
 
 export function DetailsTab({ scenario }: { scenario: Scenario }) {
   const updateScenario = useStore((s) => s.updateScenario);
+  const deleteScenario = useStore((s) => s.deleteScenario);
+  const router = useRouter();
   const set = (patch: Partial<Scenario>) => updateScenario(scenario.id, patch);
   const fileRef = useRef<HTMLInputElement>(null);
   return (
@@ -363,6 +366,26 @@ export function DetailsTab({ scenario }: { scenario: Scenario }) {
           ))}
         </div>
         <p className="text-[11.5px] text-muted">Real photographs from Unsplash ({ARTS.map((a) => PHOTOS[a].credit).join(", ")}). Use photos of your own plant where you can.</p>
+      </Card>
+      <Card className="border-danger/30 p-5 lg:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-[14px] font-semibold text-danger">Delete this simulation</h3>
+            <p className="text-[12.5px] text-muted">Removes the flow, cast and settings. Learner results already recorded are kept.</p>
+          </div>
+          <Button
+            variant="ghost"
+            className="text-danger hover:bg-danger-soft"
+            onClick={() => {
+              if (confirm(`Delete "${scenario.title}"? This cannot be undone.`)) {
+                deleteScenario(scenario.id);
+                router.replace("/app/library");
+              }
+            }}
+          >
+            <Trash2 size={15} /> Delete simulation
+          </Button>
+        </div>
       </Card>
     </div>
   );
