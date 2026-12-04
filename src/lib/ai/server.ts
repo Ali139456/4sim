@@ -343,7 +343,8 @@ export async function coBuild(i: CoBuildInput): Promise<CoBuilderDraft> {
       system: COBUILDER_SYSTEM,
       user: parts.join("\n\n"),
       maxTokens: 32000,
-      thinking: "MEDIUM",
+      // Less thinking = faster drafts. Override with AI_BUILD_THINKING (MINIMAL, LOW, MEDIUM).
+      thinking: (process.env.AI_BUILD_THINKING as GeminiOpts["thinking"]) || "LOW",
       jsonSchema: geminiSchema(DraftSchema),
     });
     return DraftSchema.parse(JSON.parse(out.replace(/^```(?:json)?\s*|\s*```$/g, "")));
