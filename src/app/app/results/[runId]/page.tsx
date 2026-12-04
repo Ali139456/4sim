@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { use } from "react";
-import { AlertTriangle, ArrowLeft, CheckCircle2, MessageSquareQuote, RotateCcw, ShieldCheck } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, ArrowLeft, CheckCircle2, MessageSquareQuote, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { scoreRun } from "@/lib/engine";
@@ -16,6 +17,8 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
   const agents = useStore((s) => s.agents);
   const session = useStore((s) => s.session)!;
   const updateRun = useStore((s) => s.updateRun);
+  const deleteRuns = useStore((s) => s.deleteRuns);
+  const router = useRouter();
   const t = useT();
 
   if (!run || !scenario)
@@ -105,6 +108,20 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               <RotateCcw size={15} /> Play again
             </Button>
           </Link>
+          {staff && (
+            <Button
+              variant="ghost"
+              className="mt-2 w-full text-danger hover:bg-danger-soft"
+              onClick={() => {
+                if (confirm(`Delete this result for ${run.learner}? This cannot be undone.`)) {
+                  router.replace("/app/results");
+                  deleteRuns([run.id]);
+                }
+              }}
+            >
+              <Trash2 size={15} /> Delete result
+            </Button>
+          )}
           <div className="mt-5 space-y-1.5 border-t border-line pt-4 text-[13px]">
             <div className="flex justify-between">
               <span className="text-muted">Outcome</span>

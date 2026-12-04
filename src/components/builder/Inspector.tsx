@@ -1,7 +1,7 @@
 "use client";
 
 import { nanoid } from "nanoid";
-import { AlertTriangle, Plus, Trash2, X } from "lucide-react";
+import { AlertTriangle, Copy, Plus, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { KPI_KEYS, type Block, type BlockData, type DecisionOption, type Scenario } from "@/lib/types";
 import { Button, Field, IconButton, Input, Textarea, cn } from "../ui";
@@ -40,6 +40,22 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
     onClose();
   };
 
+  const duplicateBlock = () => {
+    const id = nanoid(8);
+    updateScenario(scenario.id, (s) => ({
+      ...s,
+      nodes: [
+        ...s.nodes,
+        {
+          ...block,
+          id,
+          position: { x: block.position.x + 40, y: block.position.y + 120 },
+          data: { ...block.data, title: `${block.data.title ?? meta.label} (copy)`, options: block.data.options?.map((o) => ({ ...o, id: nanoid(6) })) },
+        },
+      ],
+    }));
+  };
+
   const castAgents = scenario.cast.map((c) => agents.find((a) => a.id === c.agentId)).filter(Boolean);
   const otherAgents = agents.filter((a) => !scenario.cast.some((c) => c.agentId === a.id));
 
@@ -50,6 +66,11 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
           <meta.icon size={15} /> {meta.label}
         </div>
         <div className="flex items-center gap-0.5">
+          {block.type !== "start" && (
+            <IconButton label="Duplicate block" onClick={duplicateBlock} className="text-muted hover:text-ink">
+              <Copy size={15} />
+            </IconButton>
+          )}
           {block.type !== "start" && (
             <IconButton label="Delete block" onClick={removeBlock} className="text-muted hover:bg-danger-soft hover:text-danger">
               <Trash2 size={16} />

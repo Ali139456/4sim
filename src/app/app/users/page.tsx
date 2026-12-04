@@ -1,17 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { DEMO_ACCOUNTS, ROLE_META, isTestRun } from "@/lib/roles";
 import { supabaseEnabled } from "@/lib/supabase/client";
 import type { Role } from "@/lib/types";
-import { Card, Input, PageHeader, Segmented } from "@/components/ui";
+import { Card, IconButton, Input, PageHeader, Segmented } from "@/components/ui";
 
 type Row = { name: string; email: string; role: Role; source: string; runs: number; avg: number | null; last: string | null };
 
 export default function UsersPage() {
   const runs = useStore((s) => s.runs);
+  const deleteRuns = useStore((s) => s.deleteRuns);
   const session = useStore((s) => s.session)!;
   const [q, setQ] = useState("");
   const [role, setRole] = useState<Role | "all">("all");
@@ -68,7 +69,8 @@ export default function UsersPage() {
               <th className="px-3 py-2.5 font-medium">Account</th>
               <th className="px-3 py-2.5 text-right font-medium">Runs</th>
               <th className="px-3 py-2.5 text-right font-medium">Avg score</th>
-              <th className="px-5 py-2.5 text-right font-medium">Last active</th>
+              <th className="px-3 py-2.5 text-right font-medium">Last active</th>
+              <th className="w-12 px-3 py-2.5" aria-label="Actions" />
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -107,12 +109,26 @@ export default function UsersPage() {
                 <td className="px-3 py-3 text-muted">{r.source}</td>
                 <td className="px-3 py-3 text-right font-mono">{r.runs}</td>
                 <td className="px-3 py-3 text-right font-mono">{r.avg ?? "–"}</td>
-                <td className="px-5 py-3 text-right font-mono text-[12px] text-muted">{r.last ? new Date(r.last).toLocaleDateString() : "—"}</td>
+                <td className="px-3 py-3 text-right font-mono text-[12px] text-muted">{r.last ? new Date(r.last).toLocaleDateString() : "—"}</td>
+                <td className="px-3 py-3 text-right">
+                  {r.runs > 0 && (
+                    <IconButton
+                      label={`Delete ${r.name}'s results`}
+                      className="h-8 w-8 text-muted hover:bg-danger-soft hover:text-danger"
+                      onClick={() =>
+                        confirm(`Delete all ${r.runs} results for ${r.name}? Use this when someone asks for their data to be removed. This cannot be undone.`) &&
+                        deleteRuns(runs.filter((x) => x.learner === r.name).map((x) => x.id))
+                      }
+                    >
+                      <Trash2 size={15} />
+                    </IconButton>
+                  )}
+                </td>
               </tr>
             ))}
             {list.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-5 py-10 text-center text-muted">
+                <td colSpan={7} className="px-5 py-10 text-center text-muted">
                   Nobody matches.
                 </td>
               </tr>

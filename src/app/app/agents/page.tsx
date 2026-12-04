@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BookOpen, Camera, ImageUp, Plus, Search, ShieldAlert, Trash2, Users, X } from "lucide-react";
+import { BookOpen, Camera, Copy, ImageUp, Plus, Search, ShieldAlert, Trash2, Users, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import type { Agent } from "@/lib/types";
@@ -110,7 +110,7 @@ function Agents() {
             })}
           </div>
         </Card>
-        {agent ? <AgentEditor key={agent.id} agent={agent} onDeleted={() => setSel(agents.find((a) => a.id !== agent.id)?.id ?? null)} /> : <Empty icon={<Users size={28} />} title="No agent selected" />}
+        {agent ? <AgentEditor key={agent.id} agent={agent} onDeleted={() => setSel(agents.find((a) => a.id !== agent.id)?.id ?? null)} onDuplicated={setSel} /> : <Empty icon={<Users size={28} />} title="No agent selected" />}
       </div>
     </div>
   );
@@ -130,8 +130,9 @@ function ListField({ label, hint, value, onChange }: { label: string; hint?: str
   );
 }
 
-function AgentEditor({ agent, onDeleted }: { agent: Agent; onDeleted: () => void }) {
+function AgentEditor({ agent, onDeleted, onDuplicated }: { agent: Agent; onDeleted: () => void; onDuplicated: (id: string) => void }) {
   const updateAgent = useStore((s) => s.updateAgent);
+  const createAgent = useStore((s) => s.createAgent);
   const deleteAgent = useStore((s) => s.deleteAgent);
   const knowledge = useStore((s) => s.knowledge);
   const scenarios = useStore((s) => s.scenarios);
@@ -281,7 +282,16 @@ function AgentEditor({ agent, onDeleted }: { agent: Agent; onDeleted: () => void
         </div>
       </Card>
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          onClick={() => {
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars
+            const { id, createdAt, updatedAt, ...rest } = agent;
+            onDuplicated(createAgent({ ...rest, name: `${agent.name} (copy)` }).id);
+          }}
+        >
+          <Copy size={15} /> Duplicate agent
+        </Button>
         <Button
           variant="ghost"
           className="text-danger hover:bg-danger-soft"

@@ -2,26 +2,31 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BarChart3, CheckCircle2, Download, Gauge, ShieldAlert } from "lucide-react";
+import { BarChart3, CheckCircle2, Download, FlaskConical, Gauge, ShieldAlert, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { scoreRun } from "@/lib/engine";
 import { KPI_KEYS } from "@/lib/types";
-import { Badge, Button, Card, Empty, IconTile, PageHeader, cn } from "@/components/ui";
+import { Badge, Button, Card, Empty, IconButton, IconTile, PageHeader, cn } from "@/components/ui";
+import { isTestRun } from "@/lib/roles";
 
 export default function ResultsPage() {
   const session = useStore((s) => s.session)!;
   const runs = useStore((s) => s.runs);
   const scenarios = useStore((s) => s.scenarios);
   const t = useT();
-  const [filter, setFilter] = useState<"all" | "pending" | "approved">("all");
+  const updateRun = useStore((s) => s.updateRun);
+  const deleteRuns = useStore((s) => s.deleteRuns);
+  const [filter, setFilter] = useState<"all" | "pending" | "approved" | "test">("all");
   const learner = session.role === "learner";
   const researcher = session.role === "researcher";
+  const staff = session.role === "educator" || session.role === "admin";
+  const testRuns = runs.filter((r) => r.status === "completed" && isTestRun(r));
 
   const list = runs
     .filter((r) => r.status === "completed")
     .filter((r) => !learner || r.learner === session.name)
-    .filter((r) => filter === "all" || r.review === filter);
+    .filter((r) => (filter === "all" ? true : filter === "test" ? isTestRun(r) : r.review === filter));
 
   // Researchers see pseudonymised learners.
   const ids = new Map<string, string>();
@@ -60,9 +65,20 @@ export default function ResultsPage() {
         subtitle={researcher ? "Learners are pseudonymised. Export for analysis." : "Scores are rule-based and provisional until a trainer approves them."}
         actions={
           !learner && (
-            <Button onClick={exportCsv} disabled={!list.length}>
-              <Download size={16} /> Export CSV
-            </Button>
+            <>
+              {staff && testRuns.length > 0 && (
+                <Button
+                  variant="ghost"
+                  className="text-danger hover:bg-danger-soft"
+                  onClick={() => confirm(`Delete all ${testRuns.length} play-test runs? Learner results are kept.`) && deleteRuns(testRuns.map((r) => r.id))}
+                >
+                  <Trash2 size={15} /> Clear test runs
+                </Button>
+              )}
+              <Button onClick={exportCsv} disabled={!list.length}>
+                <Download size={16} /> Export CSV
+              </Button>
+            </>
           )
         }
       />
@@ -86,14 +102,14 @@ export default function ResultsPage() {
       </div>
 
       {!learner && (
-        <div className="flex gap-1.5">
-          {(["all", "pending", "approved"] as const).map((f) => (
+        <div className="flex flex-wrap gap-1.5">
+          {(staff ? (["all", "pending", "approved", "test"] as const) : (["all", "pending", "approved"] as const)).map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
               className={cn("h-8 rounded-full border px-3 text-[13px] capitalize", filter === f ? "border-brand bg-brand-soft text-brand" : "border-line bg-surface text-ink-2")}
             >
-              {f === "pending" ? "Awaiting review" : f}
+              {f === "pending" ? "Awaiting review" : f === "test" ? `Test runs ${testRuns.length}` : f}
             </button>
           ))}
         </div>
@@ -112,6 +128,7 @@ export default function ResultsPage() {
                 <th className="px-3 py-2.5 font-medium">Outcome</th>
                 <th className="px-3 py-2.5 text-right font-medium">Score</th>
                 <th className="px-5 py-2.5 font-medium">Review</th>
+                {staff && <th className="px-5 py-2.5 text-right font-medium">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -134,7 +151,34 @@ export default function ResultsPage() {
                       <span className="font-mono font-semibold">{r.score}</span>
                       <span className="block text-[11px] text-muted">{v}</span>
                     </td>
-                    <td className="px-5 py-3">{r.review === "approved" ? <Badge tone="ok">Approved</Badge> : <Badge tone="warn">Provisional</Badge>}</td>
+                    <td className="px-5 py-3">
+                      <span className="flex flex-wrap items-center gap-1">
+                        {r.review === "approved" ? <Badge tone="ok">Approved</Badge> : <Badge tone="warn">Provisional</Badge>}
+                        {isTestRun(r) && (
+                          <Badge>
+                            <FlaskConical size={11} /> test
+                          </Badge>
+                        )}
+                      </span>
+                    </td>
+                    {staff && (
+                      <td className="px-5 py-3">
+                        <span className="flex items-center justify-end gap-1">
+                          {r.review === "pending" && (
+                            <Button size="sm" onClick={() => updateRun(r.id, { review: "approved" })}>
+                              <CheckCircle2 size={13} /> Approve
+                            </Button>
+                          )}
+                          <IconButton
+                            label="Delete result"
+                            className="h-8 w-8 text-muted hover:bg-danger-soft hover:text-danger"
+                            onClick={() => confirm(`Delete this result for ${r.learner}?`) && deleteRuns([r.id])}
+                          >
+                            <Trash2 size={15} />
+                          </IconButton>
+                        </span>
+                      </td>
+                    )}
                   </tr>
                 );
               })}

@@ -36,6 +36,7 @@ interface State {
 
   saveRun: (run: Run) => void;
   updateRun: (id: string, patch: Partial<Run>) => void;
+  deleteRuns: (ids: string[]) => void;
 
   /** Replace everything with data loaded from Supabase. */
   hydrateFromRemote: (data: Partial<Pick<State, "scenarios" | "agents" | "knowledge" | "runs">>) => void;
@@ -147,6 +148,7 @@ export const useStore = create<State>()(
         set({ runs: exists ? get().runs.map((r) => (r.id === run.id ? run : r)) : [run, ...get().runs] });
       },
       updateRun: (id, patch) => set({ runs: get().runs.map((r) => (r.id === id ? { ...r, ...patch } : r)) }),
+      deleteRuns: (ids) => set({ runs: get().runs.filter((r) => !ids.includes(r.id)) }),
 
       hydrateFromRemote: (data) => set((s) => ({ ...s, ...data })),
       resetDemo: () => set({ scenarios: seedScenarios, agents: seedAgents, knowledge: seedKnowledge, runs: [] }),
