@@ -28,8 +28,9 @@ import { BLOCK_META, nodeTypes, type BlockNode } from "@/components/builder/node
 import { Inspector } from "@/components/builder/Inspector";
 import { CoBuilderPanel } from "@/components/builder/CoBuilderPanel";
 import { CastTab, DetailsTab, ScoringTab } from "@/components/builder/Tabs";
+import { ResearchTab } from "@/components/builder/ResearchTab";
 
-type Tab = "flow" | "cast" | "scoring" | "details";
+type Tab = "flow" | "cast" | "scoring" | "research" | "details";
 
 export default function BuilderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -106,6 +107,7 @@ function Builder({ id }: { id: string }) {
               { value: "flow", label: t("flow"), count: scenario.nodes.length },
               { value: "cast", label: t("cast"), count: scenario.cast.length },
               { value: "scoring", label: t("scoring") },
+              { value: "research", label: "Research", count: scenario.testItems?.length || undefined },
               { value: "details", label: t("details") },
             ]}
           />
@@ -171,6 +173,7 @@ function Builder({ id }: { id: string }) {
           <div className="flex-1 overflow-y-auto bg-bg">
             {tab === "cast" && <CastTab scenario={scenario} />}
             {tab === "scoring" && <ScoringTab scenario={scenario} />}
+            {tab === "research" && <ResearchTab scenario={scenario} />}
             {tab === "details" && <DetailsTab scenario={scenario} />}
           </div>
         )}

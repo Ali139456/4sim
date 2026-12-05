@@ -10,9 +10,11 @@ import { aiStatus, getAgentLine } from "@/lib/ai/client";
 import { applyEffects, blockById, evaluateCondition, newRun, nextId, openAnswers, scoreRun } from "@/lib/engine";
 import { assessAndSave } from "@/lib/assess";
 import { speak, stopSpeaking, useSpeechInput } from "@/lib/speech";
-import { KPI_KEYS, type Block, type DecisionOption, type KpiDelta, type Run, type RunEvent, type Scenario } from "@/lib/types";
+import { KPI_KEYS, type Block, type DecisionOption, type KpiDelta, type Run, type RunEvent, type RunSurveys, type Scenario } from "@/lib/types";
 import { Avatar, Badge, Button, KPI_COLOR, KpiMeter, Progress, Typing, cn } from "@/components/ui";
 import { Cover } from "@/components/Cover";
+import { PostSurveys, PreTest } from "@/components/Surveys";
+import { postSurveysDue, researchOf } from "@/lib/surveys";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
@@ -46,6 +48,7 @@ function Room({ scenario }: { scenario: Scenario }) {
   const knowledge = useStore((s) => s.knowledge);
   const lang = useStore((s) => s.lang);
   const saveRun = useStore((s) => s.saveRun);
+  const updateRun = useStore((s) => s.updateRun);
   const deleteRuns = useStore((s) => s.deleteRuns);
   const allRuns = useStore((s) => s.runs);
   const t = useT();
@@ -60,6 +63,7 @@ function Room({ scenario }: { scenario: Scenario }) {
   const [aiLive, setAiLive] = useState(false);
   const [talkTo, setTalkTo] = useState<string>(scenario.cast[0]?.agentId ?? "");
   const [input, setInput] = useState("");
+  const [preTest, setPreTest] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
@@ -198,10 +202,16 @@ function Room({ scenario }: { scenario: Scenario }) {
     advanceFrom(played ? nextId(scenario, cur.id) : cur.id);
   }
 
-  function start() {
+  // Research questionnaires are for real learner runs, not play-tests (PRD R10-R14).
+  const research = session.role === "learner" && !test;
+  const items = scenario.testItems ?? [];
+  const askPre = research && researchOf(scenario).pre && items.length > 0;
+
+  function start(pre?: RunSurveys["pre"]) {
+    setPreTest(false);
     if (unfinished) deleteRuns([unfinished.id]);
     const r = newRun(scenario, me);
-    commit({ ...r, currentBlockId: null });
+    commit({ ...r, currentBlockId: null, ...(pre ? { surveys: { pre } } : {}) });
     advanceFrom(r.currentBlockId);
   }
 
@@ -238,6 +248,15 @@ function Room({ scenario }: { scenario: Scenario }) {
     setBusy(true);
     await voiceLine(talkTo, { learnerMessage: text });
     setBusy(false);
+  }
+
+  // ------------------------------------------------------------ pre-test
+  if (!run && preTest) {
+    return (
+      <div className="h-full overflow-y-auto bg-bg px-4 py-6 sm:py-10">
+        <PreTest items={items} onDone={(pre) => start(pre)} onSkip={() => start()} />
+      </div>
+    );
   }
 
   // ------------------------------------------------------------ briefing
@@ -308,12 +327,12 @@ function Room({ scenario }: { scenario: Scenario }) {
                 <Button variant="primary" size="lg" onClick={() => resume(unfinished)}>
                   <RotateCcw size={16} /> Resume where you left off
                 </Button>
-                <Button size="lg" onClick={start} disabled={scenario.nodes.length < 2}>
+                <Button size="lg" onClick={() => (askPre ? setPreTest(true) : start())} disabled={scenario.nodes.length < 2}>
                   Start over
                 </Button>
               </>
             ) : (
-              <Button variant="primary" size="lg" onClick={start} disabled={scenario.nodes.length < 2}>
+              <Button variant="primary" size="lg" onClick={() => (askPre ? setPreTest(true) : start())} disabled={scenario.nodes.length < 2}>
                 {t("startSimulation")} <ArrowRight size={17} />
               </Button>
             )}
@@ -336,6 +355,16 @@ function Room({ scenario }: { scenario: Scenario }) {
   const result = done ? scoreRun(scenario, stored) : null;
   const verdict = result?.verdict ?? null;
   const grading = stored.assessment?.aiStatus === "running";
+  // After the end: questionnaires first (if any are due and not skipped), then the result.
+  const due = done && research && !stored.surveys?.skipped ? postSurveysDue(scenario, stored, allRuns) : null;
+  const surveysDue = !!due && Object.values(due).some(Boolean);
+  // Saved through the store so the AI assessor's marks on the stored run are kept.
+  const saveSurveys = (patch: RunSurveys) => {
+    const surveys = { ...stored.surveys, ...patch };
+    updateRun(run.id, { surveys });
+    runRef.current = { ...run, surveys };
+    setRun(runRef.current);
+  };
 
   return (
     <div className="flex h-full">
@@ -379,7 +408,12 @@ function Room({ scenario }: { scenario: Scenario }) {
                 </div>
               </div>
             )}
-            {done && (
+            {done && surveysDue && due && (
+              <div className="animate-rise">
+                <PostSurveys due={due} items={items} onDone={saveSurveys} onSkip={() => saveSurveys({ skipped: true })} />
+              </div>
+            )}
+            {done && !surveysDue && (
               <div className="animate-rise rounded-2xl border border-line bg-surface p-6 text-center">
                 <div className="text-[12px] font-semibold uppercase tracking-wide text-muted">Simulation complete</div>
                 <div className="mt-2 font-mono text-[44px] font-semibold">{stored.score}</div>

@@ -114,8 +114,31 @@ export interface Scenario {
   nodes: Block[];
   edges: Link[];
   factors: string[]; // factor codes from the WP2 database
+  /** Multiple-choice knowledge test, asked before and after the simulation (PRD R10). */
+  testItems?: TestItem[];
+  /** Which research questionnaires to ask. Missing = defaults (see lib/surveys). */
+  research?: { pre?: boolean; post?: boolean; sus?: boolean; tlx?: boolean; motivation?: boolean };
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TestItem {
+  id: string;
+  question: string;
+  options: string[];
+  /** Index of the correct option. */
+  correct: number;
+}
+
+/** Questionnaire answers stored on a run (PRD R10-R14). */
+export interface RunSurveys {
+  pre?: { answers: number[]; score: number; at: string };
+  post?: { answers: number[]; score: number; at: string };
+  sus?: { answers: number[]; score: number; at: string };
+  tlx?: { scores: Record<string, number>; raw: number; at: string };
+  motivation?: { answers: number[]; mean: number; at: string };
+  /** The learner chose to skip the after-run questionnaires. */
+  skipped?: boolean;
 }
 
 export interface KnowledgeDoc {
@@ -156,6 +179,7 @@ export interface Run {
   safetyGate?: boolean; // true = a safety-critical choice was made
   status: "in_progress" | "completed";
   review: "pending" | "approved";
+  surveys?: RunSurveys;
   /** Trainer review trail (who approved, when, and any score change with its reason). */
   approvedBy?: string;
   approvedAt?: string;

@@ -10,6 +10,7 @@ import { KPI_KEYS } from "@/lib/types";
 import { Badge, Button, Card, Empty, IconButton, IconTile, PageHeader, cn } from "@/components/ui";
 import { downloadRunsCsv, isTestRun, pseudonyms, withResearchConsent } from "@/lib/roles";
 import { logRuns } from "@/lib/audit";
+import { surveyColumns } from "@/lib/surveys";
 import { downloadRunsXlsx } from "@/lib/exportXlsx";
 
 export default function ResultsPage() {
@@ -69,11 +70,11 @@ export default function ResultsPage() {
   function exportCsv() {
     logRuns(list, "exported", "CSV export");
     if (researcher) return downloadRunsCsv(list, scenarios, who);
-    const header = ["run_id", "learner", "scenario", "started", "finished", "outcome", "score", "safety_gate", "review", ...KPI_KEYS.map((k) => `end_${k}`), "decisions"];
+    const header = ["run_id", "learner", "scenario", "started", "finished", "outcome", "score", "safety_gate", "review", ...KPI_KEYS.map((k) => `end_${k}`), "decisions", ...Object.keys(surveyColumns({} as never))];
     const rows = list.map((r) => {
       const s = scenarios.find((x) => x.id === r.scenarioId);
       const decisions = r.events.filter((e) => e.kind === "decision").map((e) => (e.kind === "decision" ? e.label : "")).join(" | ");
-      return [r.id, who(r.learner), s?.title ?? r.scenarioId, r.startedAt, r.finishedAt ?? "", r.outcome ?? "", r.score ?? "", r.safetyGate ? 1 : 0, r.review, ...KPI_KEYS.map((k) => r.kpis[k]), decisions];
+      return [r.id, who(r.learner), s?.title ?? r.scenarioId, r.startedAt, r.finishedAt ?? "", r.outcome ?? "", r.score ?? "", r.safetyGate ? 1 : 0, r.review, ...KPI_KEYS.map((k) => r.kpis[k]), decisions, ...Object.values(surveyColumns(r))];
     });
     const csv = [header, ...rows].map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));

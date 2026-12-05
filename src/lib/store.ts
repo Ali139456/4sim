@@ -54,7 +54,7 @@ export const useStore = create<State>()(
     (set, get) => ({
       session: null,
       lang: "en",
-      scenarios: seedScenarios,
+      scenarios: applyContentFixes(seedScenarios),
       agents: seedAgents,
       knowledge: seedKnowledge,
       runs: [],
@@ -173,12 +173,12 @@ export const useStore = create<State>()(
       },
 
       hydrateFromRemote: (data) => set((s) => ({ ...s, ...data, ...(data.scenarios ? { scenarios: applyContentFixes(data.scenarios) } : {}) })),
-      resetDemo: () => set({ scenarios: seedScenarios, agents: seedAgents, knowledge: seedKnowledge, runs: [] }),
+      resetDemo: () => set({ scenarios: applyContentFixes(seedScenarios), agents: seedAgents, knowledge: seedKnowledge, runs: [] }),
     }),
     {
       name: "4sim-store-v1",
       storage: createJSONStorage(() => localStorage),
-      version: 2,
+      version: 3,
       migrate: (persisted) => {
         const s = persisted as Partial<State>;
         return (s?.scenarios ? { ...s, scenarios: applyContentFixes(s.scenarios) } : s) as State;

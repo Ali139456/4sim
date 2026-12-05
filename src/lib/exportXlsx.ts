@@ -2,6 +2,7 @@ import type { Agent, Run, Scenario } from "./types";
 import { KPI_KEYS } from "./types";
 import { blockById } from "./engine";
 import { researchId } from "./roles";
+import { surveyColumns } from "./surveys";
 
 const RATING: Record<string, string> = { met: "Met", partly: "Partly met", not: "Not met" };
 const head = (value: string) => ({ value, fontWeight: "bold" as const, backgroundColor: "#E8E8FD" });
@@ -86,10 +87,16 @@ export async function downloadRunsXlsx(
     });
   }
 
+  // Research questionnaires (PRD R10-R14): one row per run that has answers.
+  const cols = Object.keys(surveyColumns({} as Run));
+  const surveys: unknown[][] = [[idHead, research ? "Participant" : "Learner", "Simulation", ...cols].map(head)];
+  for (const r of runs) if (r.surveys) surveys.push([rid(r), who(r.learner), scen(r.scenarioId)?.title ?? "", ...Object.values(surveyColumns(r))]);
+
   await writeXlsxFile(
     [
       { sheet: "Results", data: results as never, stickyRowsCount: 1, columns: [{ width: 12 }, { width: 22 }, { width: 34 }, { width: 14 }, { width: 17 }, { width: 17 }, { width: 10 }, { width: 10 }, { width: 10 }, { width: 18 }, { width: 30 }, { width: 8 }, { width: 12 }, { width: 18 }, { width: 12 }, { width: 10 }, { width: 10 }, { width: 10 }, { width: 10 }, { width: 50 }] },
       { sheet: "Answers", data: answers as never, stickyRowsCount: 1, columns: [{ width: 12 }, { width: 22 }, { width: 30 }, { width: 26 }, { width: 45 }, { width: 55 }, { width: 28 }, { width: 12 }, { width: 9 }, { width: 40 }, { width: 13 }, { width: 45 }] },
+      { sheet: "Questionnaires", data: surveys as never, stickyRowsCount: 1, columns: [{ width: 12 }, { width: 22 }, { width: 30 }, ...cols.map(() => ({ width: 12 }))] },
       { sheet: "Decisions", data: decisions as never, stickyRowsCount: 1, columns: [{ width: 12 }, { width: 22 }, { width: 30 }, { width: 28 }, { width: 50 }, { width: 10 }, { width: 45 }] },
     ],
     {},

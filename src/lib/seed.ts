@@ -1,4 +1,4 @@
-import type { Agent, Block, KnowledgeDoc, Link, Scenario } from "./types";
+import type { Agent, Block, KnowledgeDoc, Link, Scenario, TestItem } from "./types";
 
 const T = "2026-12-01T09:00:00.000Z";
 
@@ -546,9 +546,33 @@ const CONTENT_FIXES: { scenario: string; block: string; field: "intent" | "text"
   },
 ];
 
+/** Knowledge-test questions for the sample simulations (pre/post test, PRD R10). */
+export const SEED_TEST_ITEMS: Record<string, TestItem[]> = {
+  "sc-line3": [
+    { id: "t1", question: "A jam must be cleared inside a machine guard. What comes first?", options: ["Press the emergency stop and reach in", "Lock out and tag out the energy sources, then verify zero energy", "Ask the operator to be careful", "Slow the line down"], correct: 1 },
+    { id: "t2", question: "Why is pressing stop not enough before opening the guard?", options: ["Stored energy (air, springs, gravity) can still move parts", "The stop button is often broken", "It is enough if the operator is experienced", "It would take too long to restart"], correct: 0 },
+    { id: "t3", question: "Your manager pushes you to skip lockout to meet a deadline. What is the right response?", options: ["Follow the manager: production comes first", "Refuse safely, explain the risk and offer a faster safe option", "Let the operator decide", "Leave the line and say nothing"], correct: 1 },
+  ],
+  "sc-scrap": [
+    { id: "t1", question: "Scrap is rising on one line. What is a good first step?", options: ["Replace the operators", "Collect data: when, where and which defect, before guessing a cause", "Raise the line speed to catch up", "Stop measuring scrap"], correct: 1 },
+    { id: "t2", question: "A batch may be out of spec. What should happen to it?", options: ["Ship it and fix later", "Hold it (quarantine) until Quality decides", "Rework it without telling anyone", "Throw it away immediately"], correct: 1 },
+    { id: "t3", question: "Which tool helps find the root cause of a defect?", options: ["5 Whys", "Overtime", "A bigger warehouse", "Skipping inspection"], correct: 0 },
+  ],
+  "sc-cobot": [
+    { id: "t1", question: "A team is worried about a new cobot. What helps acceptance most?", options: ["Install it at night without telling them", "Involve the team early, explain why and let them try it", "Say jobs may be cut if they complain", "Let IT handle it"], correct: 1 },
+    { id: "t2", question: "Before a cobot works next to people, what must be done?", options: ["A risk assessment of the shared workspace", "Nothing, cobots are always safe", "Paint it a bright colour", "Run it at full speed to test it"], correct: 0 },
+    { id: "t3", question: "An operator says the cobot slows them down. What is a good reaction?", options: ["Ignore it", "Ask for specifics and adjust the task split together", "Remove the cobot at once", "Tell them to work faster"], correct: 1 },
+  ],
+};
+
 export function applyContentFixes(scenarios: Scenario[]): Scenario[] {
   let changed = false;
   const out = scenarios.map((s) => {
+    // Sample simulations get their knowledge test if they have none yet.
+    if (SEED_TEST_ITEMS[s.id] && !s.testItems) {
+      changed = true;
+      s = { ...s, testItems: SEED_TEST_ITEMS[s.id] };
+    }
     const fixes = CONTENT_FIXES.filter((f) => f.scenario === s.id);
     if (!fixes.length) return s;
     let touched = false;

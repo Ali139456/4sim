@@ -97,6 +97,24 @@ export function ResearcherHome() {
         />
       </div>
 
+      {/* Research questionnaires (PRD R10-R14) */}
+      {(() => {
+        const both = data.filter((r) => r.surveys?.pre && r.surveys?.post);
+        const gain = mean(both.map((r) => r.surveys!.post!.score - r.surveys!.pre!.score));
+        const sus = data.flatMap((r) => (r.surveys?.sus ? [r.surveys.sus.score] : []));
+        const tlx = data.flatMap((r) => (r.surveys?.tlx ? [r.surveys.tlx.raw] : []));
+        const mot = data.flatMap((r) => (r.surveys?.motivation ? [r.surveys.motivation.mean] : []));
+        const f = (v: number, n: number) => (n ? v.toFixed(1) : "–");
+        return (
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Knowledge gain" value={both.length ? `${gain > 0 ? "+" : ""}${gain.toFixed(1)}` : "–"} icon={<Target size={14} />} delta={`${both.length} pre/post pairs`} meta="post − pre, % correct" tone={gain >= 0 ? "ok" : "danger"} color="var(--ok)" />
+            <StatCard label="Usability (SUS)" value={f(mean(sus), sus.length)} icon={<Gauge size={14} />} delta={`${sus.length} answers`} meta="0–100, 68 = average" bar={mean(sus)} color="var(--brand)" />
+            <StatCard label="Workload (NASA-TLX)" value={f(mean(tlx), tlx.length)} icon={<Gauge size={14} />} delta={`${tlx.length} answers`} meta="raw TLX, 0–100" bar={mean(tlx)} color="var(--warn)" />
+            <StatCard label="Motivation" value={f(mean(mot), mot.length)} icon={<Users size={14} />} delta={`${mot.length} answers`} meta="1–7 scale" bar={(mean(mot) / 7) * 100} color="var(--ai)" />
+          </div>
+        );
+      })()}
+
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
         <Card className="p-5">
           <h3 className="text-[14px] font-semibold">Score distribution</h3>
