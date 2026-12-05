@@ -3,7 +3,7 @@
 import { supabase } from "@/lib/supabase/client";
 
 import { nanoid } from "nanoid";
-import type { AiMark, Agent, Block, CastMember, KnowledgeDoc, Kpis, Lang, Link, Run, Scenario } from "../types";
+import type { AiMark, Agent, Block, CastMember, Competency, KnowledgeDoc, Kpis, Lang, Link, Run, Scenario } from "../types";
 import { autoLayout, openAnswers } from "../engine";
 import type { AgentReplyInput, AssessResult, CoBuilderDraft } from "./server";
 
@@ -330,6 +330,7 @@ export async function assessRun(
   run: Run,
   scenario: Scenario,
   lang: Lang,
+  competencies: Competency[] = [],
 ): Promise<{ marks: Record<string, AiMark>; status: "done" | "failed" | "off" }> {
   const todo = openAnswers(scenario, run).filter((a) => !run.assessment?.ai?.[a.key]);
   if (!todo.length) return { marks: {}, status: "done" };
@@ -346,7 +347,7 @@ export async function assessRun(
           lang,
           scenario: { title: scenario.title, briefing: scenario.briefing || scenario.summary },
           question: a.block?.data.text ?? "",
-          rubric: a.block?.data.rubric ?? "",
+          rubric: withCompetency(a.block?.data.rubric ?? "", competencies.find((c) => c.id === a.block?.data.competencyId)),
           mustMention: a.block?.data.mustMention ?? [],
           answer: a.event.text,
         }),
@@ -362,6 +363,13 @@ export async function assessRun(
     }
   }
   return { marks, status: failed ? "failed" : "done" };
+}
+
+/** The trainer's rubric plus the linked competency's level descriptors (lowest first). */
+export function withCompetency(rubric: string, c?: Competency): string {
+  if (!c) return rubric;
+  const levels = c.levels.map((l, i) => `${i + 1}. ${l.label}: ${l.descriptor}`).join("\n");
+  return `${rubric}${rubric ? "\n\n" : ""}Competency "${c.name}": ${c.description}\nLevels, lowest first:\n${levels}`.slice(0, 4000);
 }
 
 /** Supabase sign-in token for the API routes, when the user has a real account. */

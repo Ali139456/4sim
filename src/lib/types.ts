@@ -130,6 +130,7 @@ export interface BlockData {
   video?: string; // narration and scene blocks: YouTube, Vimeo or .mp4 link
   outcome?: "success" | "partial" | "fail"; // end blocks
   rubric?: string; // question blocks: what a good answer contains
+  competencyId?: string; // question blocks: the competency this answer shows
   mustMention?: string[]; // question blocks
   [key: string]: unknown;
 }
@@ -147,6 +148,30 @@ export interface Link {
   target: string;
   sourceHandle?: string | null;
   label?: string;
+}
+
+/** A human or organisational factor from the project's factor database (PRD F01-F04). */
+export interface Factor {
+  id: string;
+  code: string; // e.g. "S-06"
+  name: string;
+  group: "Individual" | "Social & organisational" | "Technology & process";
+  description: string;
+}
+
+/** A competency with level descriptors used to judge open answers (PRD F05-F08). */
+export interface CompetencyLevel {
+  label: string; // e.g. "Not yet competent"
+  descriptor: string; // what an answer at this level looks like
+}
+export interface Competency {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  /** Lowest to highest. */
+  levels: CompetencyLevel[];
+  factorCodes?: string[];
 }
 
 export type ScenarioStatus = "draft" | "published";
@@ -170,7 +195,9 @@ export interface Scenario {
   edges: Link[];
   /** Story variables used by decisions and checks (PRD S07-S08). */
   variables?: ScenarioVar[];
-  factors: string[]; // factor codes from the WP2 database
+  factors: string[]; // "CODE Name" entries from the factor library
+  /** Competencies this simulation trains (ids from the competency framework). */
+  competencies?: string[];
   /** Multiple-choice knowledge test, asked before and after the simulation (PRD R10). */
   testItems?: TestItem[];
   /** Which research questionnaires to ask. Missing = defaults (see lib/surveys). */

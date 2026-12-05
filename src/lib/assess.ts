@@ -23,7 +23,7 @@ export async function assessAndSave(runId: string) {
   inFlight.add(runId);
   st.updateRun(runId, { assessment: { ...run.assessment, aiStatus: "running" } });
   try {
-    const { marks, status } = await assessRun(run, scenario, st.lang);
+    const { marks, status } = await assessRun(run, scenario, st.lang, st.competencies);
     const latest = useStore.getState().runs.find((r) => r.id === runId);
     if (!latest) return;
     const next = rescored(scenario, { ...latest, assessment: { ...latest.assessment, ai: { ...latest.assessment?.ai, ...marks }, aiStatus: status } });

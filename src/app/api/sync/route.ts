@@ -22,8 +22,8 @@ import { demoUser, type DemoUser } from "@/lib/demoSession";
 export const maxDuration = 30;
 
 const CORE = new Set(["scenario", "agent", "knowledge", "run"]);
-// Added by migration 0004; until it runs, these fail quietly and stay in the browser.
-const EXTRA = new Set(["consent", "access", "class"]);
+// Added by migrations 0004 and 0005; until they run, these fail quietly and stay in the browser.
+const EXTRA = new Set(["consent", "access", "class", "factor", "competency"]);
 const KINDS = new Set([...CORE, ...EXTRA]);
 type Row = { kind: string; id: string; data: unknown };
 

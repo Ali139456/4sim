@@ -325,9 +325,7 @@ export function DetailsTab({ scenario }: { scenario: Scenario }) {
             </select>
           </Field>
         </div>
-        <Field label="Factor codes (WP2 database)" hint="Comma separated, e.g. HF-03, SAF-12">
-          <Input value={scenario.factors.join(", ")} onChange={(e) => set({ factors: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} />
-        </Field>
+        <FrameworkPicker scenario={scenario} />
       </Card>
       <Card className="h-fit space-y-3 p-5">
         <div className="text-[13px] font-medium text-ink-2">Cover photo</div>
@@ -457,5 +455,88 @@ function VariablesCard({ scenario }: { scenario: Scenario }) {
         </div>
       )}
     </Card>
+  );
+}
+
+/** Factors and competencies this simulation addresses, picked from the shared frameworks (PRD F02, F06). */
+function FrameworkPicker({ scenario }: { scenario: Scenario }) {
+  const updateScenario = useStore((s) => s.updateScenario);
+  const factors = useStore((s) => s.factors);
+  const competencies = useStore((s) => s.competencies);
+  const [q, setQ] = useState("");
+  const code = (entry: string) => entry.split(" ")[0];
+  const chosen = new Set(scenario.factors.map(code));
+  const unknown = scenario.factors.filter((x) => !factors.some((f) => f.code === code(x)));
+  const matches = factors.filter((f) => !chosen.has(f.code) && q.trim() && `${f.code} ${f.name}`.toLowerCase().includes(q.toLowerCase())).slice(0, 6);
+  const comps = scenario.competencies ?? [];
+
+  return (
+    <div className="space-y-4">
+      <Group label="Factors addressed" hint="From the factor library (Frameworks page).">
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-1.5">
+            {scenario.factors.map((x) => {
+              const f = factors.find((y) => y.code === code(x));
+              return (
+                <span key={x} className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px]", f ? "border-line" : "border-warn/50 text-warn")} title={f?.description ?? "Not in the factor library"}>
+                  {f ? `${f.code} ${f.name}` : x}
+                  <button onClick={() => updateScenario(scenario.id, { factors: scenario.factors.filter((y) => y !== x) })} aria-label={`Remove ${x}`} className="text-muted hover:text-danger">
+                    ×
+                  </button>
+                </span>
+              );
+            })}
+            {scenario.factors.length === 0 && <span className="text-[12.5px] text-muted">None yet</span>}
+          </div>
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the library: code or name…" className="h-9" aria-label="Search factors" />
+          {matches.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {matches.map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => {
+                    updateScenario(scenario.id, { factors: [...scenario.factors, `${f.code} ${f.name}`] });
+                    setQ("");
+                  }}
+                  className="rounded-full border border-dashed border-line-strong px-2.5 py-0.5 text-[12px] hover:bg-subtle"
+                >
+                  + {f.code} {f.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {unknown.length > 0 && <p className="text-[11.5px] text-warn">Orange codes are not in the library; add them on the Frameworks page.</p>}
+        </div>
+      </Group>
+      <Group label="Competencies trained" hint="Link open questions to one of these in the Flow inspector.">
+        <div className="flex flex-wrap gap-1.5">
+          {competencies.map((c) => {
+            const on = comps.includes(c.id);
+            return (
+              <button
+                key={c.id}
+                onClick={() => updateScenario(scenario.id, { competencies: on ? comps.filter((x) => x !== c.id) : [...comps, c.id] })}
+                aria-pressed={on}
+                className={cn("rounded-full border px-2.5 py-0.5 text-[12px]", on ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:bg-subtle")}
+                title={c.description}
+              >
+                {c.name}
+              </button>
+            );
+          })}
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+/** Like Field, but a plain group: for controls that hold several buttons (a <label> would forward stray clicks). */
+function Group({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="space-y-1.5">
+      <span className="block text-[13px] font-medium text-ink-2">{label}</span>
+      {children}
+      {hint && <span className="block text-[12px] text-muted">{hint}</span>}
+    </div>
   );
 }

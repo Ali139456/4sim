@@ -151,6 +151,7 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
             <Field label="What a good answer contains" hint="Used for the debrief and for trainer review.">
               <Textarea rows={3} value={d.rubric ?? ""} onChange={(e) => setData({ rubric: e.target.value })} />
             </Field>
+            <CompetencySelect scenario={scenario} value={d.competencyId} onChange={(competencyId) => setData({ competencyId })} />
             <Field label="Must mention (comma separated)">
               <Input
                 value={(d.mustMention ?? []).join(", ")}
@@ -463,7 +464,7 @@ function ScenePicture({
 }) {
   const [error, setError] = useState("");
   return (
-    <Field label={label} hint={hint}>
+    <Group label={label} hint={hint}>
       <div className="space-y-2">
         {image && preview && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -498,6 +499,48 @@ function ScenePicture({
         </div>
         {error && <p className="text-[12px] text-danger">{error}</p>}
       </div>
+    </Group>
+  );
+}
+
+/** Open question: which competency the answer shows; its level descriptors guide the AI assessor (PRD F07). */
+function CompetencySelect({ scenario, value, onChange }: { scenario: Scenario; value?: string; onChange: (v: string | undefined) => void }) {
+  const competencies = useStore((s) => s.competencies);
+  const mine = competencies.filter((c) => scenario.competencies?.includes(c.id));
+  const others = competencies.filter((c) => !scenario.competencies?.includes(c.id));
+  const cur = competencies.find((c) => c.id === value);
+  return (
+    <Field label="Competency" hint={cur ? cur.levels.map((l) => l.label).join(" · ") : "Optional. The assessor then judges against its levels."}>
+      <select value={value ?? ""} onChange={(e) => onChange(e.target.value || undefined)} className={SELECT}>
+        <option value="">None</option>
+        {mine.length > 0 && (
+          <optgroup label="Trained in this simulation">
+            {mine.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        <optgroup label={mine.length ? "Other competencies" : "Competencies"}>
+          {others.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </optgroup>
+      </select>
     </Field>
+  );
+}
+
+/** Like Field, but a plain group: for controls that hold several buttons (a <label> would forward stray clicks). */
+function Group({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="space-y-1.5">
+      <span className="block text-[13px] font-medium text-ink-2">{label}</span>
+      {children}
+      {hint && <span className="block text-[12px] text-muted">{hint}</span>}
+    </div>
   );
 }

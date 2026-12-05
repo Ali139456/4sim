@@ -1,4 +1,4 @@
-import type { Agent, Block, KnowledgeDoc, Link, Scenario, TestItem } from "./types";
+import type { Agent, Block, Competency, Factor, KnowledgeDoc, Link, Scenario, TestItem } from "./types";
 
 const T = "2026-12-01T09:00:00.000Z";
 
@@ -565,9 +565,110 @@ export const SEED_TEST_ITEMS: Record<string, TestItem[]> = {
   ],
 };
 
+/**
+ * Starter factor library. Codes follow the project's scheme (I = individual, S = social and
+ * organisational, T = technology and process). Replace or extend with the WP2 factor database.
+ */
+const F = (code: string, name: string, description: string): Factor => ({
+  id: `f-${code.toLowerCase()}`,
+  code,
+  name,
+  group: code.startsWith("I") ? "Individual" : code.startsWith("S") ? "Social & organisational" : "Technology & process",
+  description,
+});
+export const seedFactors: Factor[] = [
+  F("I-01", "Situational awareness", "Noticing what is going on, understanding it and anticipating what happens next."),
+  F("I-02", "Data-driven decisions", "Using measurements and facts rather than gut feeling or the loudest voice."),
+  F("I-03", "Risk perception", "How a person judges the likelihood and severity of a hazard."),
+  F("I-04", "Stress and fatigue", "Workload, time on shift and pressure that reduce attention and judgement."),
+  F("I-05", "Communication skills", "Stating clearly what is needed, listening and checking understanding."),
+  F("I-06", "Procedure adherence", "Following the agreed standard, especially when a shortcut looks faster."),
+  F("I-07", "Problem solving", "Finding the root cause in a structured way instead of treating symptoms."),
+  F("S-01", "Leadership style", "How a leader sets direction, supports the team and handles disagreement."),
+  F("S-02", "Participation", "Involving the people who do the work in decisions and change."),
+  F("S-06", "Time pressure", "Deadlines and output targets that push people to cut corners."),
+  F("S-08", "Team coordination", "Who does what, handovers, and shared understanding across roles."),
+  F("S-11", "Technology acceptance", "Whether people trust and want to use new technology at work."),
+  F("S-12", "Psychological safety", "Whether people feel safe to speak up, ask questions or admit mistakes."),
+  F("S-16", "Safety culture", "Shared values and habits about safety, from the shop floor to management."),
+  F("T-01", "Level of automation", "How much of the task the machine does and how much the person does."),
+  F("T-03", "Process variation", "Unplanned differences in material, machines or methods that change the outcome."),
+  F("T-05", "Human-robot interaction", "Working next to or together with robots and cobots."),
+  F("T-07", "Information availability", "Whether the right information is at hand when a decision is made."),
+];
+
+const LEVELS = (notYet: string, competent: string, strong: string) => [
+  { label: "Not yet competent", descriptor: notYet },
+  { label: "Competent", descriptor: competent },
+  { label: "Strong", descriptor: strong },
+];
+export const seedCompetencies: Competency[] = [
+  {
+    id: "cp-safe",
+    code: "C-SAFE",
+    name: "Safety leadership",
+    description: "Puts safety first under pressure and makes sure the team follows the safe procedure.",
+    levels: LEVELS(
+      "Accepts or suggests a shortcut, or cannot explain why the procedure matters.",
+      "Chooses the safe procedure and names the main hazard.",
+      "Chooses the safe procedure, names hazard and control (e.g. lockout, zero energy), and explains the trade-off to others.",
+    ),
+    factorCodes: ["I-06", "S-16", "S-06"],
+  },
+  {
+    id: "cp-comm",
+    code: "C-COMM",
+    name: "Communicating under pressure",
+    description: "Explains decisions clearly and calmly to managers, colleagues and experts.",
+    levels: LEVELS("Vague, defensive or off-topic.", "Clear about what they will do and why.", "Clear, specific, acknowledges the other person's concern and proposes a next step."),
+    factorCodes: ["I-05", "S-01"],
+  },
+  {
+    id: "cp-prob",
+    code: "C-PROB",
+    name: "Structured problem solving",
+    description: "Looks for the root cause with facts before acting.",
+    levels: LEVELS("Jumps to a fix or blames a person.", "Asks for data and checks the likely cause.", "Uses a structured method (e.g. 5 Whys), checks data and confirms the root cause before fixing."),
+    factorCodes: ["I-07", "I-02", "T-03"],
+  },
+  {
+    id: "cp-team",
+    code: "C-TEAM",
+    name: "Involving the team",
+    description: "Brings the people affected into decisions and change.",
+    levels: LEVELS("Decides alone or dismisses concerns.", "Listens to concerns and explains the change.", "Involves the team early, lets them try it and adjusts based on their input."),
+    factorCodes: ["S-02", "S-11", "S-12"],
+  },
+  {
+    id: "cp-data",
+    code: "C-DATA",
+    name: "Using data to decide",
+    description: "Bases decisions on measurements rather than assumptions.",
+    levels: LEVELS("Ignores or misreads the data.", "Uses the main figures to support the decision.", "Uses the data, notes its limits and asks for what is missing."),
+    factorCodes: ["I-02", "T-07"],
+  },
+];
+
+/** Which competencies the sample simulations train (first one is linked to their open question). */
+const SEED_COMPETENCY_LINKS: Record<string, string[]> = {
+  "sc-line3": ["cp-safe", "cp-comm"],
+  "sc-scrap": ["cp-prob", "cp-data"],
+  "sc-cobot": ["cp-team", "cp-comm"],
+};
+
 export function applyContentFixes(scenarios: Scenario[]): Scenario[] {
   let changed = false;
   const out = scenarios.map((s) => {
+    // Sample simulations get their competencies once.
+    const links = SEED_COMPETENCY_LINKS[s.id];
+    if (links && !s.competencies) {
+      changed = true;
+      s = {
+        ...s,
+        competencies: links,
+        nodes: s.nodes.map((n) => (n.type === "question" && !n.data.competencyId ? { ...n, data: { ...n.data, competencyId: links[0] } } : n)),
+      };
+    }
     // Sample simulations get their knowledge test if they have none yet.
     if (SEED_TEST_ITEMS[s.id] && !s.testItems) {
       changed = true;

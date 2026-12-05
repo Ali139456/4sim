@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { nanoid } from "nanoid";
-import type { AccessEntry, Agent, Consent, KnowledgeDoc, Lang, Run, Scenario, SchoolClass, Session } from "./types";
-import { applyContentFixes, seedAgents, seedKnowledge, seedScenarios } from "./seed";
+import type { AccessEntry, Agent, Competency, Consent, Factor, KnowledgeDoc, Lang, Run, Scenario, SchoolClass, Session } from "./types";
+import { applyContentFixes, seedAgents, seedCompetencies, seedFactors, seedKnowledge, seedScenarios } from "./seed";
 
 const now = () => new Date().toISOString();
 
@@ -19,6 +19,8 @@ interface State {
   consents: Consent[];
   access: AccessEntry[];
   classes: SchoolClass[];
+  factors: Factor[];
+  competencies: Competency[];
 
   signIn: (s: Session) => void;
   signOut: () => void;
@@ -49,8 +51,13 @@ interface State {
   updateClass: (id: string, patch: Partial<SchoolClass> | ((c: SchoolClass) => SchoolClass)) => void;
   deleteClass: (id: string) => void;
 
+  saveFactor: (f: Factor) => void;
+  deleteFactor: (id: string) => void;
+  saveCompetency: (c: Competency) => void;
+  deleteCompetency: (id: string) => void;
+
   /** Replace everything with data loaded from Supabase. */
-  hydrateFromRemote: (data: Partial<Pick<State, "scenarios" | "agents" | "knowledge" | "runs" | "consents" | "access" | "classes">>) => void;
+  hydrateFromRemote: (data: Partial<Pick<State, "scenarios" | "agents" | "knowledge" | "runs" | "consents" | "access" | "classes" | "factors" | "competencies">>) => void;
   resetDemo: () => void;
 }
 
@@ -65,6 +72,8 @@ export const useStore = create<State>()(
       runs: [],
       consents: [],
       classes: [],
+      factors: seedFactors,
+      competencies: seedCompetencies,
       access: [],
 
       signIn: (session) => set({ session }),
@@ -189,16 +198,26 @@ export const useStore = create<State>()(
         }),
       deleteClass: (id) => set({ classes: get().classes.filter((c) => c.id !== id) }),
 
+      saveFactor: (f) => set({ factors: get().factors.some((x) => x.id === f.id) ? get().factors.map((x) => (x.id === f.id ? f : x)) : [...get().factors, f] }),
+      deleteFactor: (id) => set({ factors: get().factors.filter((x) => x.id !== id) }),
+      saveCompetency: (c) =>
+        set({ competencies: get().competencies.some((x) => x.id === c.id) ? get().competencies.map((x) => (x.id === c.id ? c : x)) : [...get().competencies, c] }),
+      deleteCompetency: (id) => set({ competencies: get().competencies.filter((x) => x.id !== id) }),
+
       hydrateFromRemote: (data) => set((s) => ({ ...s, ...data, ...(data.scenarios ? { scenarios: applyContentFixes(data.scenarios) } : {}) })),
-      resetDemo: () => set({ scenarios: applyContentFixes(seedScenarios), agents: seedAgents, knowledge: seedKnowledge, runs: [] }),
+      resetDemo: () =>
+        set({ scenarios: applyContentFixes(seedScenarios), agents: seedAgents, knowledge: seedKnowledge, factors: seedFactors, competencies: seedCompetencies, runs: [] }),
     }),
     {
       name: "4sim-store-v1",
       storage: createJSONStorage(() => localStorage),
-      version: 3,
+      version: 4,
       migrate: (persisted) => {
-        const s = persisted as Partial<State>;
-        return (s?.scenarios ? { ...s, scenarios: applyContentFixes(s.scenarios) } : s) as State;
+        const s = { ...(persisted as Partial<State>) };
+        if (s.scenarios) s.scenarios = applyContentFixes(s.scenarios);
+        if (!s.factors?.length) s.factors = seedFactors;
+        if (!s.competencies?.length) s.competencies = seedCompetencies;
+        return s as State;
       },
     },
   ),

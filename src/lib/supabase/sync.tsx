@@ -4,10 +4,10 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useStore } from "../store";
 import { supabase, supabaseEnabled } from "./client";
 
-type Kind = "scenario" | "agent" | "knowledge" | "run" | "consent" | "access" | "class";
+type Kind = "scenario" | "agent" | "knowledge" | "run" | "consent" | "access" | "class" | "factor" | "competency";
 const CORE: Kind[] = ["scenario", "agent", "knowledge", "run"];
 // Added by migrations 0004 and 0005. Until they run, saving these fails quietly and they stay in this browser.
-const EXTRA: Kind[] = ["consent", "access", "class"];
+const EXTRA: Kind[] = ["consent", "access", "class", "factor", "competency"];
 type Row = { kind: Kind; id: string; data: unknown };
 type StoreState = ReturnType<typeof useStore.getState>;
 
@@ -87,6 +87,8 @@ const rowsOf = (s: StoreState): Row[] => [
   ...s.consents.map((d) => ({ kind: "consent" as const, id: d.id, data: d })),
   ...s.access.map((d) => ({ kind: "access" as const, id: d.id, data: d })),
   ...s.classes.map((d) => ({ kind: "class" as const, id: d.id, data: d })),
+  ...s.factors.map((d) => ({ kind: "factor" as const, id: d.id, data: d })),
+  ...s.competencies.map((d) => ({ kind: "competency" as const, id: d.id, data: d })),
 ];
 
 /**
@@ -133,11 +135,17 @@ export function SupabaseSync() {
           consents: rows.some((r) => r.kind === "consent") ? (of("consent") as StoreState["consents"]) : useStore.getState().consents,
           access: rows.some((r) => r.kind === "access") ? (of("access") as StoreState["access"]) : useStore.getState().access,
           classes: rows.some((r) => r.kind === "class") ? (of("class") as StoreState["classes"]) : useStore.getState().classes,
+          factors: rows.some((r) => r.kind === "factor") ? (of("factor") as StoreState["factors"]) : useStore.getState().factors,
+          competencies: rows.some((r) => r.kind === "competency") ? (of("competency") as StoreState["competencies"]) : useStore.getState().competencies,
         });
       }
       saved = useStore.getState();
+      // Shared libraries the database doesn't have yet (older data): upload the starter sets.
+      if (rows.length && !rows.some((r) => r.kind === "factor")) saved = { ...saved, factors: [] };
+      if (rows.length && !rows.some((r) => r.kind === "competency")) saved = { ...saved, competencies: [] };
       ready.current = true;
       setStatus("synced");
+      if (saved !== useStore.getState()) schedule();
     })();
 
     async function flush() {
@@ -153,6 +161,8 @@ export function SupabaseSync() {
         ["consent", saved.consents, next.consents],
         ["access", saved.access, next.access],
         ["class", saved.classes, next.classes],
+        ["factor", saved.factors, next.factors],
+        ["competency", saved.competencies, next.competencies],
       ];
       for (const [kind, oldList, newList] of pairs) {
         if (oldList === newList) continue;

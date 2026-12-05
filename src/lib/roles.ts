@@ -33,6 +33,7 @@ const ACCESS: { prefix: string; roles: Role[] }[] = [
   { prefix: "/app/users", roles: ["admin"] },
   { prefix: "/app/classes", roles: ["educator", "admin"] },
   { prefix: "/app/quality", roles: ["educator", "admin"] },
+  { prefix: "/app/frameworks", roles: ["educator", "researcher", "admin"] },
 ];
 
 export function canAccess(role: Role, path: string) {

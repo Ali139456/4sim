@@ -12,7 +12,7 @@ import { isTestRun, pseudonyms, withResearchConsent } from "@/lib/roles";
 import { logRuns } from "@/lib/audit";
 import { KPI_KEYS } from "@/lib/types";
 import { Avatar, Badge, Button, Card, Input, KPI_COLOR, Textarea, cn } from "@/components/ui";
-import type { AiMark, Grade, Rating, Run } from "@/lib/types";
+import type { AiMark, Grade, Rating, Run, Scenario } from "@/lib/types";
 
 export default function DebriefPage({ params }: { params: Promise<{ runId: string }> }) {
   const { runId } = use(params);
@@ -293,6 +293,8 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
           )}
         </Card>
       </div>
+
+      <CompetencyProfile run={run} scenario={scenario} />
 
       <Card className="p-7">
         <h2 className="font-semibold">{staff || researcher ? "Decisions" : "Your decisions"}</h2>
@@ -739,5 +741,48 @@ function AssessPanel({
         Saves as you type. The learner sees it once you approve.
       </p>
     </div>
+  );
+}
+
+/** Level reached per competency, from the marks on the open answers linked to it (PRD F08). */
+function CompetencyProfile({ run, scenario }: { run: Run; scenario: Scenario }) {
+  const competencies = useStore((s) => s.competencies);
+  const rows = competencies
+    .map((c) => {
+      const marks = openAnswers(scenario, run)
+        .filter((a) => a.block?.data.competencyId === c.id)
+        .map((a) => answerPoints(run, a.key))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p));
+      if (!marks.length) return null;
+      const points = marks.reduce((t, m) => t + m.points, 0) / marks.length;
+      const level = Math.min(c.levels.length - 1, Math.floor((points / 100) * c.levels.length));
+      return { c, points, level, provisional: marks.some((m) => m.by === "ai") };
+    })
+    .filter((r): r is NonNullable<typeof r> => Boolean(r));
+  if (!rows.length) return null;
+  return (
+    <Card className="p-7">
+      <h2 className="font-semibold">Competencies</h2>
+      <p className="mt-0.5 text-[12.5px] text-muted">From the marks on the open answers linked to each competency.</p>
+      <div className="mt-4 space-y-4">
+        {rows.map(({ c, level, provisional }) => (
+          <div key={c.id}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-[14px] font-medium">{c.name}</span>
+              <span className="text-[12.5px]">
+                <span className={cn("font-semibold", level === c.levels.length - 1 ? "text-ok" : level === 0 ? "text-danger" : "text-ink")}>{c.levels[level].label}</span>
+                {provisional && <span className="text-muted"> · AI suggestion, trainer to confirm</span>}
+              </span>
+            </div>
+            <div className="mt-2 flex gap-1">
+              {c.levels.map((l, i) => (
+                <div key={i} className={cn("h-1.5 flex-1 rounded-full", i <= level ? (level === 0 ? "bg-danger" : "bg-brand") : "bg-subtle")} title={l.label} />
+              ))}
+            </div>
+            <p className="mt-1.5 text-[12.5px] text-muted">{c.levels[level].descriptor}</p>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }
