@@ -88,37 +88,36 @@ export default function KnowledgePage() {
             ))}
           </div>
 
-          {/* Toolbar */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative sm:w-72">
-              <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search titles and content…" aria-label="Search knowledge" className="h-10 pl-9" />
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            {/* Search, filters and document cards */}
+            <div className="space-y-3 xl:order-2">
+            <div className="flex flex-col gap-2.5">
+              <div className="relative">
+                <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search titles and content…" aria-label="Search knowledge" className="h-10 pl-9" />
+              </div>
+              <div role="tablist" aria-label="Filter by type" className="flex w-full flex-wrap gap-1 rounded-xl border border-line bg-surface p-1">
+                {(["All", ...kindsPresent] as const).map((k) => (
+                  <button
+                    key={k}
+                    role="tab"
+                    aria-selected={kind === k}
+                    onClick={() => setKind(k)}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+                      kind === k ? "bg-subtle text-ink shadow-sm" : "text-muted hover:text-ink",
+                    )}
+                  >
+                    {k !== "All" && <span className="h-2 w-2 rounded-full" style={{ background: KIND_COLOR[k] }} />}
+                    {k}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div role="tablist" aria-label="Filter by type" className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1">
-              {(["All", ...kindsPresent] as const).map((k) => (
-                <button
-                  key={k}
-                  role="tab"
-                  aria-selected={kind === k}
-                  onClick={() => setKind(k)}
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors",
-                    kind === k ? "bg-subtle text-ink shadow-sm" : "text-muted hover:text-ink",
-                  )}
-                >
-                  {k !== "All" && <span className="h-2 w-2 rounded-full" style={{ background: KIND_COLOR[k] }} />}
-                  {k}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {shown.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-line px-6 py-12 text-center text-[13.5px] text-muted">No documents match. Try another search or type.</div>
-          ) : (
-            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-              {/* Document cards */}
-              <div className="grid gap-3 sm:grid-cols-2 xl:order-2 xl:grid-cols-1">
+              {shown.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-line px-6 py-12 text-center text-[13.5px] text-muted">No documents match. Try another search or type.</div>
+              ) : (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
                 {shown.map((d) => {
                   const linked = linkedTo(d.id);
                   const active = doc?.id === d.id;
@@ -174,6 +173,8 @@ export default function KnowledgePage() {
                   );
                 })}
               </div>
+              )}
+            </div>
 
               {/* Reader */}
               {doc && (
@@ -300,7 +301,6 @@ export default function KnowledgePage() {
                 </Card>
               )}
             </div>
-          )}
         </>
       )}
     </div>
