@@ -116,11 +116,13 @@ export default function KnowledgePage() {
                       })()}
                     </IconTile>
                     <div className="min-w-0 flex-1">
-                      <Input
+                      <textarea
+                        rows={1}
                         value={doc.title}
-                        onChange={(e) => updateDoc(doc.id, { title: e.target.value })}
+                        onChange={(e) => updateDoc(doc.id, { title: e.target.value.replace(/\n/g, " ") })}
                         aria-label="Document title"
-                        className="h-auto border-transparent bg-transparent px-0 py-0.5 text-[20px] font-semibold tracking-tight hover:border-line focus:px-3"
+                        style={{ fieldSizing: "content" } as React.CSSProperties}
+                        className="block w-full resize-none rounded-lg border border-transparent bg-transparent px-0 py-0.5 text-[20px] leading-snug font-semibold tracking-tight outline-none hover:border-line focus:border-brand/50 focus:px-2"
                       />
                       <div className="mt-2 flex flex-wrap gap-1.5 text-[11.5px]">
                         <span className="rounded-md bg-subtle px-2 py-0.5 text-ink-2">{doc.kind}</span>
