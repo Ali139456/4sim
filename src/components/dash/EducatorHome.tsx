@@ -115,8 +115,8 @@ export function EducatorHome() {
         </Card>
 
         <Card className="flex flex-col p-5">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
               <h3 className="text-[14px] font-semibold">Review queue</h3>
               <p className="text-[12.5px] text-muted">Open a result to mark answers, comment and change the grade</p>
             </div>

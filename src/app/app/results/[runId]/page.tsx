@@ -80,34 +80,62 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
       </Link>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <Card className="p-7">
-          <div className="text-[12px] font-semibold uppercase tracking-wide text-muted">{t("debrief")}</div>
-          <h1 className="mt-1 text-[26px] font-semibold tracking-tight">{scenario.title}</h1>
-          <p className="mt-1 text-[13px] text-muted">
-            {who} · {new Date(run.startedAt).toLocaleString()}
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-8">
-            <div>
-              <div className="font-mono text-[56px] leading-none font-semibold">{finalScore}</div>
-              {run.scoreChange && <div className="mt-1 text-[12px] text-muted">calculated {run.scoreChange.from}, changed by trainer</div>}
-              {ungraded > 0 && <div className="mt-1 text-[12px] text-warn">{ungraded} written answer{ungraded === 1 ? "" : "s"} not scored yet</div>}
-              <div className={cn("mt-1 font-medium", verdict === "Strong" ? "text-ok" : verdict === "Competent" ? "text-brand" : "text-danger")}>{verdict}</div>
+        <Card className="relative overflow-hidden p-7">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -top-32 -right-24 h-72 w-72 rounded-full opacity-25 blur-3xl"
+            style={{ background: `radial-gradient(circle, ${verdictColor(verdict)}, transparent 70%)` }}
+          />
+          <div className="relative">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+              <Sparkles size={12} className="text-ai" /> {t("debrief")}
+            </span>
+            <h1 className="mt-3 text-[28px] font-semibold leading-tight tracking-tight">{scenario.title}</h1>
+            <div className="mt-2 flex flex-wrap gap-2 text-[12.5px] text-ink-2">
+              <span className="rounded-md bg-subtle px-2 py-0.5">{who}</span>
+              <span className="rounded-md bg-subtle px-2 py-0.5">{new Date(run.startedAt).toLocaleString()}</span>
+              {scenario.category && <span className="rounded-md bg-subtle px-2 py-0.5">{scenario.category}</span>}
             </div>
-            <div className="grid flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-              {KPI_KEYS.map((k) => {
-                const d = run.kpis[k] - scenario.kpis[k];
-                return (
-                  <div key={k}>
-                    <div className="text-[12px] text-muted">{t(k)}</div>
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="font-mono text-[20px] font-semibold" style={{ color: KPI_COLOR[k] }}>
-                        {run.kpis[k]}
-                      </span>
-                      <span className={cn("text-[12px] font-semibold", d > 0 ? "text-ok" : d < 0 ? "text-danger" : "text-muted")}>{d > 0 ? `+${d}` : d}</span>
+
+            <div className="mt-7 flex flex-col gap-6 sm:flex-row sm:items-center">
+              <div className="flex shrink-0 flex-col items-center">
+                <ScoreRing value={finalScore} color={verdictColor(verdict)} />
+                <span
+                  className="mt-3 rounded-full px-3 py-1 text-[12.5px] font-semibold"
+                  style={{ color: verdictColor(verdict), background: `color-mix(in srgb, ${verdictColor(verdict)} 14%, transparent)` }}
+                >
+                  {verdict}
+                </span>
+                {run.scoreChange && <div className="mt-1.5 text-[11.5px] text-muted">calculated {run.scoreChange.from}, changed by trainer</div>}
+                {ungraded > 0 && <div className="mt-1.5 text-[11.5px] text-warn">{ungraded} written answer{ungraded === 1 ? "" : "s"} not scored yet</div>}
+              </div>
+              <div className="grid flex-1 grid-cols-2 gap-3">
+                {KPI_KEYS.map((k) => {
+                  const d = run.kpis[k] - scenario.kpis[k];
+                  return (
+                    <div key={k} className="rounded-xl border border-line bg-subtle/60 p-3.5">
+                      <div className="flex items-center justify-between">
+                        <span className="flex items-center gap-1.5 text-[12px] text-muted">
+                          <span className="h-2 w-2 rounded-full" style={{ background: KPI_COLOR[k] }} />
+                          {t(k)}
+                        </span>
+                        <span
+                          className={cn(
+                            "rounded-full px-1.5 py-px font-mono text-[11px] font-semibold",
+                            d > 0 ? "bg-ok-soft text-ok" : d < 0 ? "bg-danger-soft text-danger" : "bg-subtle text-muted",
+                          )}
+                        >
+                          {d > 0 ? `+${d}` : d}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 font-mono text-[24px] leading-none font-semibold">{run.kpis[k]}</div>
+                      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-line">
+                        <div className="h-full rounded-full transition-all" style={{ width: `${run.kpis[k]}%`, background: KPI_COLOR[k] }} />
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
           {safetyGate && (
@@ -217,19 +245,21 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               <Trash2 size={15} /> Delete result
             </Button>
           )}
-          <div className="mt-5 space-y-1.5 border-t border-line pt-4 text-[13px]">
-            <div className="flex justify-between">
-              <span className="text-muted">Outcome</span>
-              <Badge tone={run.outcome === "success" ? "ok" : run.outcome === "fail" ? "danger" : "warn"}>{run.outcome}</Badge>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted">Decisions</span>
-              <span>{decisions.length}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted">Questions asked to characters</span>
-              <span>{conversations}</span>
-            </div>
+          <div className="mt-5 grid grid-cols-3 gap-2 border-t border-line pt-4">
+            {[
+              {
+                label: "Outcome",
+                value: run.outcome ?? "–",
+                tone: run.outcome === "success" ? "text-ok" : run.outcome === "fail" ? "text-danger" : "text-warn",
+              },
+              { label: "Decisions", value: decisions.length, tone: "" },
+              { label: "Questions asked", value: conversations, tone: "" },
+            ].map((s) => (
+              <div key={s.label} className="rounded-xl border border-line bg-subtle/60 px-2 py-2.5 text-center">
+                <div className={cn("text-[15px] font-semibold capitalize", s.tone)}>{s.value}</div>
+                <div className="mt-0.5 text-[11px] leading-tight text-muted">{s.label}</div>
+              </div>
+            ))}
           </div>
           {staff && (run.audit?.length ?? 0) > 0 && (
             <details className="mt-4 border-t border-line pt-3 text-[12px] text-muted">
@@ -385,6 +415,41 @@ const RATINGS: { value: Rating; label: string; tone: "ok" | "warn" | "danger" }[
   { value: "not", label: "Not met", tone: "danger" },
 ];
 const GRADES: Grade[] = ["Not yet competent", "Competent", "Strong"];
+
+function verdictColor(v: string) {
+  return v === "Strong" ? "var(--ok)" : v === "Competent" ? "var(--brand)" : "var(--danger)";
+}
+
+/** Circular score gauge, 0–100. */
+function ScoreRing({ value, color, size = 132 }: { value: number; color: string; size?: number }) {
+  const stroke = 10;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(100, value));
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--line)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - v / 100)}
+          style={{ transition: "stroke-dashoffset 700ms ease", filter: `drop-shadow(0 0 6px color-mix(in srgb, ${color} 45%, transparent))` }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="font-mono text-[40px] leading-none font-semibold">{value}</span>
+        <span className="mt-1 text-[11px] text-muted">of 100</span>
+      </div>
+    </div>
+  );
+}
 
 /** Trainer comment under a decision; learners see it once the result is released. */
 function ItemComment({ staff, locked, released, value, onSave }: { staff: boolean; locked: boolean; released: boolean; value?: string; onSave: (v: string) => void }) {
@@ -545,22 +610,47 @@ function AssessPanel({
   }
 
   return (
-    <div className="mt-4 space-y-3 border-t border-line pt-4">
+    <div className="mt-5 space-y-4 border-t border-line pt-5">
       <div className="flex items-center justify-between">
-        <span className="text-[13px] font-semibold">Your assessment</span>
-        {saved && <span className="text-[12px] font-medium text-ok">✓ {saved}</span>}
+        <span className="text-[14px] font-semibold">Your assessment</span>
+        {saved && <span className="rounded-full bg-ok-soft px-2 py-0.5 text-[11.5px] font-medium text-ok">✓ {saved}</span>}
       </div>
       {locked && (
         <p className="flex items-center gap-1.5 rounded-lg bg-subtle px-2.5 py-2 text-[12px] text-muted">
           <Lock size={13} /> Released to the learner. Reopen the review to make changes.
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-        <label htmlFor="final-score" className="text-ink-2">
-          Final score
-        </label>
-        <Input id="final-score" type="number" min={0} max={100} value={score} disabled={locked} onChange={(e) => setScore(e.target.value)} className="h-8 w-20" />
-        <span className="text-muted">calculated {ruleScore}</span>
+      <div className="rounded-xl border border-line bg-subtle/60 p-3.5">
+        <div className="flex items-center justify-between">
+          <label htmlFor="final-score" className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">
+            Final score
+          </label>
+          <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] text-muted">
+            calculated <span className="font-mono font-semibold text-ink-2">{ruleScore}</span>
+          </span>
+        </div>
+        <div className="mt-2 flex items-center gap-3">
+          <Input
+            id="final-score"
+            type="number"
+            min={0}
+            max={100}
+            value={score}
+            disabled={locked}
+            onChange={(e) => setScore(e.target.value)}
+            className="h-11 w-[76px] text-center font-mono text-[20px] font-semibold"
+          />
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={valid ? n : ruleScore}
+            disabled={locked}
+            onChange={(e) => setScore(e.target.value)}
+            aria-label="Final score slider"
+            className="h-1.5 flex-1 cursor-pointer accent-[var(--brand)] disabled:cursor-not-allowed"
+          />
+        </div>
       </div>
       {safetyGate && changed && n > 45 && <p className="text-[12px] text-warn">A safety-critical rule was broken; raising the score above 45 overrides the safety cap.</p>}
       {changed && !locked && (
@@ -571,28 +661,39 @@ function AssessPanel({
           Save score
         </Button>
       )}
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-        <label htmlFor="grade" className="text-ink-2">
+      <div>
+        <div id="grade-label" className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">
           Grade
-        </label>
-        <select
-          id="grade"
-          disabled={locked}
-          value={run.assessment?.grade ?? verdictFor(current, safetyGate && !run.scoreChange)}
-          onChange={(e) => {
-            onSave({ assessment: { ...run.assessment, grade: e.target.value as Grade } });
-            setSaved("Grade saved");
-          }}
-          className="h-8 rounded-lg border border-line bg-surface px-2 text-[12.5px]"
-        >
-          {GRADES.map((g) => (
-            <option key={g}>{g}</option>
-          ))}
-        </select>
+        </div>
+        <div role="radiogroup" aria-labelledby="grade-label" className="mt-2 grid grid-cols-3 gap-1 rounded-xl border border-line bg-subtle/60 p-1">
+          {GRADES.map((g) => {
+            const active = (run.assessment?.grade ?? verdictFor(current, safetyGate && !run.scoreChange)) === g;
+            return (
+              <button
+                key={g}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={locked}
+                onClick={() => {
+                  onSave({ assessment: { ...run.assessment, grade: g } });
+                  setSaved("Grade saved");
+                }}
+                className={cn(
+                  "rounded-lg px-1.5 py-2 text-[11.5px] leading-tight font-medium transition-colors disabled:cursor-not-allowed",
+                  active ? "bg-surface shadow-sm" : "text-muted hover:text-ink",
+                )}
+                style={active ? { color: verdictColor(g) } : undefined}
+              >
+                {g}
+              </button>
+            );
+          })}
+        </div>
       </div>
       <div>
-        <label htmlFor="trainer-note" className="text-[12.5px] text-ink-2">
-          Overall feedback for the learner
+        <label htmlFor="trainer-note" className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">
+          Feedback for the learner
         </label>
         <Textarea
           id="trainer-note"
@@ -604,10 +705,13 @@ function AssessPanel({
             onSave({ trainerNote: e.target.value.trim() ? e.target.value : undefined });
           }}
           placeholder="What went well, what to practise next…"
-          className="mt-1 text-[13px]"
+          className="mt-2 rounded-xl text-[13px]"
         />
       </div>
-      <p className="text-[11.5px] text-muted">Marks, comments and feedback save as you type. The learner sees them once you approve.</p>
+      <p className="flex items-start gap-1.5 text-[11.5px] leading-snug text-muted">
+        <CheckCircle2 size={13} className="mt-px shrink-0 text-ok" />
+        Saves as you type. The learner sees it once you approve.
+      </p>
     </div>
   );
 }
