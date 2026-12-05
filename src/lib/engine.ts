@@ -185,6 +185,8 @@ export function validateScenario(s: Scenario): Issue[] {
     if (n.type === "decision") {
       const opts = n.data.options ?? [];
       if (opts.length < 2) issues.push({ level: "warning", text: `"${n.data.title}" has fewer than two options.`, blockId: n.id });
+      if (n.data.image && opts.some((o) => o.x === undefined))
+        issues.push({ level: "warning", text: `"${n.data.title}" has a picture but not every option is placed on it; learners will see buttons.`, blockId: n.id });
       for (const o of opts)
         if (!outs.some((e) => e.sourceHandle === o.id))
           issues.push({ level: "error", text: `Option "${o.label.slice(0, 40)}" is not linked.`, blockId: n.id });

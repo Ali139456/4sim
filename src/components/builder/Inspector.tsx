@@ -6,6 +6,7 @@ import { AlertTriangle, ChevronDown, Copy, ImageUp, Plus, Trash2, X } from "luci
 import { useStore } from "@/lib/store";
 import { KPI_KEYS, type Block, type BlockData, type ConditionSubject, type DecisionOption, type Scenario } from "@/lib/types";
 import { fileToCover } from "../Cover";
+import { HotspotEditor, parseVideo } from "../Media";
 import { Button, Field, IconButton, Input, Textarea, cn } from "../ui";
 import { BLOCK_META } from "./nodes";
 
@@ -162,6 +163,27 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
         {block.type === "condition" && <ConditionFields scenario={scenario} block={block} setData={setData} />}
 
         {block.type === "scene" && <ScenePicture image={d.image} onChange={(image) => setData({ image })} />}
+
+        {(block.type === "scene" || block.type === "message") && (
+          <Field label="Video (optional)" hint={d.video && !parseVideo(d.video) ? "Use a YouTube or Vimeo link, or an https link to an .mp4 file." : "YouTube, Vimeo or an https link to an .mp4 file."}>
+            <Input value={d.video ?? ""} onChange={(e) => setData({ video: e.target.value || undefined })} placeholder="https://www.youtube.com/watch?v=…" />
+          </Field>
+        )}
+
+        {block.type === "decision" && (
+          <div className="space-y-2">
+            <ScenePicture
+              label="Picture choice (optional)"
+              hint="Add a picture and learners click on it instead of reading buttons, e.g. to spot the hazard."
+              image={d.image}
+              onChange={(image) => setData({ image })}
+              preview={false}
+            />
+            {d.image && (d.options ?? []).length > 0 && (
+              <HotspotEditor image={d.image} options={d.options ?? []} onPlace={(id, x, y) => setOption(id, { x, y })} />
+            )}
+          </div>
+        )}
 
         {block.type === "end" && (
           <Field label="Outcome">
@@ -426,12 +448,24 @@ function MoreEffects({ scenario, option, onChange }: { scenario: Scenario; optio
 }
 
 /** Scene block: optional background picture (upload or link). */
-function ScenePicture({ image, onChange }: { image?: string; onChange: (v: string | undefined) => void }) {
+function ScenePicture({
+  image,
+  onChange,
+  label = "Picture",
+  hint = "Shown above the scene title. JPG or PNG; it is resized to save space.",
+  preview = true,
+}: {
+  preview?: boolean;
+  image?: string;
+  onChange: (v: string | undefined) => void;
+  label?: string;
+  hint?: string;
+}) {
   const [error, setError] = useState("");
   return (
-    <Field label="Picture" hint="Shown above the scene title. JPG or PNG; it is resized to save space.">
+    <Field label={label} hint={hint}>
       <div className="space-y-2">
-        {image && (
+        {image && preview && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={image} alt="" className="h-28 w-full rounded-lg object-cover" />
         )}

@@ -92,6 +92,10 @@ export interface DecisionOption {
   feedback?: string; // shown in the debrief
   /** Also change scenario variables when chosen (PRD S07). */
   sets?: VarChange[];
+  /** Picture choice: where this option is on the decision's picture, in % of width/height; r = reach in %. */
+  x?: number;
+  y?: number;
+  r?: number;
   /** Change characters' stress (agentId -> delta; + = more stressed) (PRD S09). */
   moods?: Record<string, number>;
 }
@@ -122,7 +126,8 @@ export interface BlockData {
   optionRef?: string; // subject "chose": the decision option id
   op?: "<" | ">=" | "==";
   value?: number;
-  image?: string; // scene blocks: background picture
+  image?: string; // scene blocks: background picture; decision blocks: picture to click (hotspots)
+  video?: string; // narration and scene blocks: YouTube, Vimeo or .mp4 link
   outcome?: "success" | "partial" | "fail"; // end blocks
   rubric?: string; // question blocks: what a good answer contains
   mustMention?: string[]; // question blocks
@@ -203,7 +208,7 @@ export interface KnowledgeDoc {
 }
 
 export type RunEvent =
-  | { kind: "narration"; blockId: string; text: string; at: string; scene?: string; image?: string }
+  | { kind: "narration"; blockId: string; text: string; at: string; scene?: string; image?: string; video?: string }
   | { kind: "agent"; blockId?: string; agentId: string; text: string; at: string; ai: boolean }
   | { kind: "learner"; blockId?: string; text: string; to?: string; at: string }
   | {

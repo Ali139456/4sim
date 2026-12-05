@@ -15,6 +15,7 @@ import { Avatar, Badge, Button, KPI_COLOR, KpiMeter, Progress, Typing, cn } from
 import { Cover } from "@/components/Cover";
 import { PostSurveys, PreTest } from "@/components/Surveys";
 import { FlagLine } from "@/components/FlagLine";
+import { HotspotPicker, VideoEmbed, isHotspot } from "@/components/Media";
 import { postSurveysDue, researchOf } from "@/lib/surveys";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -141,7 +142,7 @@ function Room({ scenario }: { scenario: Scenario }) {
       }
       if (b.type === "message") {
         await sleep(450);
-        push({ kind: "narration", blockId: b.id, text: b.data.text ?? "", at: now() }, { currentBlockId: b.id });
+        push({ kind: "narration", blockId: b.id, text: b.data.text ?? "", video: b.data.video || undefined, at: now() }, { currentBlockId: b.id });
         cur = nextId(scenario, b.id);
         continue;
       }
@@ -164,7 +165,7 @@ function Room({ scenario }: { scenario: Scenario }) {
       }
       if (b.type === "scene") {
         await sleep(350);
-        push({ kind: "narration", blockId: b.id, text: b.data.text ?? "", scene: b.data.title || "New scene", image: b.data.image, at: now() }, { currentBlockId: b.id });
+        push({ kind: "narration", blockId: b.id, text: b.data.text ?? "", scene: b.data.title || "New scene", image: b.data.image, video: b.data.video || undefined, at: now() }, { currentBlockId: b.id });
         cur = nextId(scenario, b.id);
         continue;
       }
@@ -479,7 +480,9 @@ function Room({ scenario }: { scenario: Scenario }) {
               {waiting?.type === "decision" && (
                 <div className="animate-rise space-y-2.5">
                   <div className="text-[13px] font-semibold text-ink-2">{waiting.data.text || waiting.data.title || "What do you do?"}</div>
-                  {(waiting.data.options ?? []).map((o, i) => (
+                  {isHotspot(waiting.data.image, waiting.data.options) ? (
+                    <HotspotPicker image={waiting.data.image!} options={waiting.data.options!} onChoose={(o) => choose(waiting, o)} disabled={busy} />
+                  ) : (waiting.data.options ?? []).map((o, i) => (
                     <button
                       key={o.id}
                       onClick={() => choose(waiting, o)}
@@ -635,6 +638,7 @@ function EventView({
           <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-brand">Scene</div>
           <div className="mt-0.5 text-[17px] font-semibold tracking-tight">{e.scene}</div>
           {e.text && <p className="mt-1 text-[14px] leading-relaxed text-ink-2">{e.text}</p>}
+          {e.video && <VideoEmbed url={e.video} className="mt-3" />}
         </div>
       </div>
     );
@@ -642,6 +646,7 @@ function EventView({
     return (
       <div className="animate-rise rounded-2xl border border-dashed border-line-strong bg-surface/60 px-5 py-4 text-[14.5px] leading-relaxed text-ink-2 italic">
         {e.text}
+        {e.video && <VideoEmbed url={e.video} className="mt-3 not-italic" />}
       </div>
     );
   if (e.kind === "agent") {

@@ -52,7 +52,7 @@ export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
       <div className="px-3.5 pt-1.5 pb-3">
         <div className="text-[14px] font-medium leading-snug text-ink">{b.data.title || meta.label}</div>
 
-        {b.type === "scene" && b.data.image && (
+        {(b.type === "scene" || b.type === "decision") && b.data.image && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={b.data.image} alt="" className="mt-2 h-20 w-full rounded-lg object-cover" />
         )}
