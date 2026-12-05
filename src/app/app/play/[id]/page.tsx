@@ -136,7 +136,12 @@ function Room({ scenario }: { scenario: Scenario }) {
       if (b.type === "agent") {
         commit({ ...runRef.current!, currentBlockId: b.id });
         const after = blockById(scenario, nextId(scenario, b.id));
-        const closing = after?.type === "end" ? " This is the last line before the scene ends: do not ask the learner a question." : "";
+        const closing =
+          after?.type === "end"
+            ? " This is the last line before the scene ends: do not ask the learner a question."
+            : after?.type === "question"
+              ? " Do not ask the learner a question yourself: the question comes straight after this line."
+              : "";
         if (b.data.agentId) await voiceLine(b.data.agentId, { intent: (b.data.intent || b.data.text || "") + closing, fallback: b.data.text, blockId: b.id, noQuestion: !!closing });
         cur = nextId(scenario, b.id);
         continue;

@@ -226,13 +226,13 @@ const p3Nodes: Block[] = [
   b("a3", "agent", 1120, -40, {
     title: "Leena checks in",
     agentId: "ag-leena",
-    intent: "Arrive on the line, praise the lockout decision, and ask the team leader to explain why stored energy matters here.",
-    text: "Good call stopping. Before you open that guard, tell me: why isn't pressing stop enough on this machine?",
+    intent: "Arrive on the line and praise the lockout decision in one or two sentences. Say you want to check one thing before anyone opens the guard, but do not ask the question yet.",
+    text: "Good call stopping. Before anyone opens that guard, I want to check one thing with you.",
   }),
   b("q1", "question", 1400, -40, {
     title: "Explain the risk",
     agentId: "ag-leena",
-    text: "Leena asks: why isn't pressing stop enough on the sealing unit?",
+    text: "Why isn't pressing stop enough on the sealing unit? What could still hurt someone?",
     rubric: "Names stored or residual energy (air pressure in the sealing jaw), says it must be bled to zero and verified, and mentions locks on each isolation point.",
     mustMention: ["air pressure", "lock"],
   }),
@@ -517,3 +517,50 @@ export const seedScenarios: Scenario[] = [
   draft("sc-ergo", "Ergonomics at packing station 4", "Two operators report back pain after the line speed increase.", "Ergonomics", "packing"),
   draft("sc-changeover", "Brewery bottling changeover", "Cut a 90-minute changeover to 45 using SMED without cutting corners.", "Lean", "warehouse"),
 ];
+
+/**
+ * One-off fixes to demo content that may already be saved in a browser or in Supabase.
+ * Each fix only applies while the old wording is still there, so trainer edits are never overwritten.
+ */
+const CONTENT_FIXES: { scenario: string; block: string; field: "intent" | "text"; from: string; to: string }[] = [
+  {
+    scenario: "sc-line3",
+    block: "a3",
+    field: "intent",
+    from: "Arrive on the line, praise the lockout decision, and ask the team leader to explain why stored energy matters here.",
+    to: "Arrive on the line and praise the lockout decision in one or two sentences. Say you want to check one thing before anyone opens the guard, but do not ask the question yet.",
+  },
+  {
+    scenario: "sc-line3",
+    block: "a3",
+    field: "text",
+    from: "Good call stopping. Before you open that guard, tell me: why isn't pressing stop enough on this machine?",
+    to: "Good call stopping. Before anyone opens that guard, I want to check one thing with you.",
+  },
+  {
+    scenario: "sc-line3",
+    block: "q1",
+    field: "text",
+    from: "Leena asks: why isn't pressing stop enough on the sealing unit?",
+    to: "Why isn't pressing stop enough on the sealing unit? What could still hurt someone?",
+  },
+];
+
+export function applyContentFixes(scenarios: Scenario[]): Scenario[] {
+  let changed = false;
+  const out = scenarios.map((s) => {
+    const fixes = CONTENT_FIXES.filter((f) => f.scenario === s.id);
+    if (!fixes.length) return s;
+    let touched = false;
+    const nodes = s.nodes.map((n) => {
+      const mine = fixes.filter((f) => f.block === n.id && n.data[f.field] === f.from);
+      if (!mine.length) return n;
+      touched = true;
+      return { ...n, data: { ...n.data, ...Object.fromEntries(mine.map((f) => [f.field, f.to])) } };
+    });
+    if (!touched) return s;
+    changed = true;
+    return { ...s, nodes };
+  });
+  return changed ? out : scenarios;
+}

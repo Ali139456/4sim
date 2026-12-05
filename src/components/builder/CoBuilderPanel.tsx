@@ -89,7 +89,7 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
           text: res.reply,
           meta: `${res.patch.nodes.length} blocks · ${decisions} decisions · ${res.patch.cast.length} characters${
             res.newAgents.length ? ` (${res.newAgents.length} new)` : ""
-          }${res.mode === "offline" ? " · template mode" : ""} · Undo in the top bar reverts this draft`,
+          }${res.mode === "offline" ? " · template mode" : ""} · Undo in the top bar reverts this draft while this tab stays open`,
         },
       ]);
       setDoc(null);

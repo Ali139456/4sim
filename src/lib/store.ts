@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { nanoid } from "nanoid";
 import type { Agent, KnowledgeDoc, Lang, Run, Scenario, Session } from "./types";
-import { seedAgents, seedKnowledge, seedScenarios } from "./seed";
+import { applyContentFixes, seedAgents, seedKnowledge, seedScenarios } from "./seed";
 
 const now = () => new Date().toISOString();
 
@@ -150,13 +150,17 @@ export const useStore = create<State>()(
       updateRun: (id, patch) => set({ runs: get().runs.map((r) => (r.id === id ? { ...r, ...patch } : r)) }),
       deleteRuns: (ids) => set({ runs: get().runs.filter((r) => !ids.includes(r.id)) }),
 
-      hydrateFromRemote: (data) => set((s) => ({ ...s, ...data })),
+      hydrateFromRemote: (data) => set((s) => ({ ...s, ...data, ...(data.scenarios ? { scenarios: applyContentFixes(data.scenarios) } : {}) })),
       resetDemo: () => set({ scenarios: seedScenarios, agents: seedAgents, knowledge: seedKnowledge, runs: [] }),
     }),
     {
       name: "4sim-store-v1",
       storage: createJSONStorage(() => localStorage),
-      version: 1,
+      version: 2,
+      migrate: (persisted) => {
+        const s = persisted as Partial<State>;
+        return (s?.scenarios ? { ...s, scenarios: applyContentFixes(s.scenarios) } : s) as State;
+      },
     },
   ),
 );

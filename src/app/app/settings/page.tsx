@@ -6,9 +6,11 @@ import { useStore } from "@/lib/store";
 import { LANGS, useT } from "@/lib/i18n";
 import { aiStatus } from "@/lib/ai/client";
 import { supabaseEnabled } from "@/lib/supabase/client";
+import { useSyncStatus } from "@/lib/supabase/sync";
 import { Badge, Button, Card, PageHeader, cn } from "@/components/ui";
 
 export default function SettingsPage() {
+  const sync = useSyncStatus();
   const session = useStore((s) => s.session)!;
   const lang = useStore((s) => s.lang);
   const setLang = useStore((s) => s.setLang);
@@ -77,9 +79,15 @@ export default function SettingsPage() {
           <Database size={17} /> Data
         </h3>
         <p className="mt-2 text-[13px] text-muted">
-          {supabaseEnabled
-            ? "Connected to Supabase. Simulations, agents, documents and results are shared across devices."
-            : "Data is saved in this browser only. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to share data across users."}
+          {sync === "synced"
+            ? "Connected to Supabase. Simulations, agents (with photos), documents and results are shared across devices."
+            : sync === "checking"
+              ? "Connecting to Supabase…"
+              : sync === "error"
+                ? "The last change could not be saved to Supabase yet. It will retry automatically."
+                : supabaseEnabled
+                  ? "Data is saved in this browser only. For demo accounts, add SUPABASE_SECRET_KEY to the Vercel project so everyone shares the same data."
+                  : "Data is saved in this browser only. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to share data across users."}
         </p>
         {session.role === "admin" || session.role === "educator" ? (
           <Button

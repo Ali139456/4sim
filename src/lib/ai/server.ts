@@ -456,6 +456,8 @@ Rules:
 - Use 2 or more decisions and at least one question block.`;
 
 export async function coBuild(i: CoBuildInput): Promise<CoBuilderDraft> {
+  // A short request on an existing draft ("rename Leena", "make the ending harsher") is a small edit.
+  const smallEdit = Boolean(i.current) && !i.documentText && i.instruction.trim().length <= 240;
   const agentList = i.agents.map((a) => `- ${a.id}: ${a.name}, ${a.title} (${a.traits.join(", ")})`).join("\n");
   const parts = [
     `Language for learner-facing text: ${LANG_NAME[i.lang] ?? "English"}`,
@@ -463,6 +465,9 @@ export async function coBuild(i: CoBuildInput): Promise<CoBuilderDraft> {
     i.current ? `Current simulation (revise it rather than starting over):\n${JSON.stringify(i.current)}` : "",
     i.documentText ? `Source document from the educator:\n"""\n${i.documentText.slice(0, 60000)}\n"""` : "",
     `Educator's request: ${i.instruction}`,
+    smallEdit
+      ? "This is a small edit. Change only what the request asks for. Copy every other block, link, option, id, text and cast entry exactly as it is."
+      : "",
   ].filter(Boolean);
 
   if (AI_PROVIDER === "gemini") {
@@ -472,12 +477,20 @@ export async function coBuild(i: CoBuildInput): Promise<CoBuilderDraft> {
         user: parts.join("\n\n"),
         maxTokens: 32000,
         // Less thinking = faster drafts. Override with AI_BUILD_THINKING (MINIMAL, LOW, MEDIUM).
-        thinking: (process.env.AI_BUILD_THINKING as GeminiOpts["thinking"]) || "LOW",
+        thinking: smallEdit ? "MINIMAL" : (process.env.AI_BUILD_THINKING as GeminiOpts["thinking"]) || "LOW",
         jsonSchema: geminiSchema(DraftSchema),
       },
-      // 90 s per attempt, then a second model; stays inside the route's 300 s limit.
-      { models: [BUILD_MODEL, BUILD_FALLBACK], timeoutMs: 90_000, attempts: 2, budgetMs: 270_000 },
-      (text) => DraftSchema.parse(repairDraft(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")))),
+      // Small edits try the fast model first. 90 s per attempt, then a second model; stays inside the route's 300 s limit.
+      smallEdit
+        ? { models: [AI_MODEL, BUILD_MODEL], timeoutMs: 60_000, attempts: 2, budgetMs: 200_000 }
+        : { models: [BUILD_MODEL, BUILD_FALLBACK], timeoutMs: 90_000, attempts: 2, budgetMs: 270_000 },
+      (text) => {
+        const draft = DraftSchema.parse(repairDraft(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ""))));
+        // A small edit that loses most of the simulation is a bad reply: try again (next model).
+        const before = (i.current as { blocks?: unknown[] } | undefined)?.blocks?.length ?? 0;
+        if (smallEdit && draft.blocks.length < before * 0.6) throw new Error("The edit dropped too many blocks.");
+        return draft;
+      },
     );
   }
 
@@ -486,7 +499,7 @@ export async function coBuild(i: CoBuildInput): Promise<CoBuilderDraft> {
     max_tokens: 32000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    output_config: { effort: "medium", format: betaZodOutputFormat(DraftSchema) },
+    output_config: { effort: smallEdit ? "low" : "medium", format: betaZodOutputFormat(DraftSchema) },
     system: COBUILDER_SYSTEM,
     messages: [{ role: "user", content: parts.join("\n\n") }],
   });

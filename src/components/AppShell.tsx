@@ -31,7 +31,7 @@ import {
 import { useHydrated, useStore } from "@/lib/store";
 import { LANGS, useT } from "@/lib/i18n";
 import { aiStatus } from "@/lib/ai/client";
-import { SupabaseSync } from "@/lib/supabase/sync";
+import { SupabaseSync, useSyncStatus } from "@/lib/supabase/sync";
 import { supabase, supabaseEnabled } from "@/lib/supabase/client";
 import { useTheme } from "@/lib/theme";
 import type { Category, Role } from "@/lib/types";
@@ -260,10 +260,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className={cn("h-1.5 w-1.5 rounded-full", ai?.configured ? "bg-emerald-500" : "bg-amber-500")} />
               {ai === null ? "Checking AI…" : ai.configured ? "AI characters live" : "AI offline · scripted mode"}
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className={cn("h-1.5 w-1.5 rounded-full", supabaseEnabled ? "bg-emerald-500" : "bg-zinc-400")} />
-              {supabaseEnabled ? "Synced with Supabase" : "Saved in this browser"}
-            </div>
+            <SyncLabel />
           </div>
         </div>
         )}
@@ -378,6 +375,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </main>
       </div>
+    </div>
+  );
+}
+
+const SYNC_LABEL = {
+  checking: { dot: "bg-zinc-400", text: "Connecting to Supabase…" },
+  synced: { dot: "bg-emerald-500", text: "Synced with Supabase" },
+  local: { dot: "bg-zinc-400", text: "Saved in this browser only" },
+  error: { dot: "bg-amber-500", text: "Not saved yet · retrying" },
+} as const;
+
+function SyncLabel() {
+  const s = SYNC_LABEL[useSyncStatus()];
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} />
+      {s.text}
     </div>
   );
 }
