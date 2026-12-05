@@ -116,9 +116,9 @@ export default function KnowledgePage() {
           {shown.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-line px-6 py-12 text-center text-[13.5px] text-muted">No documents match. Try another search or type.</div>
           ) : (
-            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               {/* Document cards */}
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2 xl:order-2 xl:grid-cols-1">
                 {shown.map((d) => {
                   const linked = linkedTo(d.id);
                   const active = doc?.id === d.id;
@@ -177,7 +177,7 @@ export default function KnowledgePage() {
 
               {/* Reader */}
               {doc && (
-                <Card className="overflow-hidden p-0 xl:sticky xl:top-20">
+                <Card className="overflow-hidden p-0 xl:order-1">
                   <div
                     className="relative px-6 pt-6 pb-5"
                     style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${KIND_COLOR[doc.kind] ?? "var(--brand)"} 16%, transparent), transparent 65%)` }}
