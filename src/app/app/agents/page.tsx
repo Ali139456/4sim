@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Camera, Copy, LayoutGrid, List, Plus, Search, ShieldAlert, Trash2, Users, X } from "lucide-react";
+import { Camera, Copy, LayoutGrid, List, Pencil, Plus, Search, ShieldAlert, Trash2, Users, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import type { Agent } from "@/lib/types";
@@ -52,6 +52,7 @@ function Agents() {
   const scenarios = useStore((s) => s.scenarios);
   const knowledge = useStore((s) => s.knowledge);
   const createAgent = useStore((s) => s.createAgent);
+  const deleteAgent = useStore((s) => s.deleteAgent);
   const t = useT();
   const params = useSearchParams();
   const router = useRouter();
@@ -99,6 +100,17 @@ function Agents() {
       sort === "used" ? usedBy(b.id) - usedBy(a.id) || a.name.localeCompare(b.name) : sort === "recent" ? (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "") : a.name.localeCompare(b.name),
     );
   const agent = agents.find((a) => a.id === open);
+
+  function duplicate(a: Agent) {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { id, createdAt, updatedAt, ...rest } = a;
+    setOpen(createAgent({ ...rest, name: `${a.name} (copy)` }).id);
+  }
+  function remove(a: Agent) {
+    if (!confirm(`Delete ${a.name}? They will be removed from every cast. This cannot be undone.`)) return;
+    deleteAgent(a.id);
+    if (open === a.id) setOpen(null);
+  }
 
   const FILTERS: { id: Filter; label: string }[] = [
     { id: "all", label: "All" },
@@ -207,70 +219,108 @@ function Agents() {
       {list.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line px-6 py-14 text-center text-[13.5px] text-muted">No characters match. Try another search or filter.</div>
       ) : view === "grid" ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
           {list.map((a) => {
             const used = usedBy(a.id);
             const docs = docsOf(a);
             return (
-              <button
+              <div
                 key={a.id}
-                onClick={() => setOpen(a.id)}
                 className={cn(
-                  "group relative flex flex-col items-center overflow-hidden rounded-2xl border bg-surface px-4 pt-6 pb-4 text-center transition-all hover:-translate-y-0.5 hover:shadow-lg",
+                  "group relative flex flex-col overflow-hidden rounded-2xl border bg-surface transition-all hover:-translate-y-0.5 hover:shadow-lg",
                   open === a.id ? "border-transparent" : "border-line",
                 )}
                 style={open === a.id ? { boxShadow: `0 0 0 1.5px ${a.color}` } : undefined}
               >
                 <span
                   aria-hidden
-                  className="absolute inset-x-0 top-0 h-16 opacity-60 transition-opacity group-hover:opacity-100"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-16 opacity-60 transition-opacity group-hover:opacity-100"
                   style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${a.color} 28%, transparent), transparent)` }}
                 />
-                <span className="relative rounded-full" style={{ boxShadow: `0 0 0 3px var(--surface), 0 0 0 4.5px color-mix(in srgb, ${a.color} 60%, transparent)` }}>
-                  <Avatar agent={a} size={64} />
-                </span>
-                <span className="relative mt-3 w-full truncate text-[14px] font-semibold">{a.name || "Unnamed character"}</span>
-                <span className="relative w-full truncate text-[12px] text-muted">{a.title || "No job title"}</span>
-                <span className="relative mt-3 flex w-full items-center justify-center gap-3 border-t border-line pt-3 text-[11.5px] text-muted">
-                  <span>
-                    <span className="font-mono font-semibold text-ink-2">{used}</span> {used === 1 ? "sim" : "sims"}
+                {/* Quick actions */}
+                <div className="absolute top-2 right-2 z-10 flex gap-0.5 rounded-lg border border-line bg-surface/90 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                  <QuickAction label={`Edit ${a.name}`} onClick={() => setOpen(a.id)}>
+                    <Pencil size={13} />
+                  </QuickAction>
+                  <QuickAction label={`Duplicate ${a.name}`} onClick={() => duplicate(a)}>
+                    <Copy size={13} />
+                  </QuickAction>
+                  <QuickAction label={`Delete ${a.name}`} danger onClick={() => remove(a)}>
+                    <Trash2 size={13} />
+                  </QuickAction>
+                </div>
+
+                <button onClick={() => setOpen(a.id)} className="relative flex flex-col items-center px-4 pt-6 text-center" aria-label={`Open ${a.name}`}>
+                  <span className="rounded-full" style={{ boxShadow: `0 0 0 3px var(--surface), 0 0 0 4.5px color-mix(in srgb, ${a.color} 60%, transparent)` }}>
+                    <Avatar agent={a} size={64} />
                   </span>
-                  <span className="h-3 w-px bg-line" />
-                  <span>
-                    <span className="font-mono font-semibold text-ink-2">{docs}</span> {docs === 1 ? "doc" : "docs"}
+                  <span className="mt-3 w-full truncate text-[14px] font-semibold">{a.name || "Unnamed character"}</span>
+                  <span className="w-full truncate text-[12px] text-muted">{a.title || "No job title"}</span>
+                  <span className="mt-3 flex w-full items-center justify-center gap-3 text-[11.5px] text-muted">
+                    <span>
+                      <span className="font-mono font-semibold text-ink-2">{used}</span> {used === 1 ? "sim" : "sims"}
+                    </span>
+                    <span className="h-3 w-px bg-line" />
+                    <span>
+                      <span className="font-mono font-semibold text-ink-2">{docs}</span> {docs === 1 ? "doc" : "docs"}
+                    </span>
                   </span>
-                </span>
-              </button>
+                </button>
+
+                <div className="relative mt-4 border-t border-line p-2.5">
+                  <button
+                    onClick={() => setOpen(a.id)}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-line py-1.5 text-[12.5px] font-medium text-ink-2 transition-colors group-hover:text-white"
+                    onMouseEnter={(e) => (e.currentTarget.style.background = a.color)}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = "")}
+                    onFocus={(e) => (e.currentTarget.style.background = a.color)}
+                    onBlur={(e) => (e.currentTarget.style.background = "")}
+                  >
+                    <Pencil size={13} /> View &amp; edit
+                  </button>
+                </div>
+              </div>
             );
           })}
         </div>
       ) : (
         <Card className="overflow-hidden p-0">
-          <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,2fr)_70px_70px] gap-4 border-b border-line px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted md:grid">
+          <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,2fr)_60px_60px_112px] gap-4 border-b border-line px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted md:grid">
             <span>Character</span>
             <span>Traits</span>
             <span className="text-right">Sims</span>
             <span className="text-right">Docs</span>
+            <span className="text-right">Actions</span>
           </div>
           <div className="divide-y divide-line">
             {list.map((a) => (
-              <button
+              <div
                 key={a.id}
-                onClick={() => setOpen(a.id)}
-                className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-2.5 text-left transition-colors hover:bg-subtle/60 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_70px_70px]"
+                className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-2.5 transition-colors hover:bg-subtle/60 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_60px_60px_112px]"
               >
-                <span className="flex min-w-0 items-center gap-3">
+                <button onClick={() => setOpen(a.id)} className="flex min-w-0 items-center gap-3 text-left">
                   <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: a.color }} />
                   <Avatar agent={a} size={34} />
                   <span className="min-w-0">
-                    <span className="block truncate text-[13.5px] font-medium">{a.name || "Unnamed character"}</span>
+                    <span className="block truncate text-[13.5px] font-medium group-hover:underline">{a.name || "Unnamed character"}</span>
                     <span className="block truncate text-[12px] text-muted">{a.title}</span>
                   </span>
-                </span>
+                </button>
                 <span className="hidden min-w-0 truncate text-[12.5px] text-muted md:block">{a.traits.join(" · ") || "–"}</span>
                 <span className="hidden text-right font-mono text-[13px] md:block">{usedBy(a.id)}</span>
-                <span className="text-right font-mono text-[13px] text-muted md:text-ink">{docsOf(a)}</span>
-              </button>
+                <span className="hidden text-right font-mono text-[13px] md:block">{docsOf(a)}</span>
+                <span className="flex justify-end gap-0.5">
+                  <QuickAction label={`Edit ${a.name}`} onClick={() => setOpen(a.id)}>
+                    <Pencil size={14} />
+                  </QuickAction>
+                  <QuickAction label={`Duplicate ${a.name}`} onClick={() => duplicate(a)}>
+                    <Copy size={14} />
+                  </QuickAction>
+                  <QuickAction label={`Delete ${a.name}`} danger onClick={() => remove(a)}>
+                    <Trash2 size={14} />
+                  </QuickAction>
+                </span>
+              </div>
             ))}
           </div>
         </Card>
@@ -291,6 +341,23 @@ function Agents() {
         </div>
       )}
     </div>
+  );
+}
+
+function QuickAction({ label, onClick, danger, children }: { label: string; onClick: () => void; danger?: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className={cn("flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors", danger ? "hover:bg-danger-soft hover:text-danger" : "hover:bg-subtle hover:text-ink")}
+    >
+      {children}
+    </button>
   );
 }
 
