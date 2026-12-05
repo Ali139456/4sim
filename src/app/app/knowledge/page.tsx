@@ -1,16 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AlertTriangle, BookOpen, Check, ClipboardList, FileText, FileUp, Loader2, Plus, ShieldCheck, StickyNote, Trash2, X } from "lucide-react";
+import { AlertTriangle, BookOpen, Check, ClipboardList, FileText, FileUp, Loader2, Plus, Search, ShieldCheck, StickyNote, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { authHeader } from "@/lib/ai/client";
 import { useT } from "@/lib/i18n";
 import type { Agent, KnowledgeDoc } from "@/lib/types";
-import { Avatar, Button, Card, Empty, Field, IconButton, IconTile, Input, PageHeader, Textarea, cn } from "@/components/ui";
+import { Avatar, Button, Card, Empty, Field, IconButton, Input, PageHeader, Textarea, cn } from "@/components/ui";
 
 const KINDS: KnowledgeDoc["kind"][] = ["SOP", "Standard", "Incident report", "Manual", "Note"];
-const KIND_TONE: Record<string, string> = { SOP: "teal", Standard: "blue", "Incident report": "rose", Manual: "amber", Note: "violet" };
 const KIND_ICON: Record<string, typeof FileText> = { SOP: ClipboardList, Standard: ShieldCheck, "Incident report": AlertTriangle, Manual: BookOpen, Note: StickyNote };
+
+const KIND_COLOR: Record<string, string> = { SOP: "#14b8a6", Standard: "#3b82f6", "Incident report": "#f43f5e", Manual: "#f59e0b", Note: "#8b5cf6" };
 
 export default function KnowledgePage() {
   const knowledge = useStore((s) => s.knowledge);
@@ -22,7 +23,17 @@ export default function KnowledgePage() {
   const t = useT();
   const [sel, setSel] = useState<string | null>(knowledge[0]?.id ?? null);
   const [adding, setAdding] = useState(false);
-  const doc = knowledge.find((d) => d.id === sel);
+  const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<"All" | KnowledgeDoc["kind"]>("All");
+  const [mode, setMode] = useState<"read" | "edit">("read");
+
+  const q = query.trim().toLowerCase();
+  const shown = knowledge.filter((d) => (kind === "All" || d.kind === kind) && (!q || `${d.title} ${d.content}`.toLowerCase().includes(q)));
+  const doc = shown.find((d) => d.id === sel) ?? shown[0];
+  const linkedTo = (id: string) => agents.filter((a) => a.knowledgeIds.includes(id));
+  const approvedCount = knowledge.filter((d) => d.approved).length;
+  const links = agents.reduce((n, a) => n + a.knowledgeIds.filter((id) => knowledge.some((d) => d.id === id)).length, 0);
+  const kindsPresent = KINDS.filter((k) => knowledge.some((d) => d.kind === k));
 
   return (
     <div className="space-y-6">
@@ -44,12 +55,14 @@ export default function KnowledgePage() {
           agents={agents}
           onClose={() => setAdding(false)}
           onSave={(d, agentIds) => {
-            const doc = addDoc(d);
+            const created = addDoc(d);
             for (const id of agentIds) {
               const a = agents.find((x) => x.id === id);
-              if (a && !a.knowledgeIds.includes(doc.id)) updateAgent(id, { knowledgeIds: [...a.knowledgeIds, doc.id] });
+              if (a && !a.knowledgeIds.includes(created.id)) updateAgent(id, { knowledgeIds: [...a.knowledgeIds, created.id] });
             }
-            setSel(doc.id);
+            setKind("All");
+            setQuery("");
+            setSel(created.id);
             setAdding(false);
           }}
         />
@@ -58,163 +71,288 @@ export default function KnowledgePage() {
       {knowledge.length === 0 ? (
         <Empty icon={<BookOpen size={28} />} title="No documents yet" text="Add an SOP or standard to get started." action={<Button variant="primary" onClick={() => setAdding(true)}><Plus size={16} /> Add knowledge</Button>} />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-          <Card className="h-fit overflow-hidden p-0">
-            <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <span className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">Documents</span>
-              <span className="rounded-full bg-subtle px-2 py-0.5 font-mono text-[11px] text-ink-2">{knowledge.length}</span>
-            </div>
-            <div className="space-y-1 p-2">
-              {knowledge.map((d) => {
-                const linked = agents.filter((a) => a.knowledgeIds.includes(d.id)).length;
-                const Icon = KIND_ICON[d.kind] ?? FileText;
-                const active = sel === d.id;
-                return (
-                  <button
-                    key={d.id}
-                    onClick={() => setSel(d.id)}
-                    className={cn(
-                      "group relative flex w-full items-start gap-3 rounded-xl p-3 text-left transition-colors",
-                      active ? "bg-subtle ring-1 ring-line-strong/60" : "hover:bg-subtle/60",
-                    )}
-                  >
-                    {active && <span className="absolute top-3 bottom-3 left-0 w-[3px] rounded-r-full bg-brand" />}
-                    <IconTile tone={KIND_TONE[d.kind] ?? "teal"} size={38}>
-                      <Icon size={17} />
-                    </IconTile>
-                    <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 text-[13.5px] leading-snug font-medium">{d.title}</span>
-                      <span className="mt-1.5 flex items-center gap-2 text-[11.5px] text-muted">
-                        <span>{d.kind}</span>
-                        <span className="h-1 w-1 rounded-full bg-line-strong" />
-                        <span>
-                          {linked} {linked === 1 ? "agent" : "agents"}
-                        </span>
-                        <span className="h-1 w-1 rounded-full bg-line-strong" />
-                        <span className={cn("flex items-center gap-1", d.approved ? "text-ok" : "text-warn")}>
-                          <span className={cn("h-1.5 w-1.5 rounded-full", d.approved ? "bg-ok" : "bg-warn")} />
-                          {d.approved ? "Approved" : "Draft"}
-                        </span>
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </Card>
+        <>
+          {/* Overview */}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {[
+              { label: "Documents", value: knowledge.length, color: "var(--brand)" },
+              { label: "Approved for AI", value: approvedCount, color: "var(--ok)" },
+              { label: "Drafts", value: knowledge.length - approvedCount, color: "var(--warn)" },
+              { label: "Agent links", value: links, color: "var(--ai)" },
+            ].map((s) => (
+              <div key={s.label} className="relative overflow-hidden rounded-2xl border border-line bg-surface px-4 py-3.5">
+                <span className="absolute inset-x-0 top-0 h-[2px]" style={{ background: s.color }} />
+                <div className="font-mono text-[26px] leading-none font-semibold">{s.value}</div>
+                <div className="mt-1.5 text-[12px] text-muted">{s.label}</div>
+              </div>
+            ))}
+          </div>
 
-          {doc && (
-            <div className="space-y-5">
-              <Card className="relative overflow-hidden p-6">
-                <div aria-hidden className="pointer-events-none absolute -top-28 -right-20 h-60 w-60 rounded-full bg-brand opacity-[0.08] blur-3xl" />
-                <div className="relative flex flex-wrap items-start justify-between gap-4">
-                  <div className="flex min-w-0 flex-1 items-start gap-4">
-                    <IconTile tone={KIND_TONE[doc.kind] ?? "teal"} size={48}>
-                      {(() => {
-                        const Icon = KIND_ICON[doc.kind] ?? FileText;
-                        return <Icon size={22} />;
-                      })()}
-                    </IconTile>
-                    <div className="min-w-0 flex-1">
-                      <textarea
-                        rows={1}
-                        value={doc.title}
-                        onChange={(e) => updateDoc(doc.id, { title: e.target.value.replace(/\n/g, " ") })}
-                        aria-label="Document title"
-                        style={{ fieldSizing: "content" } as React.CSSProperties}
-                        className="block w-full resize-none rounded-lg border border-transparent bg-transparent px-0 py-0.5 text-[20px] leading-snug font-semibold tracking-tight outline-none hover:border-line focus:border-brand/50 focus:px-2"
-                      />
-                      <div className="mt-2 flex flex-wrap gap-1.5 text-[11.5px]">
-                        <span className="rounded-md bg-subtle px-2 py-0.5 text-ink-2">{doc.kind}</span>
-                        <span className="rounded-md bg-subtle px-2 py-0.5 text-ink-2">Added {new Date(doc.createdAt).toLocaleDateString()}</span>
-                        <span className="rounded-md bg-subtle px-2 py-0.5 text-ink-2">{doc.content.length.toLocaleString()} characters</span>
-                        <span className={cn("rounded-md px-2 py-0.5 font-medium", doc.approved ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn")}>
-                          {doc.approved ? "Approved for AI use" : "Draft · not used by AI"}
-                        </span>
+          {/* Toolbar */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative sm:w-72">
+              <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search titles and content…" aria-label="Search knowledge" className="h-10 pl-9" />
+            </div>
+            <div role="tablist" aria-label="Filter by type" className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1">
+              {(["All", ...kindsPresent] as const).map((k) => (
+                <button
+                  key={k}
+                  role="tab"
+                  aria-selected={kind === k}
+                  onClick={() => setKind(k)}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+                    kind === k ? "bg-subtle text-ink shadow-sm" : "text-muted hover:text-ink",
+                  )}
+                >
+                  {k !== "All" && <span className="h-2 w-2 rounded-full" style={{ background: KIND_COLOR[k] }} />}
+                  {k}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {shown.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-line px-6 py-12 text-center text-[13.5px] text-muted">No documents match. Try another search or type.</div>
+          ) : (
+            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+              {/* Document cards */}
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+                {shown.map((d) => {
+                  const linked = linkedTo(d.id);
+                  const active = doc?.id === d.id;
+                  const Icon = KIND_ICON[d.kind] ?? FileText;
+                  const color = KIND_COLOR[d.kind] ?? "var(--brand)";
+                  return (
+                    <button
+                      key={d.id}
+                      onClick={() => {
+                        setSel(d.id);
+                        setMode("read");
+                      }}
+                      className={cn(
+                        "group relative flex flex-col overflow-hidden rounded-2xl border bg-surface text-left transition-all hover:-translate-y-0.5 hover:shadow-lg",
+                        active ? "border-transparent shadow-lg" : "border-line",
+                      )}
+                      style={active ? { boxShadow: `0 0 0 1.5px ${color}, 0 12px 32px -12px color-mix(in srgb, ${color} 45%, transparent)` } : undefined}
+                    >
+                      <span className="h-1 w-full" style={{ background: `linear-gradient(90deg, ${color}, color-mix(in srgb, ${color} 20%, transparent))` }} />
+                      <div className="flex flex-1 flex-col p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.06em]" style={{ color }}>
+                            <Icon size={13} /> {d.kind}
+                          </span>
+                          <span className={cn("flex items-center gap-1 text-[11.5px] font-medium", d.approved ? "text-ok" : "text-warn")}>
+                            <span className={cn("h-1.5 w-1.5 rounded-full", d.approved ? "bg-ok" : "bg-warn")} />
+                            {d.approved ? "Approved" : "Draft"}
+                          </span>
+                        </div>
+                        <div className="mt-2 line-clamp-2 text-[14.5px] leading-snug font-semibold">{d.title}</div>
+                        <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-muted">{d.content.replace(/\s+/g, " ").slice(0, 180)}</p>
+                        <div className="mt-auto flex items-center justify-between pt-4">
+                          <div className="flex items-center">
+                            {linked.length ? (
+                              <>
+                                <div className="flex -space-x-2">
+                                  {linked.slice(0, 4).map((a) => (
+                                    <Avatar key={a.id} agent={a} size={24} ring />
+                                  ))}
+                                </div>
+                                <span className="ml-2 text-[11.5px] text-muted">
+                                  {linked.length} {linked.length === 1 ? "agent" : "agents"}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="text-[11.5px] text-muted">No agents linked</span>
+                            )}
+                          </div>
+                          <span className="font-mono text-[11px] text-muted">{new Date(d.createdAt).toLocaleDateString()}</span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Reader */}
+              {doc && (
+                <Card className="overflow-hidden p-0 xl:sticky xl:top-20">
+                  <div
+                    className="relative px-6 pt-6 pb-5"
+                    style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${KIND_COLOR[doc.kind] ?? "var(--brand)"} 16%, transparent), transparent 65%)` }}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-lg"
+                        style={{ background: KIND_COLOR[doc.kind] ?? "var(--brand)" }}
+                      >
+                        {(() => {
+                          const Icon = KIND_ICON[doc.kind] ?? FileText;
+                          return <Icon size={20} />;
+                        })()}
+                      </span>
+                      <div className="flex gap-2">
+                        {doc.approved ? (
+                          <Button size="sm" onClick={() => updateDoc(doc.id, { approved: false })}>
+                            Withdraw approval
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant="primary" onClick={() => updateDoc(doc.id, { approved: true })}>
+                            <Check size={14} /> Approve for AI use
+                          </Button>
+                        )}
+                        <IconButton
+                          label="Delete"
+                          className="hover:text-danger"
+                          onClick={() => {
+                            if (confirm(`Delete "${doc.title}"? This cannot be undone.`)) {
+                              deleteDoc(doc.id);
+                              setSel(null);
+                            }
+                          }}
+                        >
+                          <Trash2 size={16} />
+                        </IconButton>
                       </div>
                     </div>
+                    <textarea
+                      rows={1}
+                      value={doc.title}
+                      onChange={(e) => updateDoc(doc.id, { title: e.target.value.replace(/\n/g, " ") })}
+                      aria-label="Document title"
+                      style={{ fieldSizing: "content" } as React.CSSProperties}
+                      className="mt-4 block w-full resize-none rounded-lg border border-transparent bg-transparent px-0 py-0.5 text-[22px] leading-tight font-semibold tracking-tight outline-none hover:border-line focus:border-brand/50 focus:px-2"
+                    />
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
+                      <span>{doc.kind}</span>
+                      <span>Added {new Date(doc.createdAt).toLocaleDateString()}</span>
+                      <span>{doc.content.trim() ? doc.content.trim().split(/\s+/).length.toLocaleString() : 0} words</span>
+                      <span className={cn("font-medium", doc.approved ? "text-ok" : "text-warn")}>{doc.approved ? "Used by AI characters" : "Not used by AI until approved"}</span>
+                    </div>
                   </div>
-                  <div className="flex gap-2">
-                    {doc.approved ? (
-                      <Button onClick={() => updateDoc(doc.id, { approved: false })}>Withdraw approval</Button>
+
+                  <div className="flex items-center justify-between border-y border-line px-6">
+                    <div role="tablist" className="flex gap-5">
+                      {(["read", "edit"] as const).map((m) => (
+                        <button
+                          key={m}
+                          role="tab"
+                          aria-selected={mode === m}
+                          onClick={() => setMode(m)}
+                          className={cn("relative py-3 text-[13px] font-medium capitalize", mode === m ? "text-ink" : "text-muted hover:text-ink")}
+                        >
+                          {m}
+                          {mode === m && <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-brand" />}
+                        </button>
+                      ))}
+                    </div>
+                    {mode === "edit" && <span className="text-[11.5px] text-muted">Saves as you type</span>}
+                  </div>
+
+                  <div className="px-6 py-5">
+                    {mode === "read" ? (
+                      <DocReader text={doc.content} color={KIND_COLOR[doc.kind] ?? "var(--brand)"} />
                     ) : (
-                      <Button variant="primary" onClick={() => updateDoc(doc.id, { approved: true })}>
-                        <Check size={15} /> Approve for AI use
-                      </Button>
+                      <textarea
+                        rows={16}
+                        value={doc.content}
+                        onChange={(e) => updateDoc(doc.id, { content: e.target.value })}
+                        aria-label="Document content"
+                        className="block w-full resize-y rounded-xl border border-line bg-subtle/40 px-4 py-3 font-mono text-[12.5px] leading-[1.75] outline-none focus:border-brand/50"
+                      />
                     )}
-                    <IconButton
-                      label="Delete"
-                      className="hover:text-danger"
-                      onClick={() => {
-                        if (confirm(`Delete "${doc.title}"?`)) {
-                          deleteDoc(doc.id);
-                          setSel(knowledge.find((k) => k.id !== doc.id)?.id ?? null);
-                        }
-                      }}
-                    >
-                      <Trash2 size={16} />
-                    </IconButton>
                   </div>
-                </div>
 
-                <div className="relative mt-5 overflow-hidden rounded-xl border border-line bg-subtle/40">
-                  <div className="flex items-center justify-between border-b border-line bg-subtle/60 px-4 py-2">
-                    <span className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">Content</span>
-                    <span className="text-[11.5px] text-muted">
-                      {doc.content.trim() ? doc.content.trim().split(/\s+/).length.toLocaleString() : 0} words · edits save automatically
-                    </span>
+                  <div className="border-t border-line bg-subtle/30 px-6 py-5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-[13.5px] font-semibold">Who knows this</div>
+                        <div className="text-[12px] text-muted">Linked characters quote and reason from it in every simulation.</div>
+                      </div>
+                      <span className="font-mono text-[12px] text-muted">
+                        {linkedTo(doc.id).length}/{agents.length}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {agents.map((a) => {
+                        const on = a.knowledgeIds.includes(doc.id);
+                        return (
+                          <button
+                            key={a.id}
+                            aria-pressed={on}
+                            title={`${a.name} · ${a.title}`}
+                            onClick={() => updateAgent(a.id, { knowledgeIds: on ? a.knowledgeIds.filter((x) => x !== doc.id) : [...a.knowledgeIds, doc.id] })}
+                            className={cn(
+                              "flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-[12.5px] transition-all",
+                              on ? "border-brand/50 bg-brand-soft font-medium text-brand-strong" : "border-line text-muted opacity-70 hover:opacity-100",
+                            )}
+                          >
+                            <span className={cn("rounded-full", !on && "grayscale")}>
+                              <Avatar agent={a} size={26} />
+                            </span>
+                            {a.name}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <textarea
-                    rows={14}
-                    value={doc.content}
-                    onChange={(e) => updateDoc(doc.id, { content: e.target.value })}
-                    aria-label="Document content"
-                    className="block w-full resize-y bg-transparent px-5 py-4 font-mono text-[12.5px] leading-[1.75] text-ink-2 outline-none focus:text-ink"
-                  />
-                </div>
-              </Card>
-
-              <Card className="p-6">
-                <div className="flex flex-wrap items-end justify-between gap-2">
-                  <div>
-                    <h3 className="text-[15px] font-semibold">Linked agents</h3>
-                    <p className="mt-1 text-[13px] text-muted">These characters can quote and reason from this document in every simulation.</p>
-                  </div>
-                  <span className="rounded-full bg-brand-soft px-2.5 py-1 text-[12px] font-medium text-brand-strong">
-                    {agents.filter((a) => a.knowledgeIds.includes(doc.id)).length} of {agents.length} linked
-                  </span>
-                </div>
-                <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-2.5">
-                  {agents.map((a) => {
-                    const on = a.knowledgeIds.includes(doc.id);
-                    return (
-                      <button
-                        key={a.id}
-                        role="switch"
-                        aria-checked={on}
-                        onClick={() => updateAgent(a.id, { knowledgeIds: on ? a.knowledgeIds.filter((x) => x !== doc.id) : [...a.knowledgeIds, doc.id] })}
-                        className={cn(
-                          "flex items-center gap-3 rounded-xl border p-2.5 text-left transition-all",
-                          on ? "border-brand/50 bg-brand-soft/60 shadow-[0_0_0_3px_color-mix(in_srgb,var(--brand)_12%,transparent)]" : "border-line hover:border-line-strong hover:bg-subtle/50",
-                        )}
-                      >
-                        <Avatar agent={a} size={40} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13.5px] font-medium leading-tight">{a.name}</span>
-                          <span className="block truncate text-[12px] text-muted">{a.title}</span>
-                        </span>
-                        <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", on ? "bg-brand" : "bg-line-strong/70")}>
-                          <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all", on ? "left-[18px]" : "left-0.5")} />
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </Card>
+                </Card>
+              )}
             </div>
           )}
-        </div>
+        </>
       )}
+    </div>
+  );
+}
+
+/** Shows a plain-text document as formatted reading: numbered steps, bullets, labelled lines and paragraphs. */
+function DocReader({ text, color }: { text: string; color: string }) {
+  const lines = text.split(/\r?\n/);
+  if (!text.trim()) return <p className="text-[13px] text-muted">This document is empty. Switch to Edit to add its text.</p>;
+  return (
+    <div className="space-y-2.5 text-[13.5px] leading-relaxed">
+      {lines.map((raw, i) => {
+        const line = raw.trim();
+        if (!line) return <div key={i} className="h-1" />;
+        const step = line.match(/^(\d+)[.)]\s+(.*)$/);
+        if (step)
+          return (
+            <div key={i} className="flex gap-3">
+              <span
+                className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-[11.5px] font-semibold"
+                style={{ color, background: `color-mix(in srgb, ${color} 15%, transparent)` }}
+              >
+                {step[1]}
+              </span>
+              <span className="text-ink-2">{step[2]}</span>
+            </div>
+          );
+        const bullet = line.match(/^[-•*]\s+(.*)$/);
+        if (bullet)
+          return (
+            <div key={i} className="flex gap-3 pl-2">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />
+              <span className="text-ink-2">{bullet[1]}</span>
+            </div>
+          );
+        const label = line.match(/^([A-Z][\w /&()-]{1,32}):\s*(.*)$/);
+        if (label)
+          return (
+            <div key={i} className="rounded-xl border border-line bg-subtle/50 px-4 py-3">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.06em]" style={{ color }}>
+                {label[1]}
+              </div>
+              {label[2] && <div className="mt-1 text-ink">{label[2]}</div>}
+            </div>
+          );
+        return (
+          <p key={i} className="text-ink-2">
+            {line}
+          </p>
+        );
+      })}
     </div>
   );
 }
