@@ -19,7 +19,9 @@ export async function guard(
   const origin = req.headers.get("origin");
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
   if (origin && host && new URL(origin).host !== host) return deny(403, "forbidden_origin");
-  if (!origin && process.env.NODE_ENV === "production") return deny(403, "forbidden_origin");
+  // Browsers leave Origin off same-origin GETs, but always send Sec-Fetch-Site (pages cannot set it).
+  const sameSite = req.headers.get("sec-fetch-site") === "same-origin";
+  if (!origin && !sameSite && process.env.NODE_ENV === "production") return deny(403, "forbidden_origin");
 
   const len = Number(req.headers.get("content-length") ?? 0);
   if (len > opts.maxBytes) return deny(413, "too_large");
