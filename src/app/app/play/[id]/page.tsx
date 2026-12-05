@@ -569,7 +569,7 @@ function EventView({ e, agentOf, aiLabel }: { e: RunEvent; agentOf: (id?: string
             <span className="text-muted">{a?.title}</span>
             {e.ai ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-ai-soft px-1.5 py-0.5 text-[10.5px] font-medium text-ai">
-                <Sparkles size={10} /> {aiLabel}
+                {aiLabel}
               </span>
             ) : (
               <span className="rounded-full bg-subtle px-1.5 py-0.5 text-[10.5px] font-medium text-muted">Scripted line</span>

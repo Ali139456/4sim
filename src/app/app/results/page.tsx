@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BarChart3, CheckCircle2, Download, FileSpreadsheet, FilePen, FlaskConical, Gauge, ShieldAlert, Trash2 } from "lucide-react";
+import { BarChart3, CheckCircle2, Download, FileSpreadsheet, FilePen, Gauge, ShieldAlert, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { scoreRun, verdictFor } from "@/lib/engine";
@@ -215,7 +215,7 @@ export default function ResultsPage() {
                         {r.review === "approved" ? <Badge tone="ok">Approved</Badge> : <Badge tone="warn">{learner ? "Awaiting trainer" : "To review"}</Badge>}
                         {isTestRun(r) && (
                           <Badge>
-                            <FlaskConical size={11} /> test
+                            test
                           </Badge>
                         )}
                       </span>

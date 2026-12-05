@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Fragment, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BookOpen, ExternalLink, ImageUp, Plus, Trash2, UserPlus } from "lucide-react";
+import { AlertTriangle, ExternalLink, ImageUp, Plus, Trash2, UserPlus } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { KPI_KEYS, type Art, type CastMember, type Category, type Scenario } from "@/lib/types";
@@ -154,7 +154,7 @@ export function CastTab({ scenario }: { scenario: Scenario }) {
                           )}
                           title={base ? "Linked on the base character" : undefined}
                         >
-                          <BookOpen size={12} /> {k.title}
+                          {k.title}
                         </button>
                       );
                     })}

@@ -87,8 +87,8 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
             style={{ background: `radial-gradient(circle, ${verdictColor(verdict)}, transparent 70%)` }}
           />
           <div className="relative">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
-              <Sparkles size={12} className="text-ai" /> {t("debrief")}
+            <span className="inline-flex items-center rounded-full border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+              {t("debrief")}
             </span>
             <h1 className="mt-3 text-[28px] font-semibold leading-tight tracking-tight">{scenario.title}</h1>
             <div className="mt-2 flex flex-wrap gap-2 text-[12.5px] text-ink-2">
@@ -354,7 +354,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                     <div className="mt-2 flex flex-wrap gap-1">
                       {must.map((m) => (
                         <Badge key={m} tone={hit.includes(m) ? "ok" : "neutral"}>
-                          {hit.includes(m) ? "✓" : "○"} {m}
+                          {m}
                         </Badge>
                       ))}
                     </div>
@@ -616,7 +616,7 @@ function AssessPanel({
     <div className="mt-5 space-y-4 border-t border-line pt-5">
       <div className="flex items-center justify-between">
         <span className="text-[14px] font-semibold">Your assessment</span>
-        {saved && <span className="rounded-full bg-ok-soft px-2 py-0.5 text-[11.5px] font-medium text-ok">✓ {saved}</span>}
+        {saved && <span className="rounded-full bg-ok-soft px-2 py-0.5 text-[11.5px] font-medium text-ok">{saved}</span>}
       </div>
       {locked && (
         <p className="flex items-center gap-1.5 rounded-lg bg-subtle px-2.5 py-2 text-[12px] text-muted">
