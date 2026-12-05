@@ -104,7 +104,7 @@ function Agents() {
                     <span className="block truncate text-[14px] font-medium">{a.name}</span>
                     <span className="block truncate text-[12px] text-muted">{a.title}</span>
                   </span>
-                  <span className="text-[11px] text-muted">{used} sims</span>
+                  <span className="text-[11px] text-muted">{used} {used === 1 ? "sim" : "sims"}</span>
                 </button>
               );
             })}
@@ -252,7 +252,7 @@ function AgentEditor({ agent, onDeleted, onDuplicated }: { agent: Agent; onDelet
           <ListField label="Never (red lines)" hint="The AI must never cross these." value={agent.redLines} onChange={(redLines) => set({ redLines })} />
           <p className="flex items-start gap-2 rounded-xl bg-warn-soft p-3 text-[12px] text-warn">
             <ShieldAlert size={15} className="mt-0.5 shrink-0" />
-            Characters never reveal they are AI, never give real medical or legal advice, and always stay inside the scenario.
+            Characters are AI and say so honestly if a learner asks. They never give real medical or legal advice and always stay inside the scenario.
           </p>
         </Card>
       </div>

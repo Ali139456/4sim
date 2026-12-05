@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FileText, Mic, MicOff, Paperclip, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { FileText, Mic, MicOff, Paperclip, Send, Sparkles, Square, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { runCoBuilder } from "@/lib/ai/client";
 import { useSpeechInput } from "@/lib/speech";
@@ -21,19 +21,33 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
   const lang = useStore((s) => s.lang);
   const createAgent = useStore((s) => s.createAgent);
   const updateScenario = useStore((s) => s.updateScenario);
-  const [msgs, setMsgs] = useState<Msg[]>([
-    {
-      role: "ai",
-      text:
-        scenario.nodes.length > 1
-          ? `I can see "${scenario.title}". Tell me what to change, for example "add a quality manager who disagrees with Jari" or "make the ending harsher".`
-          : "Describe the situation you want learners to practise, or attach an SOP or incident report. I'll draft the characters, blocks and links. You check and edit everything before publishing.",
-    },
-  ]);
+  const chatKey = `4sim-cobuilder-chat:${scenario.id}`;
+  const [msgs, setMsgs] = useState<Msg[]>(() => {
+    // The conversation survives a page reload (kept per simulation in this browser).
+    try {
+      const saved = JSON.parse(localStorage.getItem(chatKey) ?? "null");
+      if (Array.isArray(saved) && saved.length) return saved as Msg[];
+    } catch {}
+    return [
+      {
+        role: "ai",
+        text:
+          scenario.nodes.length > 1
+            ? `I can see "${scenario.title}". Tell me what to change, for example "add a quality manager who disagrees with Jari" or "make the ending harsher".`
+            : "Describe the situation you want learners to practise, or attach an SOP or incident report. I'll draft the characters, blocks and links. You check and edit everything before publishing.",
+      },
+    ];
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(chatKey, JSON.stringify(msgs.slice(-40)));
+    } catch {}
+  }, [chatKey, msgs]);
   const [input, setInput] = useState("");
   const [doc, setDoc] = useState<{ name: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [undo, setUndo] = useState<Scenario | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const abortRef = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const speech = useSpeechInput(lang, (t) => setInput((v) => (v ? `${v} ${t}` : t)));
@@ -41,6 +55,12 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [msgs, busy]);
+  useEffect(() => {
+    if (!busy) return;
+    setElapsed(0);
+    const t = setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [busy]);
 
   async function send(text = input) {
     const instruction = text.trim();
@@ -48,15 +68,17 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
     setMsgs((m) => [...m, { role: "user", text: instruction || `Build a simulation from ${doc?.name}`, meta: doc ? `📎 ${doc.name}` : undefined }]);
     setInput("");
     setBusy(true);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
     try {
       const res = await runCoBuilder({
+        signal: ctrl.signal,
         instruction: instruction || "Build a training simulation from the attached document.",
         documentText: doc?.text,
         lang,
         agents,
         current: scenario,
       });
-      setUndo(structuredClone(scenario));
       for (const a of res.newAgents) createAgent(a);
       updateScenario(scenario.id, res.patch);
       const decisions = res.patch.nodes.filter((n) => n.type === "decision").length;
@@ -67,13 +89,27 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
           text: res.reply,
           meta: `${res.patch.nodes.length} blocks · ${decisions} decisions · ${res.patch.cast.length} characters${
             res.newAgents.length ? ` (${res.newAgents.length} new)` : ""
-          }${res.mode === "offline" ? " · template mode" : ""}`,
+          }${res.mode === "offline" ? " · template mode" : ""} · Undo in the top bar reverts this draft`,
         },
       ]);
       setDoc(null);
     } catch (e) {
-      setMsgs((m) => [...m, { role: "ai", text: e instanceof Error ? e.message : "Something went wrong. Try again." }]);
+      const cancelled = e instanceof Error && e.name === "AbortError";
+      setMsgs((m) => [
+        ...m,
+        {
+          role: "ai",
+          text: cancelled
+            ? "Stopped. Nothing was changed."
+            : e instanceof Error && !/fetch|network/i.test(e.message)
+              ? e.message
+              : "I couldn't reach the AI. Check your connection and try again.",
+          meta: cancelled ? undefined : "Nothing was changed. Your request is still in the box below.",
+        },
+      ]);
+      if (!cancelled) setInput(instruction);
     } finally {
+      abortRef.current = null;
       setBusy(false);
     }
   }
@@ -97,17 +133,13 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
           Co-Builder
         </div>
         <div className="flex items-center gap-1">
-          {undo && (
+          {msgs.length > 1 && !busy && (
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => {
-                updateScenario(scenario.id, () => undo);
-                setUndo(null);
-                setMsgs((m) => [...m, { role: "ai", text: "Reverted the last change." }]);
-              }}
+              onClick={() => confirm("Clear this conversation? The simulation itself is not changed.") && setMsgs((m) => m.slice(0, 1))}
             >
-              <RotateCcw size={14} /> Undo
+              Clear chat
             </Button>
           )}
           <IconButton label="Close Co-Builder" onClick={onClose}>
@@ -131,8 +163,20 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
           </div>
         ))}
         {busy && (
-          <div className="flex items-center gap-2 rounded-2xl bg-ai-soft px-3.5 py-2.5 text-[13px] text-ai">
-            <Typing /> Drafting characters, blocks and links…
+          <div className="rounded-2xl bg-ai-soft px-3.5 py-2.5 text-[13px] text-ai">
+            <div className="flex items-center gap-2">
+              <Typing />
+              <span className="flex-1">
+                {elapsed < 8 ? "Reading your request…" : elapsed < 25 ? "Writing the characters and their hidden knowledge…" : elapsed < 50 ? "Building blocks, decisions and links…" : elapsed < 90 ? "Checking and repairing the draft…" : "Still working: the AI is busy, trying again…"}
+              </span>
+              <span className="font-mono text-[12px]">{elapsed}s</span>
+            </div>
+            <div className="mt-2 flex items-center justify-between text-[11.5px] text-ai/80">
+              <span>Usually 30–60 seconds.</span>
+              <button onClick={() => abortRef.current?.abort()} className="inline-flex items-center gap-1 rounded-md border border-ai/30 px-2 py-0.5 font-medium hover:bg-surface">
+                <Square size={10} /> Cancel
+              </button>
+            </div>
           </div>
         )}
         {msgs.length === 1 && scenario.nodes.length <= 1 && (

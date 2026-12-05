@@ -7,7 +7,8 @@ import { AlertTriangle, ArrowLeft, ArrowRight, Mic, MicOff, RotateCcw, Send, Spa
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { aiStatus, getAgentLine } from "@/lib/ai/client";
-import { applyEffects, blockById, evaluateCondition, newRun, nextId, scoreRun } from "@/lib/engine";
+import { applyEffects, blockById, evaluateCondition, newRun, nextId, openAnswers, scoreRun } from "@/lib/engine";
+import { assessAndSave } from "@/lib/assess";
 import { speak, stopSpeaking, useSpeechInput } from "@/lib/speech";
 import { KPI_KEYS, type Block, type DecisionOption, type KpiDelta, type Run, type RunEvent, type Scenario } from "@/lib/types";
 import { Avatar, Badge, Button, KPI_COLOR, KpiMeter, Progress, Typing, cn } from "@/components/ui";
@@ -112,6 +113,8 @@ function Room({ scenario }: { scenario: Scenario }) {
     const done: Run = { ...r, events, outcome, finishedAt: now(), status: "completed", currentBlockId: null };
     const { score, safetyGate } = scoreRun(scenario, done);
     commit({ ...done, score, safetyGate });
+    // Open answers go to the AI assessor in the background; the trainer confirms its marks.
+    if (openAnswers(scenario, done).length) setTimeout(() => assessAndSave(done.id), 0);
   }
 
   async function advanceFrom(id: string | null) {
@@ -132,7 +135,9 @@ function Room({ scenario }: { scenario: Scenario }) {
       }
       if (b.type === "agent") {
         commit({ ...runRef.current!, currentBlockId: b.id });
-        if (b.data.agentId) await voiceLine(b.data.agentId, { intent: b.data.intent || b.data.text, fallback: b.data.text, blockId: b.id });
+        const after = blockById(scenario, nextId(scenario, b.id));
+        const closing = after?.type === "end" ? " This is the last line before the scene ends: do not ask the learner a question." : "";
+        if (b.data.agentId) await voiceLine(b.data.agentId, { intent: (b.data.intent || b.data.text || "") + closing, fallback: b.data.text, blockId: b.id });
         cur = nextId(scenario, b.id);
         continue;
       }
@@ -211,7 +216,11 @@ function Room({ scenario }: { scenario: Scenario }) {
     setInput("");
     push({ kind: "learner", blockId: b.id, text, to: b.data.agentId, at: now() });
     setBusy(true);
-    if (aiLive && b.data.agentId) await voiceLine(b.data.agentId, { learnerMessage: text, intent: "React briefly to the learner's answer, then let the scene move on." });
+    if (aiLive && b.data.agentId)
+      await voiceLine(b.data.agentId, {
+        learnerMessage: text,
+        intent: "React to the learner's answer in one short sentence. Do not ask a question: the scene moves on straight after.",
+      });
     advanceFrom(nextId(scenario, b.id));
   }
 
@@ -236,7 +245,7 @@ function Room({ scenario }: { scenario: Scenario }) {
             <ArrowLeft size={15} /> {t("library")}
           </Link>
         </div>
-        <div className="relative mx-auto -mt-20 max-w-3xl px-4 pb-16 sm:px-6">
+        <div className="relative mx-auto max-w-3xl px-4 pt-6 pb-16 sm:px-6">
           <div className="flex flex-wrap gap-2">
             <Badge className="bg-surface shadow-sm">{scenario.category}</Badge>
             <Badge className="bg-surface shadow-sm">{scenario.minutes} min</Badge>
@@ -273,6 +282,20 @@ function Room({ scenario }: { scenario: Scenario }) {
             ))}
           </div>
 
+          <h2 className="mt-8 text-[13px] font-semibold uppercase tracking-wide text-muted">What will be assessed</h2>
+          <ul className="mt-3 space-y-1.5 rounded-2xl border border-line bg-surface p-5 text-[14px] text-ink-2">
+            <li>
+              Your <b>decisions</b> ({scenario.nodes.filter((n) => n.type === "decision").length}) and how they move production, quality, safety and morale.
+              A choice that breaks a safety-critical rule caps the score at 45.
+            </li>
+            {scenario.nodes.some((n) => n.type === "question") && (
+              <li>
+                Your <b>written answers</b> ({scenario.nodes.filter((n) => n.type === "question").length}), checked against what a strong answer contains.
+              </li>
+            )}
+            <li>A trainer reviews every result before it counts.</li>
+          </ul>
+
           <div className="mt-8 flex flex-wrap items-center gap-4">
             {unfinished ? (
               <>
@@ -290,7 +313,9 @@ function Room({ scenario }: { scenario: Scenario }) {
             )}
             <span className="flex items-center gap-1.5 text-[13px] text-muted">
               <Sparkles size={14} className="text-ai" />
-              {aiLive ? "Characters are voiced by AI. Your score is calculated by rules." : "AI is offline: characters use scripted lines."}
+              {aiLive
+                ? "The characters are AI, not real people. Your decisions are scored by fixed rules; written answers are checked by AI and confirmed by your trainer."
+                : "AI is offline: characters use scripted lines."}
             </span>
           </div>
         </div>
@@ -300,7 +325,11 @@ function Room({ scenario }: { scenario: Scenario }) {
 
   // ---------------------------------------------------------------- room
   const done = run.status === "completed";
-  const verdict = done ? scoreRun(scenario, run).verdict : null;
+  // The stored copy picks up the AI assessor's marks after the run ends.
+  const stored = allRuns.find((r) => r.id === run.id) ?? run;
+  const result = done ? scoreRun(scenario, stored) : null;
+  const verdict = result?.verdict ?? null;
+  const grading = stored.assessment?.aiStatus === "running";
 
   return (
     <div className="flex h-full">
@@ -312,7 +341,7 @@ function Room({ scenario }: { scenario: Scenario }) {
           <span className="truncate text-[14px] font-semibold">{scenario.title}</span>
           {(test || session.role !== "learner") && <Badge tone="warn">Play-test</Badge>}
           <span className="ml-auto hidden shrink-0 text-[12px] text-muted sm:inline">
-            {run.events.filter((e) => e.kind === "decision").length} decisions made
+            {(() => { const n = run.events.filter((e) => e.kind === "decision").length; return `${n} ${n === 1 ? "decision" : "decisions"} made`; })()}
           </span>
         </div>
 
@@ -347,14 +376,21 @@ function Room({ scenario }: { scenario: Scenario }) {
             {done && (
               <div className="animate-rise rounded-2xl border border-line bg-surface p-6 text-center">
                 <div className="text-[12px] font-semibold uppercase tracking-wide text-muted">Simulation complete</div>
-                <div className="mt-2 font-mono text-[44px] font-semibold">{run.score}</div>
+                <div className="mt-2 font-mono text-[44px] font-semibold">{stored.score}</div>
                 <div className={cn("font-medium", verdict === "Strong" ? "text-ok" : verdict === "Competent" ? "text-brand" : "text-danger")}>{verdict}</div>
                 {run.safetyGate && (
                   <p className="mx-auto mt-2 flex max-w-sm items-center justify-center gap-1.5 text-[13px] text-danger">
                     <AlertTriangle size={14} /> A safety-critical rule was broken. Score capped at 45.
                   </p>
                 )}
-                <p className="mt-2 text-[12px] text-muted">Provisional until a trainer reviews it.</p>
+                {grading ? (
+                  <p className="mt-2 flex items-center justify-center gap-1.5 text-[12px] text-ai">
+                    <Typing /> Checking your written answers…
+                  </p>
+                ) : result && result.ungraded > 0 ? (
+                  <p className="mt-2 text-[12px] text-muted">Your written answers are not scored yet. Your trainer will grade them.</p>
+                ) : null}
+                <p className="mt-1 text-[12px] text-muted">Your trainer will confirm this score.</p>
                 <div className="mt-5 flex justify-center gap-2">
                   <Button
                     onClick={() => {
@@ -378,7 +414,7 @@ function Room({ scenario }: { scenario: Scenario }) {
 
         {!done && (
           <div className="border-t border-line bg-surface">
-            <div className="mx-auto max-w-2xl px-3 py-3 sm:px-6 sm:py-4">
+            <div className="mx-auto max-h-[46dvh] max-w-2xl overflow-y-auto px-3 py-3 sm:px-6 sm:py-4 lg:max-h-none">
               {waiting?.type === "decision" && (
                 <div className="animate-rise space-y-2.5">
                   <div className="text-[13px] font-semibold text-ink-2">{waiting.data.text || waiting.data.title || "What do you do?"}</div>
@@ -530,10 +566,12 @@ function EventView({ e, agentOf, aiLabel }: { e: RunEvent; agentOf: (id?: string
           <div className="flex items-center gap-2 text-[12.5px]">
             <span className="font-semibold">{a?.name ?? "Unknown"}</span>
             <span className="text-muted">{a?.title}</span>
-            {e.ai && (
+            {e.ai ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-ai-soft px-1.5 py-0.5 text-[10.5px] font-medium text-ai">
                 <Sparkles size={10} /> {aiLabel}
               </span>
+            ) : (
+              <span className="rounded-full bg-subtle px-1.5 py-0.5 text-[10.5px] font-medium text-muted">Scripted line</span>
             )}
           </div>
           <div className="mt-1 inline-block rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-2.5 text-[14.5px] leading-relaxed">{e.text}</div>

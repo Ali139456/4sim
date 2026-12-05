@@ -40,7 +40,7 @@ export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
         <span className="flex h-6 w-6 items-center justify-center rounded-md text-white" style={{ background: meta.color }}>
           <Icon size={13} strokeWidth={2.2} />
         </span>
-        <span className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: meta.color }}>
+        <span className="text-[13px] font-semibold uppercase tracking-wide" style={{ color: meta.color }}>
           {meta.label}
         </span>
         {data.issue && <AlertTriangle size={13} className="ml-auto text-warn" />}
@@ -52,7 +52,7 @@ export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
         {(b.type === "agent" || b.type === "question") && (
           <div className="mt-2 flex items-center gap-2">
             <Avatar agent={agent} size={28} />
-            <span className="min-w-0 truncate text-[12px] text-ink-2">
+            <span className="min-w-0 truncate text-[13px] text-ink-2">
               {agent ? agent.name : "No speaker"}
               {agent?.title && <span className="text-muted"> · {agent.title}</span>}
             </span>
@@ -60,11 +60,11 @@ export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
         )}
 
         {b.data.text && b.type !== "start" && (
-          <p className="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-muted">{b.data.text}</p>
+          <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-muted">{b.data.text}</p>
         )}
 
         {b.type === "condition" && (
-          <div className="mt-2 rounded-lg bg-subtle px-2.5 py-1.5 font-mono text-[12px] text-ink-2">
+          <div className="mt-2 rounded-lg bg-subtle px-2.5 py-1.5 font-mono text-[13px] text-ink-2">
             {b.data.kpi ?? "production"} {b.data.op ?? "<"} {b.data.value ?? 50}
           </div>
         )}
@@ -72,7 +72,7 @@ export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
         {b.type === "end" && (
           <span
             className={cn(
-              "mt-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium",
+              "mt-2 inline-block rounded-full px-2 py-0.5 text-[13px] font-medium",
               b.data.outcome === "success" ? "bg-ok-soft text-ok" : b.data.outcome === "fail" ? "bg-danger-soft text-danger" : "bg-warn-soft text-warn",
             )}
           >
@@ -86,11 +86,11 @@ export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
           {(b.data.options ?? []).map((o) => (
             <div key={o.id} className="relative flex items-center gap-2 border-b border-line px-3.5 py-2 last:border-b-0 last:rounded-b-2xl">
               {o.safetyCritical && <AlertTriangle size={12} className="shrink-0 text-danger" />}
-              <span className="line-clamp-2 text-[12px] text-ink-2">{o.label || "Option"}</span>
+              <span className="line-clamp-2 text-[13px] text-ink-2">{o.label || "Option"}</span>
               <Handle type="source" id={o.id} position={Position.Right} className={handleCls} style={{ background: meta.color, top: "50%" }} />
             </div>
           ))}
-          {(b.data.options ?? []).length === 0 && <div className="px-3.5 py-2 text-[12px] text-muted">Add options in the inspector</div>}
+          {(b.data.options ?? []).length === 0 && <div className="px-3.5 py-2 text-[13px] text-muted">Add options in the inspector</div>}
         </div>
       )}
 
@@ -98,8 +98,8 @@ export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
         <>
           <Handle type="source" id="yes" position={Position.Right} className={handleCls} style={{ background: "#059669", top: "38%" }} />
           <Handle type="source" id="no" position={Position.Right} className={handleCls} style={{ background: "#dc2626", top: "72%" }} />
-          <span className="absolute top-[38%] -right-8 -translate-y-1/2 text-[10px] font-semibold text-ok">YES</span>
-          <span className="absolute top-[72%] -right-7 -translate-y-1/2 text-[10px] font-semibold text-danger">NO</span>
+          <span className="absolute top-[38%] -right-8 -translate-y-1/2 text-[13px] font-semibold text-ok">YES</span>
+          <span className="absolute top-[72%] -right-7 -translate-y-1/2 text-[13px] font-semibold text-danger">NO</span>
         </>
       )}
 

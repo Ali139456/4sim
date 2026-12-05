@@ -198,11 +198,14 @@ export function KpiMeter({ label, value, kpi, delta }: { label: string; value: n
               {delta > 0 ? `+${delta}` : delta}
             </span>
           ) : null}
-          <span className="font-mono text-[15px] font-semibold tabular-nums">{value}</span>
+          <span className={cn("font-mono text-[15px] font-semibold tabular-nums", value < 40 && "text-danger")}>{value}</span>
         </span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-subtle">
-        <div className="h-full rounded-full transition-all duration-500" style={{ width: `${value}%`, background: KPI_COLOR[kpi] }} />
+        <div
+          className="h-full rounded-full transition-all duration-500"
+          style={{ width: `${value}%`, background: value < 40 ? "var(--danger, #dc2626)" : value < 55 ? "var(--warn, #d97706)" : KPI_COLOR[kpi] }}
+        />
       </div>
     </div>
   );

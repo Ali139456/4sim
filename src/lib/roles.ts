@@ -51,13 +51,23 @@ export function pseudonyms(runs: Run[]) {
   return (name: string) => ids.get(name) ?? "P-???";
 }
 
+/**
+ * A research ID for a run that is not its app ID, so a research export can't be
+ * used to open the run page and see the learner's name.
+ */
+export function researchId(runId: string) {
+  let h = 2166136261;
+  for (const c of `4sim-research:${runId}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return `R-${h.toString(36).toUpperCase().padStart(7, "0")}`;
+}
+
 /** Download completed runs as CSV, learners pseudonymised. */
 export function downloadRunsCsv(runs: Run[], scenarios: Scenario[], who: (name: string) => string) {
-  const header = ["run_id", "participant", "scenario", "category", "started", "finished", "outcome", "score", "safety_gate", "review", ...KPI_KEYS.map((k) => `end_${k}`), "decisions"];
+  const header = ["research_id", "participant", "scenario", "category", "started", "finished", "outcome", "score", "safety_gate", "review", ...KPI_KEYS.map((k) => `end_${k}`), "decisions"];
   const rows = runs.map((r) => {
     const s = scenarios.find((x) => x.id === r.scenarioId);
     const decisions = r.events.map((e) => (e.kind === "decision" ? e.label : "")).filter(Boolean).join(" | ");
-    return [r.id, who(r.learner), s?.title ?? r.scenarioId, s?.category ?? "", r.startedAt, r.finishedAt ?? "", r.outcome ?? "", r.score ?? "", r.safetyGate ? 1 : 0, r.review, ...KPI_KEYS.map((k) => r.kpis[k]), decisions];
+    return [researchId(r.id), who(r.learner), s?.title ?? r.scenarioId, s?.category ?? "", r.startedAt, r.finishedAt ?? "", r.outcome ?? "", r.score ?? "", r.safetyGate ? 1 : 0, r.review, ...KPI_KEYS.map((k) => r.kpis[k]), decisions];
   });
   const csv = [header, ...rows].map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));

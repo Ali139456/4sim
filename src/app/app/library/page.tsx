@@ -101,7 +101,24 @@ function Library() {
       </div>
 
       {list.length === 0 ? (
-        <Empty icon={<LayoutGrid size={28} />} title="No simulations match" text="Try another filter or create a new simulation." />
+        staff && scenarios.length === 0 ? (
+          <Empty
+            icon={<LayoutGrid size={28} />}
+            title="Create your first simulation"
+            text="1. Describe a situation to the Co-Builder (or attach an SOP). 2. Check the characters, blocks and scoring. 3. Test it, then publish it to learners."
+            action={
+              <Button variant="ai" onClick={() => router.push("/app/library?new=1")}>
+                Start with the Co-Builder
+              </Button>
+            }
+          />
+        ) : (
+          <Empty
+            icon={<LayoutGrid size={28} />}
+            title={staff ? "No simulations match" : "No simulations yet"}
+            text={staff ? "Try another filter or create a new simulation." : "Your trainer hasn't published a simulation yet. Check back soon."}
+          />
+        )
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((s) => (

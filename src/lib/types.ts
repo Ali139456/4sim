@@ -166,7 +166,22 @@ export interface Run {
     answers?: Record<string, { rating?: Rating; comment?: string }>;
     decisions?: Record<string, string>;
     grade?: Grade;
+    /** AI assessor's suggestion per open answer (same keys as `answers`). The trainer's rating wins. */
+    ai?: Record<string, AiMark>;
+    /** "running" while the AI assessor works; "failed" or "off" when open answers wait for the trainer. */
+    aiStatus?: "running" | "done" | "failed" | "off";
   };
+  /** Trail of trainer actions on this result (approve, reopen, score change, delete). */
+  audit?: { at: string; by: string; action: string }[];
+}
+
+export interface AiMark {
+  rating: Rating;
+  score: number;
+  evidence: string;
+  rationale: string;
+  confidence: "low" | "medium" | "high";
+  at: string;
 }
 
 export type Rating = "met" | "partly" | "not";

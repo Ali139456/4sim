@@ -64,7 +64,7 @@ export function ResearcherHome() {
           <p className="font-mono text-[12px] text-muted">{today()} · anonymised dataset</p>
           <h1 className="mt-1 text-[22px] font-semibold tracking-tight sm:text-[28px]">Research analytics</h1>
           <p className="mt-1 max-w-2xl text-[14px] text-muted">
-            <span className="font-medium text-ok">{data.length} completed runs</span> from {participants} participant{participants === 1 ? "" : "s"}. Names are replaced
+            <span className="font-medium text-ok">{data.length} completed {data.length === 1 ? "run" : "runs"}</span> from {participants} participant{participants === 1 ? "" : "s"}. Names are replaced
             with codes (P-001 …) and educators&apos; test runs are left out.
           </p>
         </div>
@@ -79,14 +79,14 @@ export function ResearcherHome() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Participants" value={participants} icon={<Users size={14} />} delta={`${data.length} runs`} meta="pseudonymised" bar={participants ? 100 : 0} color="var(--ai)" />
+        <StatCard label="Participants" value={participants} icon={<Users size={14} />} delta={`${data.length} ${data.length === 1 ? "run" : "runs"}`} meta="pseudonymised" bar={participants ? 100 : 0} color="var(--ai)" />
         <StatCard label="Mean score" value={scores.length ? avg.toFixed(1) : "–"} icon={<Gauge size={14} />} delta={`SD ${sd.toFixed(1)}`} meta="0–100 scale" spark={scores} color="var(--brand)" tone="brand" />
         <StatCard label="Pass rate" value={`${pct(passed, scores.length)}%`} icon={<Target size={14} />} delta={`${passed}/${scores.length}`} meta="score ≥ 70" bar={pct(passed, scores.length)} />
         <StatCard
           label="Safety-gate rate"
           value={`${pct(gated, data.length)}%`}
           icon={<ShieldAlert size={14} />}
-          delta={`${gated} runs`}
+          delta={`${gated} ${gated === 1 ? "run" : "runs"}`}
           meta="unsafe choice made"
           tone={gated ? "danger" : "ok"}
           color="var(--danger)"

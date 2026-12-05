@@ -82,7 +82,7 @@ export function AdminHome() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Accounts" value={accounts} icon={<Users size={14} />} delta={`${ROLES.length} roles`} meta={`${extraLearners.size} extra learners`} bar={100} color="var(--kpi-morale)" />
-        <StatCard label="Content" value={scenarios.length + agents.length + knowledge.length} icon={<Layers size={14} />} delta={`${scenarios.length} sims`} meta={`${agents.length} agents · ${knowledge.length} docs`} bar={pct(published, scenarios.length)} />
+        <StatCard label="Content" value={scenarios.length + agents.length + knowledge.length} icon={<Layers size={14} />} delta={`${scenarios.length} ${scenarios.length === 1 ? "sim" : "sims"}`} meta={`${agents.length} ${agents.length === 1 ? "agent" : "agents"} · ${knowledge.length} ${knowledge.length === 1 ? "doc" : "docs"}`} bar={pct(published, scenarios.length)} />
         <StatCard label="Runs" value={completed.length} icon={<Activity size={14} />} delta={`${completed.length - tests} learner`} meta={`${tests} test runs`} bar={pct(completed.length - tests, completed.length)} color="var(--brand)" tone="brand" />
         <StatCard
           label="System"

@@ -90,7 +90,7 @@ export function EducatorHome() {
                   {gated ? <ShieldAlert size={11} /> : <CheckCircle2 size={11} />}
                   {gated ? `${gated} safety gate${gated > 1 ? "s" : ""}` : "no safety gate"}
                 </Delta>
-                <span className="text-[12.5px] text-muted">average across {done.length} runs (test runs excluded)</span>
+                <span className="text-[12.5px] text-muted">average across {done.length} {done.length === 1 ? "run" : "runs"} (test runs excluded)</span>
               </div>
             </div>
             <Link href="/app/results" className="text-[12.5px] font-medium text-brand hover:underline">
@@ -173,7 +173,7 @@ export function EducatorHome() {
                 {featured.cast.map((c) => (
                   <Avatar key={c.agentId} agent={agents.find((a) => a.id === c.agentId)} size={28} ring />
                 ))}
-                <span className="pl-4 text-[12.5px] text-muted">{featured.cast.length} characters</span>
+                <span className="pl-4 text-[12.5px] text-muted">{featured.cast.length} {featured.cast.length === 1 ? "character" : "characters"}</span>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link href={`/app/builder/${featured.id}`}>
@@ -202,7 +202,7 @@ export function EducatorHome() {
                   <div className="truncate text-[13px] font-medium">{s.title}</div>
                   <div className="flex items-center gap-1.5 text-[12px] text-muted">
                     <span className="h-1.5 w-1.5 rounded-full" style={{ background: CATEGORY_DOT[s.category] }} />
-                    {s.nodes.length} blocks · {s.cast.length} cast
+                    {s.nodes.length} {s.nodes.length === 1 ? "block" : "blocks"} · {s.cast.length} cast
                   </div>
                 </div>
                 <ArrowRight size={14} className="text-muted" />

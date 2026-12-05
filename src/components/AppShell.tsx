@@ -246,9 +246,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           {published.length === 0 && <p className="px-2.5 text-[12px] text-muted">Nothing published yet.</p>}
         </div>
 
+        {staff && (
         <div className="m-2 rounded-lg border border-line bg-surface p-3">
           <div className="flex items-center justify-between text-[12.5px] font-medium">
-            Published
+            Simulations published
             <span className="font-mono text-[11.5px] text-brand">
               {scenarios.length ? Math.round((published.length / scenarios.length) * 100) : 0}%
             </span>
@@ -265,6 +266,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </div>
+        )}
         <div className="px-2 pb-2">
           <Link
             href="/app/settings"

@@ -97,7 +97,7 @@ export function LearnerHome() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Progress" value={`${pct(finishedCount, published.length)}%`} icon={<Target size={14} />} delta={`${finishedCount}/${published.length}`} meta="simulations done" bar={pct(finishedCount, published.length)} />
-        <StatCard label="Average score" value={scores.length ? Math.round(mean(scores)) : "–"} icon={<Gauge size={14} />} delta={`${done.length} runs`} meta="rule-based" spark={scores} color="var(--brand)" />
+        <StatCard label="Average score" value={scores.length ? Math.round(mean(scores)) : "–"} icon={<Gauge size={14} />} delta={`${done.length} ${done.length === 1 ? "run" : "runs"}`} meta="confirmed by trainer" spark={scores} color="var(--brand)" />
         <StatCard label="Best score" value={best ?? "–"} icon={<Award size={14} />} delta={best !== null && best >= 70 ? "passed" : "pass at 70"} meta="your top run" bar={best ?? 0} />
         <StatCard
           label="Safety gates"

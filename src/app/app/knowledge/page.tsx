@@ -69,7 +69,7 @@ export default function KnowledgePage() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-medium">{d.title}</span>
                     <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted">
-                      {d.kind} · {linked} agents
+                      {d.kind} · {linked} {linked === 1 ? "agent" : "agents"}
                     </span>
                   </span>
                   {d.approved ? <Badge tone="ok">Approved</Badge> : <Badge tone="warn">Draft</Badge>}

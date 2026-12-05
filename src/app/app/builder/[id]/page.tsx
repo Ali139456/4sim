@@ -17,8 +17,9 @@ import {
   type Edge,
 } from "@xyflow/react";
 import { nanoid } from "nanoid";
-import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, Play, Sparkles, Wand2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, Play, Redo2, Sparkles, Undo2, Wand2 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useScenarioHistory } from "@/lib/history";
 import { useT } from "@/lib/i18n";
 import { autoLayout, validateScenario } from "@/lib/engine";
 import type { Block, BlockType, Scenario } from "@/lib/types";
@@ -54,6 +55,10 @@ function Builder({ id }: { id: string }) {
   const [showIssues, setShowIssues] = useState(false);
 
   const issues = useMemo(() => (scenario ? validateScenario(scenario) : []), [scenario]);
+  const history = useScenarioHistory(
+    scenario,
+    useCallback((s: Scenario) => updateScenario(s.id, () => s), [updateScenario]),
+  );
   const errors = issues.filter((i) => i.level === "error");
 
   if (session.role !== "educator" && session.role !== "admin") {
@@ -84,6 +89,14 @@ function Builder({ id }: { id: string }) {
           className="min-w-0 max-w-[320px] flex-1 basis-32 rounded-lg bg-transparent px-2 py-1 text-[15px] font-semibold hover:bg-subtle focus:bg-subtle focus:outline-none"
         />
         <Badge tone={scenario.status === "published" ? "ok" : "warn"}>{scenario.status === "published" ? t("published") : t("draft")}</Badge>
+        <div className="flex items-center">
+          <button onClick={history.undo} disabled={!history.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle disabled:opacity-35">
+            <Undo2 size={17} />
+          </button>
+          <button onClick={history.redo} disabled={!history.canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle disabled:opacity-35">
+            <Redo2 size={17} />
+          </button>
+        </div>
 
         <div className="order-last w-full overflow-x-auto md:order-none md:mx-auto md:w-auto">
           <Tabs<Tab>

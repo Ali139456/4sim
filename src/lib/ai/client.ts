@@ -3,9 +3,9 @@
 import { supabase } from "@/lib/supabase/client";
 
 import { nanoid } from "nanoid";
-import type { Agent, Block, CastMember, KnowledgeDoc, Kpis, Lang, Link, Run, Scenario } from "../types";
-import { autoLayout } from "../engine";
-import type { AgentReplyInput, CoBuilderDraft } from "./server";
+import type { AiMark, Agent, Block, CastMember, KnowledgeDoc, Kpis, Lang, Link, Run, Scenario } from "../types";
+import { autoLayout, openAnswers } from "../engine";
+import type { AgentReplyInput, AssessResult, CoBuilderDraft } from "./server";
 
 export type AiMode = "live" | "offline";
 
@@ -121,6 +121,7 @@ export async function runCoBuilder(args: {
   lang: Lang;
   agents: Agent[];
   current?: Scenario;
+  signal?: AbortSignal;
 }): Promise<BuildResult> {
   const status = await aiStatus();
   const compactCurrent =
@@ -144,13 +145,14 @@ export async function runCoBuilder(args: {
         agents: args.agents.map((a) => ({ id: a.id, name: a.name, title: a.title, traits: a.traits })),
         current: compactCurrent,
       }),
+      signal: args.signal,
     });
     if (res.ok) {
       const { draft } = (await res.json()) as { draft: CoBuilderDraft };
       return { ...draftToScenario(draft, args.agents), mode: "live" };
     }
     const err = await res.json().catch(() => ({}));
-    if (res.status !== 503) throw new Error(err.detail || err.error || "The Co-Builder could not build this.");
+    if (res.status !== 503) throw new Error(err.message || "The Co-Builder could not build this. Try again in a minute.");
   }
   return { ...offlineDraft(args.instruction, args.agents, args.documentText), mode: "offline" };
 }
@@ -182,7 +184,14 @@ export function draftToScenario(d: CoBuilderDraft, existing: Agent[]): Omit<Buil
   const resolve = (id: string | null) => (id ? refMap.get(id) ?? (known.has(id) ? id : undefined) : undefined);
 
   const cast: CastMember[] = d.cast
-    .map((c) => ({ ...c, agentId: resolve(c.agentId) ?? "", knowledgeIds: [], mood: Math.max(0, Math.min(100, c.mood)) }))
+    .map(({ revealWhen, ...c }) => ({
+      ...c,
+      // Keep the reveal condition with the hidden fact, so the character knows when to share it.
+      hidden: c.hidden && revealWhen ? `${c.hidden} (Reveal only when: ${revealWhen})` : c.hidden,
+      agentId: resolve(c.agentId) ?? "",
+      knowledgeIds: [],
+      mood: Math.max(0, Math.min(100, c.mood)),
+    }))
     .filter((c) => c.agentId);
 
   const nodes: Block[] = d.blocks.map((blk) => ({
@@ -270,6 +279,7 @@ function offlineDraft(instruction: string, agents: Agent[], doc?: string): Omit<
       mood: [75, 65, 35, 60][i] ?? 50,
       rules: [],
       hidden: "",
+      revealWhen: "",
     })),
     blocks: [
       { id: "s", type: "start", title: "Start", text: "", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: null },
@@ -298,6 +308,48 @@ function offlineDraft(instruction: string, agents: Agent[], doc?: string): Omit<
     ],
   };
   return draftToScenario(d, agents);
+}
+
+/**
+ * Ask the AI assessor to grade every open answer in a finished run that has no
+ * AI mark yet. Returns the marks to merge, or a status when AI is off or failed.
+ */
+export async function assessRun(
+  run: Run,
+  scenario: Scenario,
+  lang: Lang,
+): Promise<{ marks: Record<string, AiMark>; status: "done" | "failed" | "off" }> {
+  const todo = openAnswers(scenario, run).filter((a) => !run.assessment?.ai?.[a.key]);
+  if (!todo.length) return { marks: {}, status: "done" };
+  const status = await aiStatus();
+  if (!status.configured) return { marks: {}, status: "off" };
+  const marks: Record<string, AiMark> = {};
+  let failed = false;
+  for (const a of todo) {
+    try {
+      const res = await fetch("/api/ai/assess", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(await authHeader()) },
+        body: JSON.stringify({
+          lang,
+          scenario: { title: scenario.title, briefing: scenario.briefing || scenario.summary },
+          question: a.block?.data.text ?? "",
+          rubric: a.block?.data.rubric ?? "",
+          mustMention: a.block?.data.mustMention ?? [],
+          answer: a.event.text,
+        }),
+      });
+      if (!res.ok) {
+        failed = true;
+        continue;
+      }
+      const { result } = (await res.json()) as { result: AssessResult };
+      marks[a.key] = { ...result, at: new Date().toISOString() };
+    } catch {
+      failed = true;
+    }
+  }
+  return { marks, status: failed ? "failed" : "done" };
 }
 
 /** Supabase sign-in token for the API routes, when the user has a real account. */

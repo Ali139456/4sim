@@ -32,6 +32,7 @@ export default function SettingsPage() {
             <button
               key={l.code}
               onClick={() => setLang(l.code)}
+              aria-pressed={lang === l.code}
               className={cn("rounded-xl border p-3 text-left", lang === l.code ? "border-brand bg-brand-soft/60 ring-1 ring-brand" : "border-line hover:border-line-strong")}
             >
               <div className="text-[14px] font-medium">{l.native}</div>
@@ -41,6 +42,7 @@ export default function SettingsPage() {
         </div>
       </Card>
 
+      {session.role === "admin" && (
       <Card className="p-6">
         <h3 className="flex items-center gap-2 font-semibold">
           <Sparkles size={17} /> AI
@@ -55,7 +57,21 @@ export default function SettingsPage() {
             : "Set GEMINI_API_KEY on the server (.env.local or Vercel project settings) to voice characters live. Until then, scripted lines and template drafts are used."}
         </p>
       </Card>
+      )}
 
+      {session.role !== "admin" && (
+        <Card className="p-6">
+          <h3 className="flex items-center gap-2 font-semibold">
+            <Sparkles size={17} /> About the AI
+          </h3>
+          <p className="mt-2 text-[13px] text-muted">
+            The characters in simulations are AI, not real people. Decisions are scored by fixed rules, written answers are checked by AI, and a trainer
+            confirms every result.
+          </p>
+        </Card>
+      )}
+
+      {(session.role === "admin" || session.role === "educator") && (
       <Card className="p-6">
         <h3 className="flex items-center gap-2 font-semibold">
           <Database size={17} /> Data
@@ -69,12 +85,13 @@ export default function SettingsPage() {
           <Button
             className="mt-4"
             variant="danger"
-            onClick={() => confirm("Reset all simulations, agents, documents and results to the demo content?") && resetDemo()}
+            onClick={() => confirm("Reset ALL simulations, agents, documents and results to the demo content? Everything created since will be deleted. This cannot be undone.") && resetDemo()}
           >
             <RotateCcw size={15} /> Reset demo data
           </Button>
         ) : null}
       </Card>
+      )}
     </div>
   );
 }

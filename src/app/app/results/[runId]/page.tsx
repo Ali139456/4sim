@@ -1,19 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, CheckCircle2, MessageSquareQuote, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Lock, MessageSquareQuote, RotateCcw, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
-import { scoreRun } from "@/lib/engine";
+import { answerPoints, openAnswers, scoreRun, verdictFor } from "@/lib/engine";
+import { assessAndSave, rescored } from "@/lib/assess";
+import { isTestRun, pseudonyms } from "@/lib/roles";
 import { KPI_KEYS } from "@/lib/types";
 import { Avatar, Badge, Button, Card, Input, KPI_COLOR, Textarea, cn } from "@/components/ui";
-import type { Grade, Rating, Run } from "@/lib/types";
+import type { AiMark, Grade, Rating, Run } from "@/lib/types";
 
 export default function DebriefPage({ params }: { params: Promise<{ runId: string }> }) {
   const { runId } = use(params);
   const run = useStore((s) => s.runs.find((r) => r.id === runId));
+  const allRuns = useStore((s) => s.runs);
   const scenario = useStore((s) => s.scenarios.find((x) => x.id === run?.scenarioId));
   const agents = useStore((s) => s.agents);
   const session = useStore((s) => s.session)!;
@@ -21,6 +24,29 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
   const deleteRuns = useStore((s) => s.deleteRuns);
   const router = useRouter();
   const t = useT();
+
+  const staff = session.role === "educator" || session.role === "admin";
+  const researcher = session.role === "researcher";
+  // A learner may only open their own results (GDPR). Researchers see a pseudonymised view.
+  const mine = run && (run.learner === session.name || run.learner === `${session.name} (test)`);
+  const allowed = run && (staff || researcher || mine);
+
+  // Grade open answers with the AI assessor if that hasn't happened yet (older runs, or a closed tab).
+  useEffect(() => {
+    if (run && allowed && !researcher && run.status === "completed" && !run.assessment?.aiStatus) assessAndSave(run.id);
+  }, [run, allowed, researcher]);
+
+  if (run && !allowed)
+    return (
+      <div className="mx-auto max-w-md py-16 text-center">
+        <Lock size={22} className="mx-auto text-muted" />
+        <p className="mt-3 font-medium">This result belongs to someone else.</p>
+        <p className="mt-1 text-[13px] text-muted">You can only open your own results.</p>
+        <Link href="/app/results" className="mt-3 inline-block text-brand">
+          Back to my results
+        </Link>
+      </div>
+    );
 
   if (!run || !scenario)
     return (
@@ -32,10 +58,19 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
       </div>
     );
 
-  const { score, verdict, safetyGate } = scoreRun(scenario, run);
-  const staff = session.role === "educator" || session.role === "admin";
+  const { score, safetyGate, ungraded } = scoreRun(scenario, run);
+  const finalScore = run.scoreChange ? run.scoreChange.to : score;
+  const verdict = run.assessment?.grade ?? verdictFor(finalScore, safetyGate && !run.scoreChange);
+  const released = run.review === "approved";
+  const who = researcher ? pseudonyms(allRuns.filter((r) => !isTestRun(r)))(run.learner) : run.learner;
   const decisions = run.events.filter((e) => e.kind === "decision");
-  const answers = run.events.filter((e) => e.kind === "learner" && e.blockId);
+  const answers = openAnswers(scenario, run);
+  /** Save trainer marks and keep the stored score in step with them. */
+  const saveMarks = (patch: Partial<Run>) => {
+    const next = rescored(scenario, { ...run, ...patch });
+    updateRun(run.id, { ...patch, score: next.score });
+  };
+  const log = (action: string) => [...(run.audit ?? []), { at: new Date().toISOString(), by: session.name, action }];
   const conversations = run.events.filter((e) => e.kind === "learner" && !e.blockId).length;
 
   return (
@@ -49,12 +84,13 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
           <div className="text-[12px] font-semibold uppercase tracking-wide text-muted">{t("debrief")}</div>
           <h1 className="mt-1 text-[26px] font-semibold tracking-tight">{scenario.title}</h1>
           <p className="mt-1 text-[13px] text-muted">
-            {run.learner} · {new Date(run.startedAt).toLocaleString()}
+            {who} · {new Date(run.startedAt).toLocaleString()}
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-8">
             <div>
-              <div className="font-mono text-[56px] leading-none font-semibold">{run.scoreChange ? run.scoreChange.to : score}</div>
-              {run.scoreChange && <div className="mt-1 text-[12px] text-muted">rule-based {run.scoreChange.from}, adjusted by trainer</div>}
+              <div className="font-mono text-[56px] leading-none font-semibold">{finalScore}</div>
+              {run.scoreChange && <div className="mt-1 text-[12px] text-muted">calculated {run.scoreChange.from}, changed by trainer</div>}
+              {ungraded > 0 && <div className="mt-1 text-[12px] text-warn">{ungraded} written answer{ungraded === 1 ? "" : "s"} not scored yet</div>}
               <div className={cn("mt-1 font-medium", verdict === "Strong" ? "text-ok" : verdict === "Competent" ? "text-brand" : "text-danger")}>{verdict}</div>
             </div>
             <div className="grid flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
@@ -85,11 +121,28 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
         <Card className="h-fit p-6">
           <div className="flex items-center gap-2">
             <ShieldCheck size={18} className={run.review === "approved" ? "text-ok" : "text-warn"} />
-            <span className="font-semibold">{run.review === "approved" ? "Approved by trainer" : "Provisional result"}</span>
+            <span className="font-semibold">{released ? "Approved by trainer" : staff ? "Waiting for your review" : "Waiting for your trainer"}</span>
           </div>
           <p className="mt-2 text-[13px] text-muted">
-            The score comes from fixed rules. The AI only voiced the characters. A trainer confirms every result before it counts.
+            AI voiced the characters{scenario.nodes.length > 1 ? " and may have helped draft this scenario" : ""}. Decisions are scored by fixed rules;
+            written answers are checked by AI. A trainer confirms every result before it counts.
           </p>
+          {staff && run.assessment?.aiStatus === "running" && (
+            <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-ai">
+              <Sparkles size={13} /> AI is checking the written answers…
+            </p>
+          )}
+          {staff && (run.assessment?.aiStatus === "failed" || run.assessment?.aiStatus === "off") && ungraded > 0 && (
+            <button
+              className="mt-2 text-[12.5px] text-brand hover:underline"
+              onClick={() => {
+                updateRun(run.id, { assessment: { ...run.assessment, aiStatus: undefined } });
+                assessAndSave(run.id);
+              }}
+            >
+              AI check of written answers {run.assessment.aiStatus === "off" ? "is off" : "failed"}. Try again
+            </button>
+          )}
           {run.review === "approved" && run.approvedBy && (
             <p className="mt-2 text-[12.5px] text-ok">
               Approved by {run.approvedBy}
@@ -106,25 +159,33 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               </div>
             </div>
           )}
-          {run.trainerNote && (!staff ? run.review === "approved" : false) && (
+          {run.trainerNote && !staff && released && (
             <div className="mt-3 rounded-lg border border-brand/30 bg-brand-soft p-3 text-[13px]">
               <div className="text-[11.5px] font-semibold text-brand">Feedback from your trainer</div>
               <p className="mt-1 whitespace-pre-wrap">{run.trainerNote}</p>
             </div>
           )}
-          {staff && <AssessPanel key={run.id} run={run} ruleScore={score} by={session.name} onSave={(patch) => updateRun(run.id, patch)} />}
+          {staff && (
+            <AssessPanel
+              key={run.id}
+              run={run}
+              ruleScore={score}
+              safetyGate={safetyGate}
+              by={session.name}
+              locked={released}
+              onSave={(patch) => updateRun(run.id, patch.scoreChange || patch.score !== undefined ? { ...patch, audit: log(`score ${patch.score}`) } : patch)}
+            />
+          )}
           {staff && (
             <Button
               className="mt-4 w-full"
               variant={run.review === "approved" ? "secondary" : "primary"}
-              onClick={() =>
-                updateRun(
-                  run.id,
-                  run.review === "approved"
-                    ? { review: "pending", approvedBy: undefined, approvedAt: undefined }
-                    : { review: "approved", approvedBy: session.name, approvedAt: new Date().toISOString() },
-                )
-              }
+              onClick={() => {
+                if (run.review === "approved") return updateRun(run.id, { review: "pending", approvedBy: undefined, approvedAt: undefined, audit: log("reopened") });
+                const unmarked = answers.filter((a) => !run.assessment?.answers?.[a.key]?.rating).length;
+                if (unmarked && !confirm(`${unmarked} written answer${unmarked === 1 ? " has" : "s have"} no mark from you yet${ungraded ? "" : " (the AI's suggestion will count)"}. Approve anyway?`)) return;
+                updateRun(run.id, { review: "approved", approvedBy: session.name, approvedAt: new Date().toISOString(), score: finalScore, audit: log(`approved, score ${finalScore}`) });
+              }}
             >
               {run.review === "approved" ? (
                 "Reopen review"
@@ -135,17 +196,19 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               )}
             </Button>
           )}
+          {!researcher && (
           <Link href={`/app/play/${scenario.id}`}>
             <Button className="mt-2 w-full">
               <RotateCcw size={15} /> Play again
             </Button>
           </Link>
+          )}
           {staff && (
             <Button
               variant="ghost"
               className="mt-2 w-full text-danger hover:bg-danger-soft"
               onClick={() => {
-                if (confirm(`Delete this result for ${run.learner}? This cannot be undone.`)) {
+                if (confirm(`Delete the result "${scenario.title}" for ${run.learner}? This cannot be undone.`)) {
                   router.replace("/app/results");
                   deleteRuns([run.id]);
                 }
@@ -168,6 +231,18 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               <span>{conversations}</span>
             </div>
           </div>
+          {staff && (run.audit?.length ?? 0) > 0 && (
+            <details className="mt-4 border-t border-line pt-3 text-[12px] text-muted">
+              <summary className="cursor-pointer">History ({run.audit!.length})</summary>
+              <ul className="mt-2 space-y-1">
+                {run.audit!.map((a, k) => (
+                  <li key={k}>
+                    {new Date(a.at).toLocaleString()} · {a.by}: {a.action}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </Card>
       </div>
 
@@ -204,7 +279,8 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                 )}
                 <ItemComment
                   staff={staff}
-                  released={run.review === "approved"}
+                  locked={released}
+                  released={released}
                   value={run.assessment?.decisions?.[String(run.events.indexOf(e))]}
                   onSave={(v) => updateRun(run.id, { assessment: { ...run.assessment, decisions: { ...run.assessment?.decisions, [String(run.events.indexOf(e))]: v } } })}
                 />
@@ -219,28 +295,22 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
         <Card className="p-7">
           <h2 className="font-semibold">{staff ? "Open answers to mark" : "Your answers"}</h2>
           <div className="mt-4 space-y-4">
-            {answers.map((e, i) => {
-              if (e.kind !== "learner") return null;
-              const block = scenario.nodes.find((n) => n.id === e.blockId);
+            {answers.map(({ key, event: e, block }) => {
               const must = block?.data.mustMention ?? [];
               const hit = must.filter((m) => e.text.toLowerCase().includes(m.toLowerCase()));
+              const ai = run.assessment?.ai?.[key];
+              const points = answerPoints(run, key);
+              const sp = agents.find((a) => a.id === block?.data.agentId);
               return (
-                <div key={i} className="rounded-xl border border-line p-4">
+                <div key={key} className="rounded-xl border border-line p-4">
                   <div className="flex items-center gap-2 text-[13px] text-muted">
-                    {(() => {
-                      const sp = agents.find((a) => a.id === block?.data.agentId);
-                      return (
-                        <>
-                          <Avatar agent={sp} size={30} />
-                          {sp && (
-                            <span className="shrink-0 font-medium text-ink-2">
-                              {sp.name} <span className="font-normal text-muted">· {sp.title}</span>
-                            </span>
-                          )}
-                          <span className="min-w-0">{block?.data.text}</span>
-                        </>
-                      );
-                    })()}
+                    <Avatar agent={sp} size={30} />
+                    {sp && (
+                      <span className="shrink-0 font-medium text-ink-2">
+                        {sp.name} <span className="font-normal text-muted">· {sp.title}</span>
+                      </span>
+                    )}
+                    <span className="min-w-0">{block?.data.text}</span>
                   </div>
                   <p className="mt-2 flex gap-2 text-[14px]">
                     <MessageSquareQuote size={16} className="mt-0.5 shrink-0 text-muted" />
@@ -256,13 +326,22 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                       ))}
                     </div>
                   )}
-                  <AnswerMark
-                    staff={staff}
-                    released={run.review === "approved"}
-                    value={run.assessment?.answers?.[String(run.events.indexOf(e))]}
-                    suggested={must.length ? (hit.length === must.length ? "met" : hit.length ? "partly" : "not") : undefined}
-                    onSave={(v) => updateRun(run.id, { assessment: { ...run.assessment, answers: { ...run.assessment?.answers, [String(run.events.indexOf(e))]: v } } })}
-                  />
+                  {(staff || researcher) && ai && <AiMarkView mark={ai} />}
+                  {!points && <p className="mt-2 text-[12.5px] font-medium text-warn">Not scored yet · trainer to grade</p>}
+                  {!staff && !researcher && points?.by === "ai" && !released && (
+                    <p className="mt-2 text-[12.5px] text-muted">Checked by AI: {RATINGS.find((r) => r.value === ai?.rating)?.label}. Your trainer will confirm it.</p>
+                  )}
+                  {!researcher && (
+                    <AnswerMark
+                      staff={staff}
+                      locked={released}
+                      released={released}
+                      value={run.assessment?.answers?.[key]}
+                      suggested={ai?.rating ?? (must.length ? (hit.length === must.length ? "met" : hit.length ? "partly" : "not") : undefined)}
+                      suggestedBy={ai ? "AI" : "keywords"}
+                      onSave={(v) => saveMarks({ assessment: { ...run.assessment, answers: { ...run.assessment?.answers, [key]: v } } })}
+                    />
+                  )}
                 </div>
               );
             })}
@@ -286,7 +365,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                 </p>
               );
             }
-            if (e.kind === "learner") return <p key={i}><span className="font-semibold">You:</span> {e.text}</p>;
+            if (e.kind === "learner") return <p key={i}><span className="font-semibold">{staff || researcher ? "Learner" : "You"}:</span> {e.text}</p>;
             if (e.kind === "decision") return <p key={i} className="font-medium text-brand">→ {e.label}</p>;
             return null;
           })}
@@ -306,10 +385,9 @@ const RATINGS: { value: Rating; label: string; tone: "ok" | "warn" | "danger" }[
   { value: "not", label: "Not met", tone: "danger" },
 ];
 const GRADES: Grade[] = ["Not yet competent", "Competent", "Strong"];
-const gradeFor = (score: number): Grade => (score >= 85 ? "Strong" : score >= 70 ? "Competent" : "Not yet competent");
 
 /** Trainer comment under a decision; learners see it once the result is released. */
-function ItemComment({ staff, released, value, onSave }: { staff: boolean; released: boolean; value?: string; onSave: (v: string) => void }) {
+function ItemComment({ staff, locked, released, value, onSave }: { staff: boolean; locked: boolean; released: boolean; value?: string; onSave: (v: string) => void }) {
   if (!staff) {
     if (!released || !value) return null;
     return (
@@ -322,8 +400,10 @@ function ItemComment({ staff, released, value, onSave }: { staff: boolean; relea
   return (
     <Input
       defaultValue={value ?? ""}
+      disabled={locked}
+      onChange={(e) => onSave(e.target.value)}
       onBlur={(e) => e.target.value.trim() !== (value ?? "") && onSave(e.target.value.trim())}
-      placeholder="Add a comment for the learner…"
+      placeholder={locked ? "Reopen the review to change comments" : "Add a comment for the learner…"}
       className="mt-3 h-9 text-[13px]"
     />
   );
@@ -332,15 +412,19 @@ function ItemComment({ staff, released, value, onSave }: { staff: boolean; relea
 /** Mark an open answer Met / Partly met / Not met, with a comment. */
 function AnswerMark({
   staff,
+  locked,
   released,
   value,
   suggested,
+  suggestedBy,
   onSave,
 }: {
   staff: boolean;
+  locked: boolean;
   released: boolean;
   value?: { rating?: Rating; comment?: string };
   suggested?: Rating;
+  suggestedBy: string;
   onSave: (v: { rating?: Rating; comment?: string }) => void;
 }) {
   if (!staff) {
@@ -360,7 +444,9 @@ function AnswerMark({
         {RATINGS.map((r) => (
           <button
             key={r.value}
-            onClick={() => onSave({ ...value, rating: r.value })}
+            disabled={locked}
+            aria-pressed={value?.rating === r.value}
+            onClick={() => onSave({ ...value, rating: value?.rating === r.value ? undefined : r.value })}
             className={cn(
               "h-7 rounded-md border px-2.5 font-medium",
               value?.rating === r.value
@@ -375,57 +461,128 @@ function AnswerMark({
             {r.label}
           </button>
         ))}
-        {!value?.rating && suggested && <span className="text-muted">suggested from keywords: {RATINGS.find((r) => r.value === suggested)?.label}</span>}
+        {!value?.rating && suggested && (
+          <span className="text-muted">
+            suggested by {suggestedBy}: {RATINGS.find((r) => r.value === suggested)?.label}
+          </span>
+        )}
       </div>
       <Input
         defaultValue={value?.comment ?? ""}
-        onBlur={(e) => e.target.value.trim() !== (value?.comment ?? "") && onSave({ ...value, comment: e.target.value.trim() })}
-        placeholder="Comment on this answer…"
+        disabled={locked}
+        onChange={(e) => onSave({ ...value, comment: e.target.value })}
+        placeholder={locked ? "Reopen the review to change marks" : "Comment on this answer…"}
         className="h-9 bg-surface text-[13px]"
       />
     </div>
   );
 }
 
+/** The AI assessor's suggestion for one answer, shown to staff. */
+function AiMarkView({ mark }: { mark: AiMark }) {
+  const r = RATINGS.find((x) => x.value === mark.rating);
+  return (
+    <div className="mt-3 rounded-lg border border-ai/25 bg-ai-soft/40 p-3 text-[12.5px]">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1 font-semibold text-ai">
+          <Sparkles size={12} /> AI assessor
+        </span>
+        {r && <Badge tone={r.tone}>{r.label}</Badge>}
+        <span className="font-mono">{mark.score}/100</span>
+        <span className="text-muted">confidence {mark.confidence}</span>
+      </div>
+      {mark.evidence && <p className="mt-1.5 italic text-ink-2">“{mark.evidence}”</p>}
+      <p className="mt-1 text-ink-2">{mark.rationale}</p>
+      <p className="mt-1 text-[11.5px] text-muted">A suggestion only. Your mark below replaces it.</p>
+    </div>
+  );
+}
+
 /** The trainer's overall grade: final score, grade, reason for any change, and feedback. */
-function AssessPanel({ run, ruleScore, by, onSave }: { run: Run; ruleScore: number; by: string; onSave: (patch: Partial<Run>) => void }) {
-  const current = run.scoreChange?.to ?? run.score ?? ruleScore;
+function AssessPanel({
+  run,
+  ruleScore,
+  safetyGate,
+  by,
+  locked,
+  onSave,
+}: {
+  run: Run;
+  ruleScore: number;
+  safetyGate: boolean;
+  by: string;
+  locked: boolean;
+  onSave: (patch: Partial<Run>) => void;
+}) {
+  const current = run.scoreChange?.to ?? ruleScore;
   const [score, setScore] = useState(String(current));
   const [reason, setReason] = useState(run.scoreChange?.reason ?? "");
+  const [note, setNote] = useState(run.trainerNote ?? "");
+  const [saved, setSaved] = useState<string | null>(null);
+  // Follow the calculated score when marks change, unless the trainer is editing it.
+  useEffect(() => {
+    if (!run.scoreChange) setScore(String(ruleScore));
+  }, [ruleScore, run.scoreChange]);
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(null), 2000);
+    return () => clearTimeout(t);
+  }, [saved]);
+
   const n = Math.round(Number(score));
-  const valid = score !== "" && n >= 0 && n <= 100;
-  const changed = valid && n !== (run.scoreChange?.from ?? ruleScore);
+  const valid = score.trim() !== "" && n >= 0 && n <= 100;
+  const changed = valid && n !== ruleScore;
   const dirty = valid && (n !== current || (changed && reason.trim() !== (run.scoreChange?.reason ?? "")));
 
   function saveScore() {
     if (!valid) return;
-    const from = run.scoreChange?.from ?? ruleScore;
     onSave(
-      n === from
-        ? { score: from, scoreChange: undefined }
-        : { score: n, scoreChange: { from, to: n, reason: reason.trim(), by, at: new Date().toISOString() } },
+      n === ruleScore
+        ? { score: ruleScore, scoreChange: undefined }
+        : { score: n, scoreChange: { from: ruleScore, to: n, reason: reason.trim(), by, at: new Date().toISOString() } },
     );
+    setSaved("Score saved");
   }
 
   return (
     <div className="mt-4 space-y-3 border-t border-line pt-4">
-      <div className="text-[13px] font-semibold">Your assessment</div>
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-        <span className="text-ink-2">Final score</span>
-        <Input type="number" min={0} max={100} value={score} onChange={(e) => setScore(e.target.value)} className="h-8 w-20" />
-        <span className="text-muted">rule-based {run.scoreChange?.from ?? ruleScore}</span>
+      <div className="flex items-center justify-between">
+        <span className="text-[13px] font-semibold">Your assessment</span>
+        {saved && <span className="text-[12px] font-medium text-ok">✓ {saved}</span>}
       </div>
-      {changed && <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for changing the score (required)" className="h-9 text-[13px]" />}
-      {dirty && (
+      {locked && (
+        <p className="flex items-center gap-1.5 rounded-lg bg-subtle px-2.5 py-2 text-[12px] text-muted">
+          <Lock size={13} /> Released to the learner. Reopen the review to make changes.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+        <label htmlFor="final-score" className="text-ink-2">
+          Final score
+        </label>
+        <Input id="final-score" type="number" min={0} max={100} value={score} disabled={locked} onChange={(e) => setScore(e.target.value)} className="h-8 w-20" />
+        <span className="text-muted">calculated {ruleScore}</span>
+      </div>
+      {safetyGate && changed && n > 45 && <p className="text-[12px] text-warn">A safety-critical rule was broken; raising the score above 45 overrides the safety cap.</p>}
+      {changed && !locked && (
+        <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for changing the score (required)" aria-label="Reason for changing the score" className="h-9 text-[13px]" />
+      )}
+      {dirty && !locked && (
         <Button size="sm" variant="primary" disabled={changed && !reason.trim()} onClick={saveScore}>
           Save score
         </Button>
       )}
       <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-        <span className="text-ink-2">Grade</span>
+        <label htmlFor="grade" className="text-ink-2">
+          Grade
+        </label>
         <select
-          value={run.assessment?.grade ?? gradeFor(current)}
-          onChange={(e) => onSave({ assessment: { ...run.assessment, grade: e.target.value as Grade } })}
+          id="grade"
+          disabled={locked}
+          value={run.assessment?.grade ?? verdictFor(current, safetyGate && !run.scoreChange)}
+          onChange={(e) => {
+            onSave({ assessment: { ...run.assessment, grade: e.target.value as Grade } });
+            setSaved("Grade saved");
+          }}
           className="h-8 rounded-lg border border-line bg-surface px-2 text-[12.5px]"
         >
           {GRADES.map((g) => (
@@ -434,16 +591,23 @@ function AssessPanel({ run, ruleScore, by, onSave }: { run: Run; ruleScore: numb
         </select>
       </div>
       <div>
-        <label className="text-[12.5px] text-ink-2">Overall feedback for the learner</label>
+        <label htmlFor="trainer-note" className="text-[12.5px] text-ink-2">
+          Overall feedback for the learner
+        </label>
         <Textarea
+          id="trainer-note"
           rows={3}
-          defaultValue={run.trainerNote ?? ""}
-          onBlur={(e) => e.target.value.trim() !== (run.trainerNote ?? "") && onSave({ trainerNote: e.target.value.trim() || undefined })}
+          value={note}
+          disabled={locked}
+          onChange={(e) => {
+            setNote(e.target.value);
+            onSave({ trainerNote: e.target.value.trim() ? e.target.value : undefined });
+          }}
           placeholder="What went well, what to practise next…"
           className="mt-1 text-[13px]"
         />
       </div>
-      <p className="text-[11.5px] text-muted">Marks and comments save as you go. The learner sees them once you approve.</p>
+      <p className="text-[11.5px] text-muted">Marks, comments and feedback save as you type. The learner sees them once you approve.</p>
     </div>
   );
 }

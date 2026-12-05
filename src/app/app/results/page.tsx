@@ -5,7 +5,7 @@ import { useState } from "react";
 import { BarChart3, CheckCircle2, Download, FileSpreadsheet, FilePen, FlaskConical, Gauge, ShieldAlert, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
-import { scoreRun } from "@/lib/engine";
+import { scoreRun, verdictFor } from "@/lib/engine";
 import { KPI_KEYS } from "@/lib/types";
 import { Badge, Button, Card, Empty, IconButton, IconTile, PageHeader, cn } from "@/components/ui";
 import { downloadRunsCsv, isTestRun, pseudonyms } from "@/lib/roles";
@@ -37,7 +37,7 @@ export default function ResultsPage() {
   const pendingRuns = list.filter((r) => r.review === "pending" && !isTestRun(r));
 
   function approveAll() {
-    if (!confirm(`Approve all ${pendingRuns.length} provisional results?`)) return;
+    if (!confirm(`Approve all ${pendingRuns.length} results awaiting review? Learners will see them straight away.`)) return;
     const at = new Date().toISOString();
     pendingRuns.forEach((r) => updateRun(r.id, { review: "approved", approvedBy: session.name, approvedAt: at }));
   }
@@ -53,9 +53,16 @@ export default function ResultsPage() {
     URL.revokeObjectURL(url);
   }
 
+  function deleteMyData() {
+    const mine = runs.filter((r) => r.learner === session.name || r.learner === `${session.name} (test)`);
+    if (!mine.length) return;
+    if (!confirm(`Delete all ${mine.length} of your results, including transcripts and trainer feedback? This cannot be undone. Download your data first if you want a copy.`)) return;
+    deleteRuns(mine.map((r) => r.id));
+  }
+
   function exportCsv() {
     if (researcher) return downloadRunsCsv(list, scenarios, who);
-    const header = ["run_id", "participant", "scenario", "started", "finished", "outcome", "score", "safety_gate", "review", ...KPI_KEYS.map((k) => `end_${k}`), "decisions"];
+    const header = ["run_id", "learner", "scenario", "started", "finished", "outcome", "score", "safety_gate", "review", ...KPI_KEYS.map((k) => `end_${k}`), "decisions"];
     const rows = list.map((r) => {
       const s = scenarios.find((x) => x.id === r.scenarioId);
       const decisions = r.events.filter((e) => e.kind === "decision").map((e) => (e.kind === "decision" ? e.label : "")).join(" | ");
@@ -77,15 +84,26 @@ export default function ResultsPage() {
     <div className="space-y-6">
       <PageHeader
         tone="blue"
-        eyebrow="Rule-based scoring"
+        eyebrow={learner ? "Your results" : "Scoring"}
         icon={<BarChart3 size={24} />}
         title={learner ? t("myTraining") : t("results")}
-        subtitle={researcher ? "Learners are pseudonymised. Export for analysis." : "Scores are rule-based and provisional until a trainer approves them."}
+        subtitle={
+          researcher
+            ? "Learners are pseudonymised. Exports use research IDs. Export for analysis."
+            : learner
+              ? "Your trainer confirms every score and can add feedback."
+              : "Scores wait for your review: check AI-marked answers, add feedback, then approve."
+        }
         actions={
           learner ? (
-            <Button onClick={downloadMyData}>
-              <Download size={16} /> Download my data
-            </Button>
+            <>
+              <Button onClick={downloadMyData}>
+                <Download size={16} /> Download my data
+              </Button>
+              <Button variant="ghost" className="text-danger hover:bg-danger-soft" onClick={deleteMyData} disabled={!runs.some((r) => r.learner === session.name)}>
+                <Trash2 size={15} /> Delete my data
+              </Button>
+            </>
           ) : (
             <>
               {staff && pendingRuns.length > 1 && (
@@ -108,7 +126,7 @@ export default function ResultsPage() {
               <Button
                 variant="primary"
                 disabled={!list.length}
-                onClick={() => downloadRunsXlsx(list, scenarios, agents, who, `4sim-${researcher ? "research" : "results"}-${new Date().toISOString().slice(0, 10)}.xlsx`)}
+                onClick={() => downloadRunsXlsx(list, scenarios, agents, who, `4sim-${researcher ? "research" : "results"}-${new Date().toISOString().slice(0, 10)}.xlsx`, researcher)}
               >
                 <FileSpreadsheet size={16} /> Download Excel
               </Button>
@@ -168,13 +186,17 @@ export default function ResultsPage() {
             <tbody>
               {list.map((r) => {
                 const s = scenarios.find((x) => x.id === r.scenarioId);
-                const v = s ? scoreRun(s, r).verdict : null;
+                const v = s ? verdictFor(r.score ?? 0, scoreRun(s, r).safetyGate && !r.scoreChange) : null;
                 return (
                   <tr key={r.id} className="border-t border-line hover:bg-subtle/50">
                     <td className="px-5 py-3">
-                      <Link href={`/app/results/${r.id}`} className="font-medium hover:text-brand">
-                        {s?.title ?? "Deleted simulation"}
-                      </Link>
+                      {researcher ? (
+                        <span className="font-medium">{s?.title ?? "Deleted simulation"}</span>
+                      ) : (
+                        <Link href={`/app/results/${r.id}`} className="font-medium hover:text-brand">
+                          {s?.title ?? "Deleted simulation"}
+                        </Link>
+                      )}
                     </td>
                     <td className="px-3 py-3 text-ink-2">{who(r.learner)}</td>
                     <td className="px-3 py-3 text-muted">{new Date(r.startedAt).toLocaleString()}</td>
@@ -183,11 +205,14 @@ export default function ResultsPage() {
                     </td>
                     <td className="px-3 py-3 text-right">
                       <span className="font-mono font-semibold">{r.score}</span>
-                      <span className="block text-[11px] text-muted">{r.assessment?.grade ?? v}{r.scoreChange ? " · adjusted" : ""}</span>
+                      <span className="block text-[11px] text-muted">
+                        {r.assessment?.grade ?? v}
+                        {r.scoreChange ? " · adjusted" : ""}
+                      </span>
                     </td>
                     <td className="px-5 py-3">
                       <span className="flex flex-wrap items-center gap-1">
-                        {r.review === "approved" ? <Badge tone="ok">Approved</Badge> : <Badge tone="warn">Provisional</Badge>}
+                        {r.review === "approved" ? <Badge tone="ok">Approved</Badge> : <Badge tone="warn">{learner ? "Awaiting trainer" : "To review"}</Badge>}
                         {isTestRun(r) && (
                           <Badge>
                             <FlaskConical size={11} /> test
@@ -209,7 +234,7 @@ export default function ResultsPage() {
                           <IconButton
                             label="Delete result"
                             className="h-8 w-8 text-muted hover:bg-danger-soft hover:text-danger"
-                            onClick={() => confirm(`Delete this result for ${r.learner}?`) && deleteRuns([r.id])}
+                            onClick={() => confirm(`Delete the result "${s?.title ?? "simulation"}" for ${r.learner}? This cannot be undone.`) && deleteRuns([r.id])}
                           >
                             <Trash2 size={15} />
                           </IconButton>
