@@ -10,10 +10,11 @@ import { aiStatus, getAgentLine } from "@/lib/ai/client";
 import { applyEffects, blockById, evaluateCondition, newRun, nextId, openAnswers, scoreRun } from "@/lib/engine";
 import { assessAndSave } from "@/lib/assess";
 import { speak, stopSpeaking, useSpeechInput } from "@/lib/speech";
-import { KPI_KEYS, type Block, type DecisionOption, type KpiDelta, type Run, type RunEvent, type RunSurveys, type Scenario } from "@/lib/types";
+import { KPI_KEYS, type Block, type DecisionOption, type KpiDelta, type FlagReason, type Run, type RunEvent, type RunFlag, type RunSurveys, type Scenario } from "@/lib/types";
 import { Avatar, Badge, Button, KPI_COLOR, KpiMeter, Progress, Typing, cn } from "@/components/ui";
 import { Cover } from "@/components/Cover";
 import { PostSurveys, PreTest } from "@/components/Surveys";
+import { FlagLine } from "@/components/FlagLine";
 import { postSurveysDue, researchOf } from "@/lib/surveys";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -94,6 +95,13 @@ function Room({ scenario }: { scenario: Scenario }) {
   function push(ev: RunEvent, patch: Partial<Run> = {}) {
     const r = runRef.current!;
     commit({ ...r, ...patch, events: [...r.events, ev] });
+  }
+
+  /** The learner reports an AI line; it goes to the trainer's quality monitor. */
+  function flagLine(event: number, agentId: string, reason: FlagReason, note?: string) {
+    const r = runRef.current!;
+    const f: RunFlag = { event, agentId, reason, note, by: session.name, at: now() };
+    commit({ ...r, flags: [...(r.flags ?? []), f] });
   }
 
   async function voiceLine(agentId: string, opts: { intent?: string; fallback?: string; learnerMessage?: string; blockId?: string; noQuestion?: boolean }) {
@@ -398,7 +406,14 @@ function Room({ scenario }: { scenario: Scenario }) {
         <div className="flex-1 overflow-y-auto">
           <div className="mx-auto max-w-2xl space-y-4 px-4 py-5 sm:px-6 sm:py-8 2xl:max-w-3xl">
             {run.events.map((e, i) => (
-              <EventView key={i} e={e} agentOf={agentOf} aiLabel={t("aiCharacter")} />
+              <EventView
+                key={i}
+                e={e}
+                agentOf={agentOf}
+                aiLabel={t("aiCharacter")}
+                flag={run.flags?.find((f) => f.event === i)}
+                onFlag={e.kind === "agent" && e.ai ? (reason, note) => flagLine(i, e.agentId, reason, note) : undefined}
+              />
             ))}
             {typing && (
               <div className="animate-rise flex items-center gap-3">
@@ -590,7 +605,19 @@ function Room({ scenario }: { scenario: Scenario }) {
   );
 }
 
-function EventView({ e, agentOf, aiLabel }: { e: RunEvent; agentOf: (id?: string) => ReturnType<typeof useStore.getState>["agents"][number] | undefined; aiLabel: string }) {
+function EventView({
+  e,
+  agentOf,
+  aiLabel,
+  flag,
+  onFlag,
+}: {
+  e: RunEvent;
+  agentOf: (id?: string) => ReturnType<typeof useStore.getState>["agents"][number] | undefined;
+  aiLabel: string;
+  flag?: RunFlag;
+  onFlag?: (reason: FlagReason, note?: string) => void;
+}) {
   if (e.kind === "narration")
     return (
       <div className="animate-rise rounded-2xl border border-dashed border-line-strong bg-surface/60 px-5 py-4 text-[14.5px] leading-relaxed text-ink-2 italic">
@@ -615,6 +642,7 @@ function EventView({ e, agentOf, aiLabel }: { e: RunEvent; agentOf: (id?: string
             )}
           </div>
           <div className="mt-1 inline-block rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-2.5 text-[14.5px] leading-relaxed">{e.text}</div>
+          {(onFlag || flag) && <div>{<FlagLine flag={flag} onFlag={onFlag ?? (() => {})} />}</div>}
         </div>
       </div>
     );

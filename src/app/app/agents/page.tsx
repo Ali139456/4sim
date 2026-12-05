@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Camera, Copy, LayoutGrid, List, Pencil, Plus, Search, ShieldAlert, Trash2, Users, X } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { AgentTestBench } from "@/components/AgentTestBench";
 import { useT } from "@/lib/i18n";
 import type { Agent } from "@/lib/types";
 import { Avatar, Button, Card, IconButton, Input, PageHeader, cn } from "@/components/ui";
@@ -393,7 +394,7 @@ function AgentEditor({ agent, onClose, onDeleted, onDuplicated }: { agent: Agent
   const scenarios = useStore((s) => s.scenarios);
   const set = (patch: Partial<Agent>) => updateAgent(agent.id, patch);
   const [traits, setTraits] = useState(agent.traits.join(", "));
-  const [tab, setTab] = useState<"personality" | "rules" | "knowledge">("personality");
+  const [tab, setTab] = useState<"personality" | "rules" | "knowledge" | "test">("personality");
   const fileRef = useRef<HTMLInputElement>(null);
   const [photoError, setPhotoError] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -415,6 +416,7 @@ function AgentEditor({ agent, onClose, onDeleted, onDuplicated }: { agent: Agent
     { id: "personality" as const, label: "Personality" },
     { id: "rules" as const, label: "Rules", count: agent.rules.length + agent.redLines.length },
     { id: "knowledge" as const, label: "Knowledge", count: linkedDocs },
+    { id: "test" as const, label: "Test bench", count: agent.tests?.length || undefined },
   ];
 
   return (
@@ -632,6 +634,8 @@ function AgentEditor({ agent, onClose, onDeleted, onDuplicated }: { agent: Agent
             </p>
           </div>
         )}
+
+        {tab === "test" && <AgentTestBench agent={agent} />}
 
         {tab === "knowledge" && (
           <div>

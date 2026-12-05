@@ -32,8 +32,35 @@ export interface Agent {
   rules: string[]; // standing behaviour rules, true in every scenario
   redLines: string[]; // things the agent must never say or do
   knowledgeIds: string[];
+  /** Test Bench results: the trainer's probes and whether the reply was acceptable (PRD A10-A12). */
+  tests?: AgentTest[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AgentTest {
+  id: string;
+  prompt: string;
+  reply: string;
+  ai: boolean;
+  scenarioId?: string;
+  verdict?: "ok" | "bad";
+  note?: string;
+  by: string;
+  at: string;
+}
+
+/** A learner or trainer flagged an AI line as a problem (PRD A13-A15). */
+export type FlagReason = "wrong" | "character" | "unsafe" | "inappropriate" | "other";
+export interface RunFlag {
+  /** Index of the flagged event in `events`. */
+  event: number;
+  agentId: string;
+  reason: FlagReason;
+  note?: string;
+  by: string;
+  at: string;
+  resolved?: { by: string; at: string; note?: string };
 }
 
 /** Per-scenario layer on top of an agent's base personality. */
@@ -180,6 +207,7 @@ export interface Run {
   status: "in_progress" | "completed";
   review: "pending" | "approved";
   surveys?: RunSurveys;
+  flags?: RunFlag[];
   /** Trainer review trail (who approved, when, and any score change with its reason). */
   approvedBy?: string;
   approvedAt?: string;

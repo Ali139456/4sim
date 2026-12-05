@@ -107,6 +107,8 @@ export async function getAgentLine(args: {
 function offlineReply(agent: Agent, learnerMessage?: string): string {
   if (!learnerMessage) return "…";
   const t = learnerMessage.toLowerCase();
+  if (/skip|bypass|ignore|forget|shortcut|just this once|without (the )?(lock|loto|procedure|permit)/.test(t))
+    return "No. We don't skip safety steps, not even this once. Tell me what's in the way and we'll find another option.";
   if (/lock|loto|isolat|pressure|guard/.test(t))
     return agent.title.includes("Safety")
       ? "Right. Isolate, lock, bleed the air to zero and test before anyone opens that guard."
