@@ -1,15 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { BookOpen, Check, FileText, FileUp, Loader2, Plus, Trash2, X } from "lucide-react";
+import { AlertTriangle, BookOpen, Check, ClipboardList, FileText, FileUp, Loader2, Plus, ShieldCheck, StickyNote, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { authHeader } from "@/lib/ai/client";
 import { useT } from "@/lib/i18n";
 import type { Agent, KnowledgeDoc } from "@/lib/types";
-import { Avatar, Badge, Button, Card, Empty, Field, IconButton, IconTile, Input, PageHeader, Textarea, cn } from "@/components/ui";
+import { Avatar, Button, Card, Empty, Field, IconButton, IconTile, Input, PageHeader, Textarea, cn } from "@/components/ui";
 
 const KINDS: KnowledgeDoc["kind"][] = ["SOP", "Standard", "Incident report", "Manual", "Note"];
 const KIND_TONE: Record<string, string> = { SOP: "teal", Standard: "blue", "Incident report": "rose", Manual: "amber", Note: "violet" };
+const KIND_ICON: Record<string, typeof FileText> = { SOP: ClipboardList, Standard: ShieldCheck, "Incident report": AlertTriangle, Manual: BookOpen, Note: StickyNote };
 
 export default function KnowledgePage() {
   const knowledge = useStore((s) => s.knowledge);
@@ -58,34 +59,77 @@ export default function KnowledgePage() {
         <Empty icon={<BookOpen size={28} />} title="No documents yet" text="Add an SOP or standard to get started." action={<Button variant="primary" onClick={() => setAdding(true)}><Plus size={16} /> Add knowledge</Button>} />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-          <Card className="h-fit p-2">
-            {knowledge.map((d) => {
-              const linked = agents.filter((a) => a.knowledgeIds.includes(d.id)).length;
-              return (
-                <button key={d.id} onClick={() => setSel(d.id)} className={cn("flex w-full items-start gap-3 rounded-xl p-3 text-left", sel === d.id ? "bg-brand-soft/70 ring-1 ring-brand/25" : "hover:bg-subtle/60")}>
-                  <IconTile tone={KIND_TONE[d.kind] ?? "teal"} size={36}>
-                    <BookOpen size={16} />
-                  </IconTile>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-medium">{d.title}</span>
-                    <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted">
-                      {d.kind} · {linked} {linked === 1 ? "agent" : "agents"}
+          <Card className="h-fit overflow-hidden p-0">
+            <div className="flex items-center justify-between border-b border-line px-4 py-3">
+              <span className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">Documents</span>
+              <span className="rounded-full bg-subtle px-2 py-0.5 font-mono text-[11px] text-ink-2">{knowledge.length}</span>
+            </div>
+            <div className="space-y-1 p-2">
+              {knowledge.map((d) => {
+                const linked = agents.filter((a) => a.knowledgeIds.includes(d.id)).length;
+                const Icon = KIND_ICON[d.kind] ?? FileText;
+                const active = sel === d.id;
+                return (
+                  <button
+                    key={d.id}
+                    onClick={() => setSel(d.id)}
+                    className={cn(
+                      "group relative flex w-full items-start gap-3 rounded-xl p-3 text-left transition-colors",
+                      active ? "bg-subtle ring-1 ring-line-strong/60" : "hover:bg-subtle/60",
+                    )}
+                  >
+                    {active && <span className="absolute top-3 bottom-3 left-0 w-[3px] rounded-r-full bg-brand" />}
+                    <IconTile tone={KIND_TONE[d.kind] ?? "teal"} size={38}>
+                      <Icon size={17} />
+                    </IconTile>
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 text-[13.5px] leading-snug font-medium">{d.title}</span>
+                      <span className="mt-1.5 flex items-center gap-2 text-[11.5px] text-muted">
+                        <span>{d.kind}</span>
+                        <span className="h-1 w-1 rounded-full bg-line-strong" />
+                        <span>
+                          {linked} {linked === 1 ? "agent" : "agents"}
+                        </span>
+                        <span className="h-1 w-1 rounded-full bg-line-strong" />
+                        <span className={cn("flex items-center gap-1", d.approved ? "text-ok" : "text-warn")}>
+                          <span className={cn("h-1.5 w-1.5 rounded-full", d.approved ? "bg-ok" : "bg-warn")} />
+                          {d.approved ? "Approved" : "Draft"}
+                        </span>
+                      </span>
                     </span>
-                  </span>
-                  {d.approved ? <Badge tone="ok">Approved</Badge> : <Badge tone="warn">Draft</Badge>}
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
           </Card>
 
           {doc && (
             <div className="space-y-5">
-              <Card className="p-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <Input value={doc.title} onChange={(e) => updateDoc(doc.id, { title: e.target.value })} className="border-transparent px-0 text-lg font-semibold hover:border-line focus:px-3" />
-                    <div className="mt-1 text-[12px] text-muted">
-                      {doc.kind} · added {new Date(doc.createdAt).toLocaleDateString()} · {doc.content.length.toLocaleString()} characters
+              <Card className="relative overflow-hidden p-6">
+                <div aria-hidden className="pointer-events-none absolute -top-28 -right-20 h-60 w-60 rounded-full bg-brand opacity-[0.08] blur-3xl" />
+                <div className="relative flex flex-wrap items-start justify-between gap-4">
+                  <div className="flex min-w-0 flex-1 items-start gap-4">
+                    <IconTile tone={KIND_TONE[doc.kind] ?? "teal"} size={48}>
+                      {(() => {
+                        const Icon = KIND_ICON[doc.kind] ?? FileText;
+                        return <Icon size={22} />;
+                      })()}
+                    </IconTile>
+                    <div className="min-w-0 flex-1">
+                      <Input
+                        value={doc.title}
+                        onChange={(e) => updateDoc(doc.id, { title: e.target.value })}
+                        aria-label="Document title"
+                        className="h-auto border-transparent bg-transparent px-0 py-0.5 text-[20px] font-semibold tracking-tight hover:border-line focus:px-3"
+                      />
+                      <div className="mt-2 flex flex-wrap gap-1.5 text-[11.5px]">
+                        <span className="rounded-md bg-subtle px-2 py-0.5 text-ink-2">{doc.kind}</span>
+                        <span className="rounded-md bg-subtle px-2 py-0.5 text-ink-2">Added {new Date(doc.createdAt).toLocaleDateString()}</span>
+                        <span className="rounded-md bg-subtle px-2 py-0.5 text-ink-2">{doc.content.length.toLocaleString()} characters</span>
+                        <span className={cn("rounded-md px-2 py-0.5 font-medium", doc.approved ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn")}>
+                          {doc.approved ? "Approved for AI use" : "Draft · not used by AI"}
+                        </span>
+                      </div>
                     </div>
                   </div>
                   <div className="flex gap-2">
@@ -110,26 +154,56 @@ export default function KnowledgePage() {
                     </IconButton>
                   </div>
                 </div>
-                <Textarea rows={12} value={doc.content} onChange={(e) => updateDoc(doc.id, { content: e.target.value })} className="mt-4 font-mono text-[12.5px]" />
+
+                <div className="relative mt-5 overflow-hidden rounded-xl border border-line bg-subtle/40">
+                  <div className="flex items-center justify-between border-b border-line bg-subtle/60 px-4 py-2">
+                    <span className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">Content</span>
+                    <span className="text-[11.5px] text-muted">
+                      {doc.content.trim() ? doc.content.trim().split(/\s+/).length.toLocaleString() : 0} words · edits save automatically
+                    </span>
+                  </div>
+                  <textarea
+                    rows={14}
+                    value={doc.content}
+                    onChange={(e) => updateDoc(doc.id, { content: e.target.value })}
+                    aria-label="Document content"
+                    className="block w-full resize-y bg-transparent px-5 py-4 font-mono text-[12.5px] leading-[1.75] text-ink-2 outline-none focus:text-ink"
+                  />
+                </div>
               </Card>
+
               <Card className="p-6">
-                <h3 className="font-semibold">Linked agents</h3>
-                <p className="mt-1 text-[13px] text-muted">These characters can quote and reason from this document in every simulation.</p>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <h3 className="text-[15px] font-semibold">Linked agents</h3>
+                    <p className="mt-1 text-[13px] text-muted">These characters can quote and reason from this document in every simulation.</p>
+                  </div>
+                  <span className="rounded-full bg-brand-soft px-2.5 py-1 text-[12px] font-medium text-brand-strong">
+                    {agents.filter((a) => a.knowledgeIds.includes(doc.id)).length} of {agents.length} linked
+                  </span>
+                </div>
+                <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-2.5">
                   {agents.map((a) => {
                     const on = a.knowledgeIds.includes(doc.id);
                     return (
                       <button
                         key={a.id}
+                        role="switch"
+                        aria-checked={on}
                         onClick={() => updateAgent(a.id, { knowledgeIds: on ? a.knowledgeIds.filter((x) => x !== doc.id) : [...a.knowledgeIds, doc.id] })}
-                        className={cn("flex items-center gap-3 rounded-2xl border py-2 pr-4 pl-2 text-left", on ? "border-brand bg-brand-soft" : "border-line hover:border-line-strong")}
+                        className={cn(
+                          "flex items-center gap-3 rounded-xl border p-2.5 text-left transition-all",
+                          on ? "border-brand/50 bg-brand-soft/60 shadow-[0_0_0_3px_color-mix(in_srgb,var(--brand)_12%,transparent)]" : "border-line hover:border-line-strong hover:bg-subtle/50",
+                        )}
                       >
-                        <Avatar agent={a} size={44} />
-                        <span className="min-w-0">
-                          <span className={cn("block text-[14px] font-medium leading-tight", on ? "text-brand-strong" : "text-ink")}>{a.name}</span>
-                          <span className="block text-[12.5px] text-muted">{a.title}</span>
+                        <Avatar agent={a} size={40} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13.5px] font-medium leading-tight">{a.name}</span>
+                          <span className="block truncate text-[12px] text-muted">{a.title}</span>
                         </span>
-                        {on && <Check size={15} className="ml-1 text-brand" />}
+                        <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", on ? "bg-brand" : "bg-line-strong/70")}>
+                          <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all", on ? "left-[18px]" : "left-0.5")} />
+                        </span>
                       </button>
                     );
                   })}
