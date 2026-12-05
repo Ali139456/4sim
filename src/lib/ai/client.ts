@@ -29,6 +29,13 @@ function transcriptLines(run: Run, agents: Agent[]): string[] {
   });
 }
 
+/** Remove questions at the end of a line, as long as at least one statement is left. */
+export function dropTrailingQuestions(text: string): string {
+  const parts = text.trim().match(/[^.!?…]+(?:[.!?…]+["'”’)]*|$)\s*/g) ?? [text];
+  while (parts.length > 1 && /[?？;;]["'”’)]*\s*$/.test(parts[parts.length - 1])) parts.pop();
+  return parts.join("").trim();
+}
+
 /** Ask an agent for its next line. Falls back to the scripted line when AI is off or fails. */
 export async function getAgentLine(args: {
   lang: Lang;
@@ -41,6 +48,8 @@ export async function getAgentLine(args: {
   intent?: string;
   fallback?: string;
   learnerMessage?: string;
+  /** The scene moves on straight after this line, so it must not end on a question. */
+  noQuestion?: boolean;
 }): Promise<{ text: string; ai: boolean }> {
   const { agent, scenario } = args;
   const cast = scenario.cast.find((c) => c.agentId === agent.id) ?? null;
@@ -89,7 +98,7 @@ export async function getAgentLine(args: {
     });
     if (!res.ok) return { text: fallbackText, ai: false };
     const json = (await res.json()) as { text: string };
-    return { text: json.text, ai: true };
+    return { text: args.noQuestion ? dropTrailingQuestions(json.text) : json.text, ai: true };
   } catch {
     return { text: fallbackText, ai: false };
   }

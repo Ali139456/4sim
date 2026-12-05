@@ -92,7 +92,7 @@ function Room({ scenario }: { scenario: Scenario }) {
     commit({ ...r, ...patch, events: [...r.events, ev] });
   }
 
-  async function voiceLine(agentId: string, opts: { intent?: string; fallback?: string; learnerMessage?: string; blockId?: string }) {
+  async function voiceLine(agentId: string, opts: { intent?: string; fallback?: string; learnerMessage?: string; blockId?: string; noQuestion?: boolean }) {
     const agent = agentOf(agentId);
     if (!agent) return;
     setTyping(agentId);
@@ -137,7 +137,7 @@ function Room({ scenario }: { scenario: Scenario }) {
         commit({ ...runRef.current!, currentBlockId: b.id });
         const after = blockById(scenario, nextId(scenario, b.id));
         const closing = after?.type === "end" ? " This is the last line before the scene ends: do not ask the learner a question." : "";
-        if (b.data.agentId) await voiceLine(b.data.agentId, { intent: (b.data.intent || b.data.text || "") + closing, fallback: b.data.text, blockId: b.id });
+        if (b.data.agentId) await voiceLine(b.data.agentId, { intent: (b.data.intent || b.data.text || "") + closing, fallback: b.data.text, blockId: b.id, noQuestion: !!closing });
         cur = nextId(scenario, b.id);
         continue;
       }
@@ -220,6 +220,7 @@ function Room({ scenario }: { scenario: Scenario }) {
       await voiceLine(b.data.agentId, {
         learnerMessage: text,
         intent: "React to the learner's answer in one short sentence. Do not ask a question: the scene moves on straight after.",
+        noQuestion: true,
       });
     advanceFrom(nextId(scenario, b.id));
   }

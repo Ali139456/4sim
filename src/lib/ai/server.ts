@@ -223,7 +223,7 @@ ${knowledge}
 
 export async function agentReply(i: AgentReplyInput): Promise<string> {
   const instruction = i.learnerMessage
-    ? `The learner (shift team leader) says to you: "${i.learnerMessage}"\nRespond as ${i.agent.name}.`
+    ? `The learner (shift team leader) says to you: "${i.learnerMessage}"\nRespond as ${i.agent.name}.${i.intent ? `\n${i.intent}` : ""}`
     : `Say your next line. What you want to get across: ${i.intent || "react to what just happened"}.`;
 
   const transcript = i.transcript.length ? i.transcript.slice(-14).join("\n") : "(nothing said yet)";
