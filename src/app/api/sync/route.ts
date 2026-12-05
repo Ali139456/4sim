@@ -21,7 +21,10 @@ import { demoUser, type DemoUser } from "@/lib/demoSession";
 
 export const maxDuration = 30;
 
-const KINDS = new Set(["scenario", "agent", "knowledge", "run"]);
+const CORE = new Set(["scenario", "agent", "knowledge", "run"]);
+// Added by migration 0004; until it runs, these fail quietly and stay in the browser.
+const EXTRA = new Set(["consent", "access"]);
+const KINDS = new Set([...CORE, ...EXTRA]);
 type Row = { kind: string; id: string; data: unknown };
 
 function config() {
@@ -57,12 +60,25 @@ async function code(name: string) {
   return `Participant ${Buffer.from(h).toString("hex").slice(0, 6).toUpperCase()}`;
 }
 
+const nameOf = (r: Row) => (r.data as { name?: string } | null)?.name;
+const emailOf = (r: Row) => (r.data as { email?: string } | null)?.email?.toLowerCase();
+
 /** What this role may read. */
 async function visible(rows: Row[], u: DemoUser): Promise<Row[]> {
   if (staff(u)) return rows;
-  if (u.role === "learner") return rows.filter((r) => r.kind !== "run" || learnerOf(r) === u.name);
-  // Researchers: results without names.
-  return Promise.all(rows.map(async (r) => (r.kind === "run" ? { ...r, data: { ...(r.data as object), learner: await code(learnerOf(r) ?? "") } } : r)));
+  if (u.role === "learner")
+    return rows.filter((r) =>
+      r.kind === "run" || r.kind === "access" ? learnerOf(r) === u.name : r.kind === "consent" ? emailOf(r) === u.email : true,
+    );
+  // Researchers: results and consents without names or emails; no access log.
+  const out: Row[] = [];
+  for (const r of rows) {
+    if (r.kind === "access") continue;
+    if (r.kind === "run") out.push({ ...r, data: { ...(r.data as object), learner: await code(learnerOf(r) ?? "") } });
+    else if (r.kind === "consent") out.push({ ...r, id: await code(nameOf(r) ?? ""), data: { ...(r.data as object), id: "", email: "", name: await code(nameOf(r) ?? "") } });
+    else out.push(r);
+  }
+  return out;
 }
 
 export async function GET(req: Request) {
@@ -97,9 +113,11 @@ export async function POST(req: Request) {
   const asked = upsert.length + remove.length;
 
   if (user.role === "researcher") {
-    upsert = [];
+    // Researchers only add their own access-log entries (exports).
+    upsert = upsert.filter((r) => r.kind === "access" && (r.data as { by?: string }).by === user.name);
     remove = [];
   } else if (user.role === "learner") {
+    const ownConsent = (r: Row) => r.kind === "consent" && emailOf(r) === user.email && r.id === `cs-${user.email}`;
     // Learners save only their own results, and never take over someone else's.
     const ids = [...new Set([...upsert, ...remove].filter((r) => r.kind === "run").map((r) => r.id))];
     const owner = new Map<string, string | undefined>();
@@ -110,17 +128,18 @@ export async function POST(req: Request) {
       for (const r of (await res.json()) as { id: string; data: { learner?: string } }[]) owner.set(r.id, r.data?.learner);
     }
     const mine = (id: string) => !owner.has(id) || owner.get(id) === user.name;
-    upsert = upsert.filter((r) => r.kind === "run" && learnerOf(r) === user.name && mine(r.id));
+    upsert = upsert.filter((r) => ownConsent(r) || (r.kind === "run" && learnerOf(r) === user.name && mine(r.id)));
     remove = remove.filter((r) => r.kind === "run" && owner.has(r.id) && owner.get(r.id) === user.name);
   }
 
-  if (upsert.length) {
+  for (const group of [upsert.filter((r) => CORE.has(r.kind)), upsert.filter((r) => EXTRA.has(r.kind))]) {
+    if (!group.length) continue;
     const res = await fetch(`${cfg.url}?on_conflict=kind,id`, {
       method: "POST",
       headers: { ...cfg.headers, prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify(upsert.map(({ kind, id, data }) => ({ kind, id, data }))),
+      body: JSON.stringify(group.map(({ kind, id, data }) => ({ kind, id, data }))),
     });
-    if (!res.ok) return refuse(502, "storage_unavailable");
+    if (!res.ok && CORE.has(group[0].kind)) return refuse(502, "storage_unavailable");
   }
   for (const kind of KINDS) {
     const ids = remove.filter((r) => r.kind === kind).map((r) => `"${r.id.replace(/"/g, "")}"`);
@@ -129,7 +148,7 @@ export async function POST(req: Request) {
       method: "DELETE",
       headers: { ...cfg.headers, prefer: "return=minimal" },
     });
-    if (!res.ok) return refuse(502, "storage_unavailable");
+    if (!res.ok && CORE.has(kind)) return refuse(502, "storage_unavailable");
   }
   // Changes this role may not make are skipped, not failed, so the browser doesn't retry them forever.
   return NextResponse.json({ ok: true, saved: upsert.length, removed: remove.length, skipped: asked - upsert.length - remove.length });

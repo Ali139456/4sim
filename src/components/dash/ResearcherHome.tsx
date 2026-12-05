@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Download, FlaskConical, Gauge, ShieldAlert, Target, Users } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { KPI_KEYS } from "@/lib/types";
-import { downloadRunsCsv, isTestRun, pseudonyms } from "@/lib/roles";
+import { downloadRunsCsv, isTestRun, pseudonyms, withResearchConsent } from "@/lib/roles";
+import { logRuns } from "@/lib/audit";
 import { Badge, Button, Card, KPI_COLOR, Progress } from "@/components/ui";
 import { CATEGORY_DOT } from "@/components/AppShell";
 import { BarChart, StatCard, mean, pct, today } from "./charts";
@@ -14,8 +15,10 @@ const KPI_LABEL = { production: "Production", quality: "Quality", safety: "Safet
 export function ResearcherHome() {
   const scenarios = useStore((s) => s.scenarios);
   const runs = useStore((s) => s.runs);
+  const consents = useStore((s) => s.consents);
 
-  const data = runs.filter((r) => r.status === "completed" && !isTestRun(r)).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  // Only learners who allowed research use (PRD G11).
+  const data = withResearchConsent(runs.filter((r) => r.status === "completed" && !isTestRun(r)), consents).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   const who = pseudonyms(data);
   const participants = new Set(data.map((r) => r.learner)).size;
   const scores = data.map((r) => r.score ?? 0);
@@ -72,7 +75,7 @@ export function ResearcherHome() {
           <Link href="/app/results">
             <Button>Open dataset</Button>
           </Link>
-          <Button variant="primary" disabled={!data.length} onClick={() => downloadRunsCsv(data, scenarios, who)}>
+          <Button variant="primary" disabled={!data.length} onClick={() => (logRuns(data, "exported", "Research CSV export"), downloadRunsCsv(data, scenarios, who))}>
             <Download size={15} /> Export CSV
           </Button>
         </div>

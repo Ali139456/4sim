@@ -24,6 +24,7 @@ import {
   Moon,
   Search,
   Settings,
+  ShieldCheck,
   Sparkles,
   Sun,
   Users,
@@ -37,6 +38,7 @@ import { useTheme } from "@/lib/theme";
 import type { Category, Role } from "@/lib/types";
 import { Button, Progress, cn } from "./ui";
 import { ROLE_META, canAccess, isTestRun } from "@/lib/roles";
+import { ConsentGate, currentConsent } from "./ConsentGate";
 
 type NavItem = { href: string; key: string; icon: typeof LayoutDashboard };
 
@@ -46,6 +48,7 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/app", key: "home", icon: LayoutDashboard },
     { href: "/app/library", key: "Simulations", icon: LibraryBig },
     { href: "/app/results", key: "myTraining", icon: GraduationCap },
+    { href: "/app/privacy", key: "My data", icon: ShieldCheck },
   ],
   educator: [
     { href: "/app", key: "home", icon: LayoutDashboard },
@@ -53,11 +56,13 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/app/agents", key: "agents", icon: Users },
     { href: "/app/knowledge", key: "knowledge", icon: BookOpen },
     { href: "/app/results", key: "Review results", icon: ClipboardCheck },
+    { href: "/app/privacy", key: "My data", icon: ShieldCheck },
   ],
   researcher: [
     { href: "/app", key: "Analytics", icon: ChartSpline },
     { href: "/app/results", key: "Dataset", icon: Table2 },
     { href: "/app/library", key: "Simulations", icon: LibraryBig },
+    { href: "/app/privacy", key: "My data", icon: ShieldCheck },
   ],
   admin: [
     { href: "/app", key: "Overview", icon: Gauge },
@@ -66,6 +71,7 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/app/agents", key: "agents", icon: Users },
     { href: "/app/knowledge", key: "knowledge", icon: BookOpen },
     { href: "/app/results", key: "results", icon: BarChart3 },
+    { href: "/app/privacy", key: "Data & privacy", icon: ShieldCheck },
   ],
 };
 
@@ -81,6 +87,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const hydrated = useHydrated();
   const session = useStore((s) => s.session);
   const signOut = useStore((s) => s.signOut);
+  const consents = useStore((s) => s.consents);
+  const syncStatus = useSyncStatus();
   const lang = useStore((s) => s.lang);
   const setLang = useStore((s) => s.setLang);
   const scenarios = useStore((s) => s.scenarios);
@@ -118,6 +126,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       .catch(() => {});
   }, [demoEmail, signOut, router]);
 
+  async function doSignOut() {
+    if (supabaseEnabled) await supabase()?.auth.signOut();
+    await fetch("/api/demo-login", { method: "DELETE" }).catch(() => {});
+    signOut();
+    router.replace("/");
+  }
+
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
@@ -136,6 +151,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (!hydrated || !session) {
     return <div className="flex h-dvh items-center justify-center bg-bg text-sm text-muted">Loading…</div>;
+  }
+
+  // First sign-in (or a new notice version): consent and AI disclosure before anything else.
+  if (!currentConsent(consents, session)) {
+    return (
+      <>
+        <SupabaseSync />
+        {syncStatus === "checking" ? (
+          <div className="flex h-dvh items-center justify-center bg-bg text-sm text-muted">Loading…</div>
+        ) : (
+          <ConsentGate onDecline={doSignOut} />
+        )}
+      </>
+    );
   }
 
   const staff = session.role === "educator" || session.role === "admin";
@@ -356,12 +385,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </span>
               </span>
               <button
-                onClick={async () => {
-                  if (supabaseEnabled) await supabase()?.auth.signOut();
-                  await fetch("/api/demo-login", { method: "DELETE" }).catch(() => {});
-                  signOut();
-                  router.replace("/");
-                }}
+                onClick={doSignOut}
                 aria-label={t("signOut")}
                 title={t("signOut")}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-subtle hover:text-ink"

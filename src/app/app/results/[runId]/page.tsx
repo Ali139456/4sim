@@ -8,7 +8,8 @@ import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { answerPoints, openAnswers, scoreRun, verdictFor } from "@/lib/engine";
 import { assessAndSave, rescored } from "@/lib/assess";
-import { isTestRun, pseudonyms } from "@/lib/roles";
+import { isTestRun, pseudonyms, withResearchConsent } from "@/lib/roles";
+import { logRuns } from "@/lib/audit";
 import { KPI_KEYS } from "@/lib/types";
 import { Avatar, Badge, Button, Card, Input, KPI_COLOR, Textarea, cn } from "@/components/ui";
 import type { AiMark, Grade, Rating, Run } from "@/lib/types";
@@ -17,6 +18,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
   const { runId } = use(params);
   const run = useStore((s) => s.runs.find((r) => r.id === runId));
   const allRuns = useStore((s) => s.runs);
+  const consents = useStore((s) => s.consents);
   const scenario = useStore((s) => s.scenarios.find((x) => x.id === run?.scenarioId));
   const agents = useStore((s) => s.agents);
   const session = useStore((s) => s.session)!;
@@ -29,7 +31,14 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
   const researcher = session.role === "researcher";
   // A learner may only open their own results (GDPR). Researchers see a pseudonymised view.
   const mine = run && (run.learner === session.name || run.learner === `${session.name} (test)`);
-  const allowed = run && (staff || researcher || mine);
+  // Researchers only see learners who allowed research use (PRD G11).
+  const researchRuns = researcher ? withResearchConsent(allRuns.filter((r) => r.status === "completed" && !isTestRun(r)), consents) : [];
+  const allowed = run && (staff || mine || (researcher && researchRuns.some((r) => r.id === run.id)));
+
+  // Log every time someone else opens a learner's result (PRD G09).
+  useEffect(() => {
+    if (run && allowed && !mine) logRuns([run], "viewed");
+  }, [run?.id, allowed, mine]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Grade open answers with the AI assessor if that hasn't happened yet (older runs, or a closed tab).
   useEffect(() => {
@@ -40,8 +49,8 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
     return (
       <div className="mx-auto max-w-md py-16 text-center">
         <Lock size={22} className="mx-auto text-muted" />
-        <p className="mt-3 font-medium">This result belongs to someone else.</p>
-        <p className="mt-1 text-[13px] text-muted">You can only open your own results.</p>
+        <p className="mt-3 font-medium">{researcher ? "Not available for research" : "This result belongs to someone else."}</p>
+        <p className="mt-1 text-[13px] text-muted">{researcher ? "This learner has not allowed research use of their results." : "You can only open your own results."}</p>
         <Link href="/app/results" className="mt-3 inline-block text-brand">
           Back to my results
         </Link>
@@ -62,13 +71,14 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
   const finalScore = run.scoreChange ? run.scoreChange.to : score;
   const verdict = run.assessment?.grade ?? verdictFor(finalScore, safetyGate && !run.scoreChange);
   const released = run.review === "approved";
-  const who = researcher ? pseudonyms(allRuns.filter((r) => !isTestRun(r)))(run.learner) : run.learner;
+  const who = researcher ? pseudonyms(researchRuns)(run.learner) : run.learner;
   const decisions = run.events.filter((e) => e.kind === "decision");
   const answers = openAnswers(scenario, run);
   /** Save trainer marks and keep the stored score in step with them. */
   const saveMarks = (patch: Partial<Run>) => {
     const next = rescored(scenario, { ...run, ...patch });
     updateRun(run.id, { ...patch, score: next.score });
+    logRuns([run], "assessed");
   };
   const log = (action: string) => [...(run.audit ?? []), { at: new Date().toISOString(), by: session.name, action }];
   const conversations = run.events.filter((e) => e.kind === "learner" && !e.blockId).length;
@@ -204,7 +214,10 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               safetyGate={safetyGate}
               by={session.name}
               locked={released}
-              onSave={(patch) => updateRun(run.id, patch.scoreChange || patch.score !== undefined ? { ...patch, audit: log(`score ${patch.score}`) } : patch)}
+              onSave={(patch) => {
+                updateRun(run.id, patch.scoreChange || patch.score !== undefined ? { ...patch, audit: log(`score ${patch.score}`) } : patch);
+                logRuns([run], "assessed");
+              }}
             />
           )}
           {staff && (
@@ -216,6 +229,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                 const unmarked = answers.filter((a) => !run.assessment?.answers?.[a.key]?.rating).length;
                 if (unmarked && !confirm(`${unmarked} written answer${unmarked === 1 ? " has" : "s have"} no mark from you yet${ungraded ? "" : " (the AI's suggestion will count)"}. Approve anyway?`)) return;
                 updateRun(run.id, { review: "approved", approvedBy: session.name, approvedAt: new Date().toISOString(), score: finalScore, audit: log(`approved, score ${finalScore}`) });
+                logRuns([run], "approved", `Score ${finalScore}`);
               }}
             >
               {run.review === "approved" ? (
@@ -241,6 +255,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               onClick={() => {
                 if (confirm(`Delete the result "${scenario.title}" for ${run.learner}? This cannot be undone.`)) {
                   router.replace("/app/results");
+                  logRuns([run], "deleted");
                   deleteRuns([run.id]);
                 }
               }}

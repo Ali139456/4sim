@@ -8,12 +8,14 @@ import { useT } from "@/lib/i18n";
 import { scoreRun, verdictFor } from "@/lib/engine";
 import { KPI_KEYS } from "@/lib/types";
 import { Badge, Button, Card, Empty, IconButton, IconTile, PageHeader, cn } from "@/components/ui";
-import { downloadRunsCsv, isTestRun, pseudonyms } from "@/lib/roles";
+import { downloadRunsCsv, isTestRun, pseudonyms, withResearchConsent } from "@/lib/roles";
+import { logRuns } from "@/lib/audit";
 import { downloadRunsXlsx } from "@/lib/exportXlsx";
 
 export default function ResultsPage() {
   const session = useStore((s) => s.session)!;
   const runs = useStore((s) => s.runs);
+  const consents = useStore((s) => s.consents);
   const scenarios = useStore((s) => s.scenarios);
   const agents = useStore((s) => s.agents);
   const t = useT();
@@ -25,14 +27,17 @@ export default function ResultsPage() {
   const staff = session.role === "educator" || session.role === "admin";
   const testRuns = runs.filter((r) => r.status === "completed" && isTestRun(r));
 
+  // Researchers only get learners who allowed research use (PRD G11).
+  const researchRuns = withResearchConsent(runs.filter((r) => r.status === "completed" && !isTestRun(r)), consents);
+  const research = new Set(researchRuns.map((r) => r.id));
   const list = runs
     .filter((r) => r.status === "completed")
     .filter((r) => !learner || r.learner === session.name)
-    .filter((r) => !researcher || !isTestRun(r))
+    .filter((r) => !researcher || (!isTestRun(r) && research.has(r.id)))
     .filter((r) => (filter === "all" ? true : filter === "test" ? isTestRun(r) : r.review === filter));
 
   // Researchers see pseudonymised learners, numbered the same way as on their dashboard.
-  const codes = pseudonyms(runs.filter((r) => r.status === "completed" && !isTestRun(r)));
+  const codes = pseudonyms(researcher ? researchRuns : runs.filter((r) => r.status === "completed" && !isTestRun(r)));
   const who = (name: string) => (researcher ? codes(name) : name);
   const pendingRuns = list.filter((r) => r.review === "pending" && !isTestRun(r));
 
@@ -40,6 +45,7 @@ export default function ResultsPage() {
     if (!confirm(`Approve all ${pendingRuns.length} results awaiting review? Learners will see them straight away.`)) return;
     const at = new Date().toISOString();
     pendingRuns.forEach((r) => updateRun(r.id, { review: "approved", approvedBy: session.name, approvedAt: at }));
+    logRuns(pendingRuns, "approved", "Approve all");
   }
 
   function downloadMyData() {
@@ -61,6 +67,7 @@ export default function ResultsPage() {
   }
 
   function exportCsv() {
+    logRuns(list, "exported", "CSV export");
     if (researcher) return downloadRunsCsv(list, scenarios, who);
     const header = ["run_id", "learner", "scenario", "started", "finished", "outcome", "score", "safety_gate", "review", ...KPI_KEYS.map((k) => `end_${k}`), "decisions"];
     const rows = list.map((r) => {
@@ -126,7 +133,7 @@ export default function ResultsPage() {
               <Button
                 variant="primary"
                 disabled={!list.length}
-                onClick={() => downloadRunsXlsx(list, scenarios, agents, who, `4sim-${researcher ? "research" : "results"}-${new Date().toISOString().slice(0, 10)}.xlsx`, researcher)}
+                onClick={() => (logRuns(list, "exported", "Excel export"), downloadRunsXlsx(list, scenarios, agents, who, `4sim-${researcher ? "research" : "results"}-${new Date().toISOString().slice(0, 10)}.xlsx`, researcher))}
               >
                 <FileSpreadsheet size={16} /> Download Excel
               </Button>
@@ -227,14 +234,14 @@ export default function ResultsPage() {
                             <FilePen size={13} /> {r.review === "pending" ? "Assess" : "Open"}
                           </Link>
                           {r.review === "pending" && (
-                            <Button size="sm" onClick={() => updateRun(r.id, { review: "approved", approvedBy: session.name, approvedAt: new Date().toISOString() })}>
+                            <Button size="sm" onClick={() => (updateRun(r.id, { review: "approved", approvedBy: session.name, approvedAt: new Date().toISOString() }), logRuns([r], "approved"))}>
                               <CheckCircle2 size={13} /> Approve
                             </Button>
                           )}
                           <IconButton
                             label="Delete result"
                             className="h-8 w-8 text-muted hover:bg-danger-soft hover:text-danger"
-                            onClick={() => confirm(`Delete the result "${s?.title ?? "simulation"}" for ${r.learner}? This cannot be undone.`) && deleteRuns([r.id])}
+                            onClick={() => confirm(`Delete the result "${s?.title ?? "simulation"}" for ${r.learner}? This cannot be undone.`) && (logRuns([r], "deleted"), deleteRuns([r.id]))}
                           >
                             <Trash2 size={15} />
                           </IconButton>

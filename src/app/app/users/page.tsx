@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Search, Trash2 } from "lucide-react";
+import { logRuns } from "@/lib/audit";
 import { useStore } from "@/lib/store";
 import { DEMO_ACCOUNTS, ROLE_META, isTestRun } from "@/lib/roles";
 import { supabaseEnabled } from "@/lib/supabase/client";
@@ -117,7 +118,7 @@ export default function UsersPage() {
                       className="h-8 w-8 text-muted hover:bg-danger-soft hover:text-danger"
                       onClick={() =>
                         confirm(`Delete all ${r.runs} results for ${r.name}? Use this when someone asks for their data to be removed. This cannot be undone.`) &&
-                        deleteRuns(runs.filter((x) => x.learner === r.name).map((x) => x.id))
+                        (logRuns(runs.filter((x) => x.learner === r.name), "deleted", "Admin deleted all results"), deleteRuns(runs.filter((x) => x.learner === r.name).map((x) => x.id)))
                       }
                     >
                       <Trash2 size={15} />

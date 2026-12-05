@@ -25,6 +25,7 @@ const ACCESS: { prefix: string; roles: Role[] }[] = [
   { prefix: "/app/play", roles: ["learner", "educator", "researcher", "admin"] },
   { prefix: "/app/results", roles: ["learner", "educator", "researcher", "admin"] },
   { prefix: "/app/settings", roles: ["learner", "educator", "researcher", "admin"] },
+  { prefix: "/app/privacy", roles: ["learner", "educator", "researcher", "admin"] },
   { prefix: "/app/builder", roles: ["educator", "admin"] },
   { prefix: "/app/agents", roles: ["educator", "admin"] },
   { prefix: "/app/knowledge", roles: ["educator", "admin"] },
@@ -76,4 +77,10 @@ export function downloadRunsCsv(runs: Run[], scenarios: Scenario[], who: (name: 
   a.download = `4sim-research-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** Research data only includes learners who allowed research use (PRD G11). */
+export function withResearchConsent(runs: Run[], consents: { name: string; service: boolean; research: boolean }[]) {
+  const ok = new Set(consents.filter((c) => c.service && c.research).map((c) => c.name));
+  return runs.filter((r) => ok.has(r.learner));
 }

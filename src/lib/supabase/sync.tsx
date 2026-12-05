@@ -4,7 +4,10 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useStore } from "../store";
 import { supabase, supabaseEnabled } from "./client";
 
-type Kind = "scenario" | "agent" | "knowledge" | "run";
+type Kind = "scenario" | "agent" | "knowledge" | "run" | "consent" | "access";
+const CORE: Kind[] = ["scenario", "agent", "knowledge", "run"];
+// Added by migration 0004. Until it runs, saving these fails quietly and they stay in this browser.
+const EXTRA: Kind[] = ["consent", "access"];
 type Row = { kind: Kind; id: string; data: unknown };
 type StoreState = ReturnType<typeof useStore.getState>;
 
@@ -42,10 +45,18 @@ const direct = (): Transport => {
       return error ? null : (data as Row[]);
     },
     async save(upsert, remove) {
-      if (upsert.length && (await db.from("app_records").upsert(upsert)).error) return false;
-      for (const kind of ["scenario", "agent", "knowledge", "run"] as Kind[]) {
+      const core = upsert.filter((r) => CORE.includes(r.kind));
+      const extra = upsert.filter((r) => EXTRA.includes(r.kind));
+      if (core.length && (await db.from("app_records").upsert(core)).error) return false;
+      if (extra.length) {
+        const { error } = await db.from("app_records").upsert(extra);
+        if (error) console.warn("[sync] consent/access records not saved (run migration 0004):", error.message);
+      }
+      for (const kind of [...CORE, ...EXTRA]) {
         const ids = remove.filter((r) => r.kind === kind).map((r) => r.id);
-        if (ids.length && (await db.from("app_records").delete().eq("kind", kind).in("id", ids)).error) return false;
+        if (!ids.length) continue;
+        const { error } = await db.from("app_records").delete().eq("kind", kind).in("id", ids);
+        if (error && CORE.includes(kind)) return false;
       }
       return true;
     },
@@ -73,6 +84,8 @@ const rowsOf = (s: StoreState): Row[] => [
   ...s.agents.map((d) => ({ kind: "agent" as const, id: d.id, data: d })),
   ...s.knowledge.map((d) => ({ kind: "knowledge" as const, id: d.id, data: d })),
   ...s.runs.map((d) => ({ kind: "run" as const, id: d.id, data: d })),
+  ...s.consents.map((d) => ({ kind: "consent" as const, id: d.id, data: d })),
+  ...s.access.map((d) => ({ kind: "access" as const, id: d.id, data: d })),
 ];
 
 /**
@@ -115,6 +128,9 @@ export function SupabaseSync() {
           agents: of("agent") as StoreState["agents"],
           knowledge: of("knowledge") as StoreState["knowledge"],
           runs: of("run") as StoreState["runs"],
+          // Keep local consent/access records if the database has none yet (migration 0004 not run).
+          consents: rows.some((r) => r.kind === "consent") ? (of("consent") as StoreState["consents"]) : useStore.getState().consents,
+          access: rows.some((r) => r.kind === "access") ? (of("access") as StoreState["access"]) : useStore.getState().access,
         });
       }
       saved = useStore.getState();
@@ -132,6 +148,8 @@ export function SupabaseSync() {
         ["agent", saved.agents, next.agents],
         ["knowledge", saved.knowledge, next.knowledge],
         ["run", saved.runs, next.runs],
+        ["consent", saved.consents, next.consents],
+        ["access", saved.access, next.access],
       ];
       for (const [kind, oldList, newList] of pairs) {
         if (oldList === newList) continue;

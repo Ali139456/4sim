@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { nanoid } from "nanoid";
-import type { Agent, KnowledgeDoc, Lang, Run, Scenario, Session } from "./types";
+import type { AccessEntry, Agent, Consent, KnowledgeDoc, Lang, Run, Scenario, Session } from "./types";
 import { applyContentFixes, seedAgents, seedKnowledge, seedScenarios } from "./seed";
 
 const now = () => new Date().toISOString();
@@ -16,6 +16,8 @@ interface State {
   agents: Agent[];
   knowledge: KnowledgeDoc[];
   runs: Run[];
+  consents: Consent[];
+  access: AccessEntry[];
 
   signIn: (s: Session) => void;
   signOut: () => void;
@@ -38,8 +40,12 @@ interface State {
   updateRun: (id: string, patch: Partial<Run>) => void;
   deleteRuns: (ids: string[]) => void;
 
+  setConsent: (c: Omit<Consent, "id" | "at" | "updatedAt">) => void;
+  /** Record that someone handled a learner's data. Repeated views within 10 minutes count once. */
+  logAccess: (e: Omit<AccessEntry, "id" | "at">) => void;
+
   /** Replace everything with data loaded from Supabase. */
-  hydrateFromRemote: (data: Partial<Pick<State, "scenarios" | "agents" | "knowledge" | "runs">>) => void;
+  hydrateFromRemote: (data: Partial<Pick<State, "scenarios" | "agents" | "knowledge" | "runs" | "consents" | "access">>) => void;
   resetDemo: () => void;
 }
 
@@ -52,6 +58,8 @@ export const useStore = create<State>()(
       agents: seedAgents,
       knowledge: seedKnowledge,
       runs: [],
+      consents: [],
+      access: [],
 
       signIn: (session) => set({ session }),
       signOut: () => set({ session: null }),
@@ -149,6 +157,20 @@ export const useStore = create<State>()(
       },
       updateRun: (id, patch) => set({ runs: get().runs.map((r) => (r.id === id ? { ...r, ...patch } : r)) }),
       deleteRuns: (ids) => set({ runs: get().runs.filter((r) => !ids.includes(r.id)) }),
+
+      setConsent: (c) => {
+        const id = `cs-${c.email.toLowerCase()}`;
+        const old = get().consents.find((x) => x.id === id);
+        const next: Consent = { ...c, id, at: old?.at ?? now(), updatedAt: now() };
+        set({ consents: old ? get().consents.map((x) => (x.id === id ? next : x)) : [...get().consents, next] });
+      },
+      logAccess: (e) => {
+        const recent = get().access.find(
+          (x) => x.by === e.by && x.runId === e.runId && x.action === e.action && x.learner === e.learner && Date.now() - Date.parse(x.at) < 600_000,
+        );
+        if (recent) return;
+        set({ access: [{ ...e, id: `ax-${nanoid(10)}`, at: now() }, ...get().access].slice(0, 5000) });
+      },
 
       hydrateFromRemote: (data) => set((s) => ({ ...s, ...data, ...(data.scenarios ? { scenarios: applyContentFixes(data.scenarios) } : {}) })),
       resetDemo: () => set({ scenarios: seedScenarios, agents: seedAgents, knowledge: seedKnowledge, runs: [] }),

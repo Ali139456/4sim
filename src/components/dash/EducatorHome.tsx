@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, BookOpen, CheckCircle2, ClipboardCheck, FilePen, LibraryBig, PenTool, Play, Plus, ShieldAlert, Sparkles, Users } from "lucide-react";
+import { logRuns } from "@/lib/audit";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { isTestRun } from "@/lib/roles";
@@ -138,7 +139,7 @@ export function EducatorHome() {
                   <Link href={`/app/results/${r.id}`} className="inline-flex h-8 items-center gap-1 rounded-lg bg-brand px-2.5 text-[12.5px] font-medium text-white hover:bg-brand-strong">
                     <FilePen size={13} /> Assess
                   </Link>
-                  <Button size="sm" title="Approve the score as it is" onClick={() => updateRun(r.id, { review: "approved", approvedBy: session.name, approvedAt: new Date().toISOString() })}>
+                  <Button size="sm" title="Approve the score as it is" onClick={() => (updateRun(r.id, { review: "approved", approvedBy: session.name, approvedAt: new Date().toISOString() }), logRuns([r], "approved"))}>
                     <CheckCircle2 size={13} /> Approve
                   </Button>
                 </div>

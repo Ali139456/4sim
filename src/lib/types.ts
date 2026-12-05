@@ -187,6 +187,35 @@ export interface AiMark {
 export type Rating = "met" | "partly" | "not";
 export type Grade = "Not yet competent" | "Competent" | "Strong";
 
+/** Version of the consent and privacy notice. Raise it when the notice changes: everyone is asked again. */
+export const CONSENT_VERSION = 1;
+
+/** A person's answer to the consent and privacy notice (PRD P01, G01, G11). */
+export interface Consent {
+  id: string; // "cs-" + email
+  email: string;
+  name: string;
+  version: number;
+  /** Agreed to use the platform (required). */
+  service: boolean;
+  /** Allows pseudonymised results to be used for research (optional, can be withdrawn). */
+  research: boolean;
+  at: string;
+  updatedAt: string;
+}
+
+/** Who looked at or handled a learner's data (PRD G09, AM03). */
+export interface AccessEntry {
+  id: string;
+  learner: string; // the learner's name, as on their runs
+  runId?: string;
+  by: string;
+  role: Role;
+  action: "viewed" | "assessed" | "approved" | "exported" | "deleted" | "consent";
+  detail?: string;
+  at: string;
+}
+
 export interface Session {
   name: string;
   email: string;
