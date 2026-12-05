@@ -121,7 +121,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
         <Card className="h-fit p-6">
           <div className="flex items-center gap-2">
             <ShieldCheck size={18} className={run.review === "approved" ? "text-ok" : "text-warn"} />
-            <span className="font-semibold">{released ? "Approved by trainer" : staff ? "Waiting for your review" : "Waiting for your trainer"}</span>
+            <span className="font-semibold">{released ? "Approved by trainer" : staff ? "Waiting for your review" : researcher ? "Waiting for trainer review" : "Waiting for your trainer"}</span>
           </div>
           <p className="mt-2 text-[13px] text-muted">
             AI voiced the characters{scenario.nodes.length > 1 ? " and may have helped draft this scenario" : ""}. Decisions are scored by fixed rules;
@@ -247,7 +247,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
       </div>
 
       <Card className="p-7">
-        <h2 className="font-semibold">{staff ? "Decisions" : "Your decisions"}</h2>
+        <h2 className="font-semibold">{staff || researcher ? "Decisions" : "Your decisions"}</h2>
         <div className="mt-4 space-y-4">
           {decisions.map((e, i) => {
             if (e.kind !== "decision") return null;
@@ -293,7 +293,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
 
       {answers.length > 0 && (
         <Card className="p-7">
-          <h2 className="font-semibold">{staff ? "Open answers to mark" : "Your answers"}</h2>
+          <h2 className="font-semibold">{staff ? "Open answers to mark" : researcher ? "Open answers" : "Your answers"}</h2>
           <div className="mt-4 space-y-4">
             {answers.map(({ key, event: e, block }) => {
               const must = block?.data.mustMention ?? [];
