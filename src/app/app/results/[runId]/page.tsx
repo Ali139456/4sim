@@ -97,19 +97,22 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               {scenario.category && <span className="rounded-md bg-subtle px-2 py-0.5">{scenario.category}</span>}
             </div>
 
-            <div className="mt-7 flex flex-col gap-6 sm:flex-row sm:items-center">
-              <div className="flex shrink-0 flex-col items-center">
+            <div className="mt-7">
+              <div className="flex items-center gap-6">
                 <ScoreRing value={finalScore} color={verdictColor(verdict)} />
-                <span
-                  className="mt-3 rounded-full px-3 py-1 text-[12.5px] font-semibold"
-                  style={{ color: verdictColor(verdict), background: `color-mix(in srgb, ${verdictColor(verdict)} 14%, transparent)` }}
-                >
-                  {verdict}
-                </span>
-                {run.scoreChange && <div className="mt-1.5 text-[11.5px] text-muted">calculated {run.scoreChange.from}, changed by trainer</div>}
-                {ungraded > 0 && <div className="mt-1.5 text-[11.5px] text-warn">{ungraded} written answer{ungraded === 1 ? "" : "s"} not scored yet</div>}
+                <div className="min-w-0">
+                  <div className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">Overall result</div>
+                  <span
+                    className="mt-1.5 inline-block rounded-full px-3 py-1 text-[14px] font-semibold"
+                    style={{ color: verdictColor(verdict), background: `color-mix(in srgb, ${verdictColor(verdict)} 14%, transparent)` }}
+                  >
+                    {verdict}
+                  </span>
+                  {run.scoreChange && <div className="mt-2 text-[12px] text-muted">Calculated {run.scoreChange.from}, changed by trainer</div>}
+                  {ungraded > 0 && <div className="mt-2 text-[12px] text-warn">{ungraded} written answer{ungraded === 1 ? "" : "s"} not scored yet</div>}
+                </div>
               </div>
-              <div className="grid flex-1 grid-cols-2 gap-3">
+              <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3">
                 {KPI_KEYS.map((k) => {
                   const d = run.kpis[k] - scenario.kpis[k];
                   return (
