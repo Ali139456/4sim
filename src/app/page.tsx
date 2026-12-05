@@ -52,6 +52,13 @@ export default function LoginPage() {
     const demo = DEMO.find((d) => d.email === email.trim().toLowerCase());
     if (demo && mode === "signin" && DEMO_ON) {
       if (password !== DEMO_PASSWORD) return setError("Wrong password for the demo account.");
+      // The server checks the demo sign-in and sets a signed cookie for the API routes.
+      const res = await fetch("/api/demo-login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: demo.email, password }),
+      }).catch(() => null);
+      if (!res?.ok) return setError(res?.status === 401 ? "Wrong password for the demo account." : "Couldn't sign in. Try again.");
       signIn({ name: demo.name, email: demo.email, role: demo.role });
       router.replace("/app");
       return;

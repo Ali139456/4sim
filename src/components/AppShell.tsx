@@ -104,6 +104,20 @@ export function AppShell({ children }: { children: ReactNode }) {
     aiStatus().then(setAi);
   }, []);
 
+  // Demo sessions need the server's signed cookie. Older sessions without one sign in again.
+  const demoEmail = session?.email.endsWith("@4sim.demo") ? session.email : null;
+  useEffect(() => {
+    if (!demoEmail) return;
+    fetch("/api/demo-login", { cache: "no-store" })
+      .then((r) => {
+        if (r.status === 401) {
+          signOut();
+          router.replace("/");
+        }
+      })
+      .catch(() => {});
+  }, [demoEmail, signOut, router]);
+
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
@@ -344,6 +358,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <button
                 onClick={async () => {
                   if (supabaseEnabled) await supabase()?.auth.signOut();
+                  await fetch("/api/demo-login", { method: "DELETE" }).catch(() => {});
                   signOut();
                   router.replace("/");
                 }}

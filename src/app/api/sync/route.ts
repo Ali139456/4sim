@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { guard } from "@/lib/guard";
+import { demoUser, type DemoUser } from "@/lib/demoSession";
 
 /**
  * Shared storage for the demo accounts.
@@ -9,8 +10,13 @@ import { guard } from "@/lib/guard";
  * server-only Supabase secret key, so every browser sees the same simulations,
  * agents (photos included), documents and results.
  *
- * It only works while DEMO_MODE is on. With DEMO_MODE=off, real accounts sync
- * directly with Supabase under row-level security and this route refuses requests.
+ * It only works while DEMO_MODE is on, and only for a signed-in demo account
+ * (signed cookie from /api/demo-login). Each role gets what that role may see:
+ * - learner: content plus their own results; may only save their own results.
+ * - researcher: content plus results with names replaced by codes; read only.
+ * - educator, admin: everything.
+ * With DEMO_MODE=off, real accounts sync directly with Supabase under row-level
+ * security and this route refuses requests.
  */
 
 export const maxDuration = 30;
@@ -36,13 +42,31 @@ async function check(req: Request, maxBytes: number) {
   const refused = await guard(req, { name: "sync", perMinute: 240, maxBytes });
   if (refused) return { refused };
   if (process.env.DEMO_MODE === "off") return { refused: refuse(403, "sign_in_required") };
+  const user = await demoUser(req);
+  if (!user) return { refused: refuse(401, "sign_in_required") };
   const cfg = config();
   if (!cfg) return { refused: refuse(503, "sync_not_configured") };
-  return { cfg };
+  return { cfg, user };
+}
+
+const staff = (u: DemoUser) => u.role === "educator" || u.role === "admin";
+const learnerOf = (r: Row) => (r.data as { learner?: string } | null)?.learner;
+
+async function code(name: string) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`4sim:${name}`));
+  return `Participant ${Buffer.from(h).toString("hex").slice(0, 6).toUpperCase()}`;
+}
+
+/** What this role may read. */
+async function visible(rows: Row[], u: DemoUser): Promise<Row[]> {
+  if (staff(u)) return rows;
+  if (u.role === "learner") return rows.filter((r) => r.kind !== "run" || learnerOf(r) === u.name);
+  // Researchers: results without names.
+  return Promise.all(rows.map(async (r) => (r.kind === "run" ? { ...r, data: { ...(r.data as object), learner: await code(learnerOf(r) ?? "") } } : r)));
 }
 
 export async function GET(req: Request) {
-  const { refused, cfg } = await check(req, 1_000);
+  const { refused, cfg, user } = await check(req, 1_000);
   if (refused) return refused;
   const rows: Row[] = [];
   // Page through in blocks of 1000 (the Supabase default row limit).
@@ -56,11 +80,11 @@ export async function GET(req: Request) {
     rows.push(...page);
     if (page.length < 1000) break;
   }
-  return NextResponse.json({ rows });
+  return NextResponse.json({ rows: await visible(rows, user) });
 }
 
 export async function POST(req: Request) {
-  const { refused, cfg } = await check(req, 4_000_000);
+  const { refused, cfg, user } = await check(req, 4_000_000);
   if (refused) return refused;
   let body: { upsert?: Row[]; remove?: { kind: string; id: string }[] };
   try {
@@ -68,8 +92,27 @@ export async function POST(req: Request) {
   } catch {
     return refuse(400, "bad_request");
   }
-  const upsert = (body.upsert ?? []).filter((r) => KINDS.has(r.kind) && typeof r.id === "string" && r.id && r.data && typeof r.data === "object");
-  const remove = (body.remove ?? []).filter((r) => KINDS.has(r.kind) && typeof r.id === "string" && r.id);
+  let upsert = (body.upsert ?? []).filter((r) => KINDS.has(r.kind) && typeof r.id === "string" && r.id && r.data && typeof r.data === "object");
+  let remove = (body.remove ?? []).filter((r) => KINDS.has(r.kind) && typeof r.id === "string" && r.id);
+  const asked = upsert.length + remove.length;
+
+  if (user.role === "researcher") {
+    upsert = [];
+    remove = [];
+  } else if (user.role === "learner") {
+    // Learners save only their own results, and never take over someone else's.
+    const ids = [...new Set([...upsert, ...remove].filter((r) => r.kind === "run").map((r) => r.id))];
+    const owner = new Map<string, string | undefined>();
+    if (ids.length) {
+      const q = ids.map((id) => `"${id.replace(/"/g, "")}"`).join(",");
+      const res = await fetch(`${cfg.url}?kind=eq.run&id=in.(${encodeURIComponent(q)})&select=id,data`, { headers: cfg.headers, cache: "no-store" });
+      if (!res.ok) return refuse(502, "storage_unavailable");
+      for (const r of (await res.json()) as { id: string; data: { learner?: string } }[]) owner.set(r.id, r.data?.learner);
+    }
+    const mine = (id: string) => !owner.has(id) || owner.get(id) === user.name;
+    upsert = upsert.filter((r) => r.kind === "run" && learnerOf(r) === user.name && mine(r.id));
+    remove = remove.filter((r) => r.kind === "run" && owner.has(r.id) && owner.get(r.id) === user.name);
+  }
 
   if (upsert.length) {
     const res = await fetch(`${cfg.url}?on_conflict=kind,id`, {
@@ -88,5 +131,6 @@ export async function POST(req: Request) {
     });
     if (!res.ok) return refuse(502, "storage_unavailable");
   }
-  return NextResponse.json({ ok: true, saved: upsert.length, removed: remove.length });
+  // Changes this role may not make are skipped, not failed, so the browser doesn't retry them forever.
+  return NextResponse.json({ ok: true, saved: upsert.length, removed: remove.length, skipped: asked - upsert.length - remove.length });
 }

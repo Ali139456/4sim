@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { demoSigningReady, demoUser } from "./demoSession";
 
 /**
  * Protection for the paid API routes (/api/ai/*, /api/extract).
@@ -7,14 +8,15 @@ import { NextResponse } from "next/server";
  * - Request bodies are size-capped.
  * - Each visitor is rate-limited (per IP, per server instance).
  * - If a Supabase sign-in token is sent, it must be valid.
- * - With DEMO_MODE=off (production), a valid sign-in is required, and
- *   `staffOnly` routes need an educator or admin account.
+ * - A sign-in is always required: a Supabase token, or (while DEMO_MODE is on)
+ *   the signed demo cookie set by /api/demo-login. `open` routes skip this.
+ * - `staffOnly` routes need an educator or admin account.
  *
  * Returns a response to send back when the request is refused, or null to go ahead.
  */
 export async function guard(
   req: Request,
-  opts: { name: string; perMinute: number; maxBytes: number; staffOnly?: boolean },
+  opts: { name: string; perMinute: number; maxBytes: number; staffOnly?: boolean; open?: boolean },
 ): Promise<NextResponse | null> {
   const origin = req.headers.get("origin");
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
@@ -29,13 +31,24 @@ export async function guard(
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
   if (!allow(`${opts.name}:${ip}`, opts.perMinute)) return deny(429, "rate_limited");
 
+  if (opts.open) return null;
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   const demo = process.env.DEMO_MODE !== "off";
-  if (!token) return demo ? null : deny(401, "sign_in_required");
-
-  const user = await verify(token);
-  if (!user) return deny(401, "invalid_session");
-  if (!demo && opts.staffOnly && !["educator", "admin"].includes(user.role ?? "")) return deny(403, "staff_only");
+  let role: string | undefined;
+  if (token) {
+    const user = await verify(token);
+    if (!user) return deny(401, "invalid_session");
+    role = user.role;
+  } else if (demo) {
+    // Bare local dev without any server secret: nothing to check the cookie with.
+    if (!demoSigningReady()) return null;
+    const d = await demoUser(req);
+    if (!d) return deny(401, "sign_in_required");
+    role = d.role;
+  } else {
+    return deny(401, "sign_in_required");
+  }
+  if (opts.staffOnly && !["educator", "admin"].includes(role ?? "")) return deny(403, "staff_only");
   return null;
 }
 
