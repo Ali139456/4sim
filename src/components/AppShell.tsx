@@ -8,6 +8,7 @@ import {
   BookOpen,
   ChartSpline,
   ClipboardCheck,
+  School,
   Gauge,
   GraduationCap,
   Lock,
@@ -56,6 +57,7 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/app/agents", key: "agents", icon: Users },
     { href: "/app/knowledge", key: "knowledge", icon: BookOpen },
     { href: "/app/results", key: "Review results", icon: ClipboardCheck },
+    { href: "/app/classes", key: "Classes", icon: School },
     { href: "/app/privacy", key: "My data", icon: ShieldCheck },
   ],
   researcher: [
@@ -71,6 +73,7 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/app/agents", key: "agents", icon: Users },
     { href: "/app/knowledge", key: "knowledge", icon: BookOpen },
     { href: "/app/results", key: "results", icon: BarChart3 },
+    { href: "/app/classes", key: "Classes", icon: School },
     { href: "/app/privacy", key: "Data & privacy", icon: ShieldCheck },
   ],
 };

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Award, CheckCircle2, Clock, Gauge, Play, RotateCcw, ShieldAlert, Target } from "lucide-react";
+import { ArrowRight, Award, CalendarClock, CheckCircle2, Clock, Gauge, Play, RotateCcw, ShieldAlert, Target } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
+import { STATE_LABEL, STATE_TONE, dueLabel, myAssignments } from "@/lib/classes";
 import { Avatar, Badge, Button, Card, Progress } from "@/components/ui";
 import { Cover } from "@/components/Cover";
 import { CATEGORY_DOT } from "@/components/AppShell";
@@ -14,7 +15,10 @@ export function LearnerHome() {
   const scenarios = useStore((s) => s.scenarios);
   const agents = useStore((s) => s.agents);
   const runs = useStore((s) => s.runs);
+  const classes = useStore((s) => s.classes);
   const t = useT();
+  const assigned = myAssignments(classes, session, runs).filter((x) => scenarios.some((s) => s.id === x.a.scenarioId));
+  const openAssigned = assigned.filter((x) => x.state !== "done" && x.state !== "passed");
 
   const published = scenarios.filter((s) => s.status === "published");
   const mine = runs.filter((r) => r.learner === session.name).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
@@ -29,7 +33,7 @@ export function LearnerHome() {
   const inProgress = [...mine].reverse().find((r) => r.status === "in_progress" && published.some((s) => s.id === r.scenarioId));
   const next = inProgress
     ? published.find((s) => s.id === inProgress.scenarioId)
-    : (published.find((s) => !completedIds.has(s.id)) ?? published[0]);
+    : (published.find((s) => s.id === openAssigned[0]?.a.scenarioId) ?? published.find((s) => !completedIds.has(s.id)) ?? published[0]);
 
   function statusOf(id: string) {
     const runsHere = done.filter((r) => r.scenarioId === id);
@@ -60,6 +64,48 @@ export function LearnerHome() {
           </Button>
         </Link>
       </div>
+
+      {assigned.length > 0 && (
+        <Card className="p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="flex items-center gap-2 text-[14px] font-semibold">
+                <CalendarClock size={15} /> Assigned to you
+              </h3>
+              <p className="text-[12.5px] text-muted">
+                {openAssigned.length ? `${openAssigned.length} to do` : "All done"} · from {[...new Set(assigned.map((x) => x.cls.name))].join(", ")}
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 divide-y divide-line">
+            {assigned.map((x) => {
+              const s = scenarios.find((y) => y.id === x.a.scenarioId)!;
+              const finished = x.state === "done" || x.state === "passed";
+              return (
+                <div key={`${x.cls.id}-${x.a.id}`} className="flex flex-wrap items-center gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13.5px] font-medium">{s.title}</div>
+                    <div className={`text-[12px] ${x.state === "overdue" ? "text-danger" : "text-muted"}`}>
+                      {dueLabel(x.a.due)}
+                      {x.a.passScore !== undefined && ` · pass mark ${x.a.passScore}`}
+                      {x.a.note && ` · ${x.a.note}`}
+                    </div>
+                  </div>
+                  <Badge tone={STATE_TONE[x.state]}>
+                    {STATE_LABEL[x.state]}
+                    {x.best ? ` · ${x.best.score}` : ""}
+                  </Badge>
+                  <Link href={finished && x.best ? `/app/results/${x.best.id}` : `/app/play/${s.id}`}>
+                    <Button size="sm" variant={finished ? "ghost" : "primary"}>
+                      {finished ? "See result" : x.state === "in_progress" ? "Continue" : x.state === "below" ? "Try again" : "Start"}
+                    </Button>
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       {next && (
         <Card className="overflow-hidden">

@@ -4,10 +4,10 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useStore } from "../store";
 import { supabase, supabaseEnabled } from "./client";
 
-type Kind = "scenario" | "agent" | "knowledge" | "run" | "consent" | "access";
+type Kind = "scenario" | "agent" | "knowledge" | "run" | "consent" | "access" | "class";
 const CORE: Kind[] = ["scenario", "agent", "knowledge", "run"];
-// Added by migration 0004. Until it runs, saving these fails quietly and they stay in this browser.
-const EXTRA: Kind[] = ["consent", "access"];
+// Added by migrations 0004 and 0005. Until they run, saving these fails quietly and they stay in this browser.
+const EXTRA: Kind[] = ["consent", "access", "class"];
 type Row = { kind: Kind; id: string; data: unknown };
 type StoreState = ReturnType<typeof useStore.getState>;
 
@@ -86,6 +86,7 @@ const rowsOf = (s: StoreState): Row[] => [
   ...s.runs.map((d) => ({ kind: "run" as const, id: d.id, data: d })),
   ...s.consents.map((d) => ({ kind: "consent" as const, id: d.id, data: d })),
   ...s.access.map((d) => ({ kind: "access" as const, id: d.id, data: d })),
+  ...s.classes.map((d) => ({ kind: "class" as const, id: d.id, data: d })),
 ];
 
 /**
@@ -131,6 +132,7 @@ export function SupabaseSync() {
           // Keep local consent/access records if the database has none yet (migration 0004 not run).
           consents: rows.some((r) => r.kind === "consent") ? (of("consent") as StoreState["consents"]) : useStore.getState().consents,
           access: rows.some((r) => r.kind === "access") ? (of("access") as StoreState["access"]) : useStore.getState().access,
+          classes: rows.some((r) => r.kind === "class") ? (of("class") as StoreState["classes"]) : useStore.getState().classes,
         });
       }
       saved = useStore.getState();
@@ -150,6 +152,7 @@ export function SupabaseSync() {
         ["run", saved.runs, next.runs],
         ["consent", saved.consents, next.consents],
         ["access", saved.access, next.access],
+        ["class", saved.classes, next.classes],
       ];
       for (const [kind, oldList, newList] of pairs) {
         if (oldList === newList) continue;

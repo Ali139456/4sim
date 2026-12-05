@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { nanoid } from "nanoid";
-import type { AccessEntry, Agent, Consent, KnowledgeDoc, Lang, Run, Scenario, Session } from "./types";
+import type { AccessEntry, Agent, Consent, KnowledgeDoc, Lang, Run, Scenario, SchoolClass, Session } from "./types";
 import { applyContentFixes, seedAgents, seedKnowledge, seedScenarios } from "./seed";
 
 const now = () => new Date().toISOString();
@@ -18,6 +18,7 @@ interface State {
   runs: Run[];
   consents: Consent[];
   access: AccessEntry[];
+  classes: SchoolClass[];
 
   signIn: (s: Session) => void;
   signOut: () => void;
@@ -44,8 +45,12 @@ interface State {
   /** Record that someone handled a learner's data. Repeated views within 10 minutes count once. */
   logAccess: (e: Omit<AccessEntry, "id" | "at">) => void;
 
+  createClass: (c: Pick<SchoolClass, "name" | "owner"> & Partial<SchoolClass>) => SchoolClass;
+  updateClass: (id: string, patch: Partial<SchoolClass> | ((c: SchoolClass) => SchoolClass)) => void;
+  deleteClass: (id: string) => void;
+
   /** Replace everything with data loaded from Supabase. */
-  hydrateFromRemote: (data: Partial<Pick<State, "scenarios" | "agents" | "knowledge" | "runs" | "consents" | "access">>) => void;
+  hydrateFromRemote: (data: Partial<Pick<State, "scenarios" | "agents" | "knowledge" | "runs" | "consents" | "access" | "classes">>) => void;
   resetDemo: () => void;
 }
 
@@ -59,6 +64,7 @@ export const useStore = create<State>()(
       knowledge: seedKnowledge,
       runs: [],
       consents: [],
+      classes: [],
       access: [],
 
       signIn: (session) => set({ session }),
@@ -171,6 +177,17 @@ export const useStore = create<State>()(
         if (recent) return;
         set({ access: [{ ...e, id: `ax-${nanoid(10)}`, at: now() }, ...get().access].slice(0, 5000) });
       },
+
+      createClass: (c) => {
+        const cls: SchoolClass = { members: [], assignments: [], ...c, id: `cl-${nanoid(8)}`, createdAt: now(), updatedAt: now() };
+        set({ classes: [cls, ...get().classes] });
+        return cls;
+      },
+      updateClass: (id, patch) =>
+        set({
+          classes: get().classes.map((c) => (c.id === id ? { ...(typeof patch === "function" ? patch(c) : { ...c, ...patch }), updatedAt: now() } : c)),
+        }),
+      deleteClass: (id) => set({ classes: get().classes.filter((c) => c.id !== id) }),
 
       hydrateFromRemote: (data) => set((s) => ({ ...s, ...data, ...(data.scenarios ? { scenarios: applyContentFixes(data.scenarios) } : {}) })),
       resetDemo: () => set({ scenarios: applyContentFixes(seedScenarios), agents: seedAgents, knowledge: seedKnowledge, runs: [] }),

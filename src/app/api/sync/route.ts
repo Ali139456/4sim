@@ -12,8 +12,8 @@ import { demoUser, type DemoUser } from "@/lib/demoSession";
  *
  * It only works while DEMO_MODE is on, and only for a signed-in demo account
  * (signed cookie from /api/demo-login). Each role gets what that role may see:
- * - learner: content plus their own results; may only save their own results.
- * - researcher: content plus results with names replaced by codes; read only.
+ * - learner: content, their own results and the classes they are in; may only save their own results.
+ * - researcher: content plus results with names replaced by codes; no classes; read only.
  * - educator, admin: everything.
  * With DEMO_MODE=off, real accounts sync directly with Supabase under row-level
  * security and this route refuses requests.
@@ -23,7 +23,7 @@ export const maxDuration = 30;
 
 const CORE = new Set(["scenario", "agent", "knowledge", "run"]);
 // Added by migration 0004; until it runs, these fail quietly and stay in the browser.
-const EXTRA = new Set(["consent", "access"]);
+const EXTRA = new Set(["consent", "access", "class"]);
 const KINDS = new Set([...CORE, ...EXTRA]);
 type Row = { kind: string; id: string; data: unknown };
 
@@ -63,17 +63,29 @@ async function code(name: string) {
 const nameOf = (r: Row) => (r.data as { name?: string } | null)?.name;
 const emailOf = (r: Row) => (r.data as { email?: string } | null)?.email?.toLowerCase();
 
+/** A learner sees only the classes they are a member of. */
+const inClass = (r: Row, u: DemoUser) =>
+  ((r.data as { members?: { name?: string; email?: string }[] } | null)?.members ?? []).some(
+    (m) => m.email?.toLowerCase() === u.email.toLowerCase() || m.name === u.name,
+  );
+
 /** What this role may read. */
 async function visible(rows: Row[], u: DemoUser): Promise<Row[]> {
   if (staff(u)) return rows;
   if (u.role === "learner")
     return rows.filter((r) =>
-      r.kind === "run" || r.kind === "access" ? learnerOf(r) === u.name : r.kind === "consent" ? emailOf(r) === u.email : true,
+      r.kind === "run" || r.kind === "access"
+        ? learnerOf(r) === u.name
+        : r.kind === "consent"
+          ? emailOf(r) === u.email
+          : r.kind === "class"
+            ? inClass(r, u)
+            : true,
     );
   // Researchers: results and consents without names or emails; no access log.
   const out: Row[] = [];
   for (const r of rows) {
-    if (r.kind === "access") continue;
+    if (r.kind === "access" || r.kind === "class") continue;
     if (r.kind === "run") out.push({ ...r, data: { ...(r.data as object), learner: await code(learnerOf(r) ?? "") } });
     else if (r.kind === "consent") out.push({ ...r, id: await code(nameOf(r) ?? ""), data: { ...(r.data as object), id: "", email: "", name: await code(nameOf(r) ?? "") } });
     else out.push(r);

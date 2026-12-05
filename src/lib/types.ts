@@ -240,6 +240,32 @@ export interface AccessEntry {
   at: string;
 }
 
+/** A class (group of learners) with simulations assigned to it (PRD E07-E09, L03). */
+export interface ClassMember {
+  name: string; // as on their results
+  email: string;
+}
+export interface Assignment {
+  id: string;
+  scenarioId: string;
+  /** Due date, YYYY-MM-DD (end of that day). */
+  due?: string;
+  note?: string;
+  /** Minimum score to count as passed; completion is enough when unset. */
+  passScore?: number;
+  assignedAt: string;
+}
+export interface SchoolClass {
+  id: string;
+  name: string;
+  description?: string;
+  owner: string;
+  members: ClassMember[];
+  assignments: Assignment[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Session {
   name: string;
   email: string;
