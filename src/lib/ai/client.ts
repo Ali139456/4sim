@@ -21,7 +21,7 @@ export function aiStatus() {
 function transcriptLines(run: Run, agents: Agent[]): string[] {
   const name = (id: string) => agents.find((a) => a.id === id)?.name ?? "Someone";
   return run.events.flatMap((e) => {
-    if (e.kind === "narration") return [`[Narration] ${e.text}`];
+    if (e.kind === "narration") return [e.scene ? `[Scene: ${e.scene}] ${e.text}` : `[Narration] ${e.text}`];
     if (e.kind === "agent") return [`${name(e.agentId)}: ${e.text}`];
     if (e.kind === "learner") return [`Team leader (learner)${e.to ? ` to ${name(e.to)}` : ""}: ${e.text}`];
     if (e.kind === "decision") return [`[Learner decided] ${e.label}`];
@@ -74,7 +74,8 @@ export async function getAgentLine(args: {
     cast: cast && {
       roleInScenario: cast.roleInScenario,
       goal: cast.goal,
-      mood: cast.mood,
+      // Live stress from this run (decisions move it), else the starting mood.
+      mood: args.run.moods?.[agent.id] ?? cast.mood,
       rules: cast.rules,
       hidden: cast.hidden,
     },

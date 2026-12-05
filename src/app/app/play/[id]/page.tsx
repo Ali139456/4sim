@@ -7,7 +7,7 @@ import { AlertTriangle, ArrowLeft, ArrowRight, Mic, MicOff, RotateCcw, Send, Spa
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { aiStatus, getAgentLine } from "@/lib/ai/client";
-import { applyEffects, blockById, evaluateCondition, newRun, nextId, openAnswers, scoreRun } from "@/lib/engine";
+import { applyOption, blockById, evaluateCondition, moodOf, newRun, nextId, openAnswers, scoreRun } from "@/lib/engine";
 import { assessAndSave } from "@/lib/assess";
 import { speak, stopSpeaking, useSpeechInput } from "@/lib/speech";
 import { KPI_KEYS, type Block, type DecisionOption, type KpiDelta, type FlagReason, type Run, type RunEvent, type RunFlag, type RunSurveys, type Scenario } from "@/lib/types";
@@ -159,7 +159,13 @@ function Room({ scenario }: { scenario: Scenario }) {
         continue;
       }
       if (b.type === "condition") {
-        cur = nextId(scenario, b.id, evaluateCondition(b, runRef.current!.kpis));
+        cur = nextId(scenario, b.id, evaluateCondition(b, runRef.current!, scenario));
+        continue;
+      }
+      if (b.type === "scene") {
+        await sleep(350);
+        push({ kind: "narration", blockId: b.id, text: b.data.text ?? "", scene: b.data.title || "New scene", image: b.data.image, at: now() }, { currentBlockId: b.id });
+        cur = nextId(scenario, b.id);
         continue;
       }
       if (b.type === "decision") {
@@ -227,7 +233,7 @@ function Room({ scenario }: { scenario: Scenario }) {
     const r = runRef.current!;
     push(
       { kind: "decision", blockId: b.id, optionId: o.id, label: o.label, effects: o.effects, safetyCritical: o.safetyCritical, at: now() },
-      { kpis: applyEffects(r.kpis, o.effects) },
+      applyOption(scenario, r, o),
     );
     setDelta(o.effects);
     advanceFrom(nextId(scenario, b.id, o.id));
@@ -570,8 +576,8 @@ function Room({ scenario }: { scenario: Scenario }) {
                     <Avatar agent={a} size={40} />
                     <span
                       className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-surface"
-                      style={{ background: c.mood < 35 ? "#059669" : c.mood < 70 ? "#d97706" : "#dc2626" }}
-                      title={`Mood ${c.mood}`}
+                      style={{ background: moodOf(scenario, run ?? {}, c.agentId) < 35 ? "#059669" : moodOf(scenario, run ?? {}, c.agentId) < 70 ? "#d97706" : "#dc2626" }}
+                      title={`Stress ${moodOf(scenario, run ?? {}, c.agentId)}/100`}
                     />
                   </span>
                   <span className="min-w-0">
@@ -618,6 +624,20 @@ function EventView({
   flag?: RunFlag;
   onFlag?: (reason: FlagReason, note?: string) => void;
 }) {
+  if (e.kind === "narration" && e.scene)
+    return (
+      <div className="animate-rise overflow-hidden rounded-2xl border border-line bg-surface">
+        {e.image && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={e.image} alt="" className="h-40 w-full object-cover sm:h-52" />
+        )}
+        <div className="px-5 py-4">
+          <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-brand">Scene</div>
+          <div className="mt-0.5 text-[17px] font-semibold tracking-tight">{e.scene}</div>
+          {e.text && <p className="mt-1 text-[14px] leading-relaxed text-ink-2">{e.text}</p>}
+        </div>
+      </div>
+    );
   if (e.kind === "narration")
     return (
       <div className="animate-rise rounded-2xl border border-dashed border-line-strong bg-surface/60 px-5 py-4 text-[14.5px] leading-relaxed text-ink-2 italic">

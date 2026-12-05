@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ExternalLink, ImageUp, Plus, Trash2, UserPlus } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
-import { KPI_KEYS, type Art, type CastMember, type Category, type Scenario } from "@/lib/types";
+import { KPI_KEYS, type Art, type CastMember, type Category, type Scenario, type ScenarioVar } from "@/lib/types";
 import { Avatar, Badge, Button, Card, Empty, Field, IconButton, Input, KPI_COLOR, Textarea, cn } from "../ui";
 import { Cover, PHOTOS, fileToCover } from "../Cover";
 
@@ -207,6 +207,7 @@ export function ScoringTab({ scenario }: { scenario: Scenario }) {
           ))}
         </div>
       </Card>
+      <VariablesCard scenario={scenario} />
 
       <Card className="overflow-hidden">
         <div className="border-b border-line px-6 py-4">
@@ -388,5 +389,73 @@ export function DetailsTab({ scenario }: { scenario: Scenario }) {
         </div>
       </Card>
     </div>
+  );
+}
+
+/** Story variables: numbers decisions can set and checks can branch on (PRD S07-S08). */
+function VariablesCard({ scenario }: { scenario: Scenario }) {
+  const updateScenario = useStore((s) => s.updateScenario);
+  const vars = scenario.variables ?? [];
+  const set = (variables: ScenarioVar[]) => updateScenario(scenario.id, { variables });
+  const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 32) || "var";
+  const used = (key: string) =>
+    scenario.nodes.some((n) => (n.type === "condition" && n.data.varKey === key) || (n.data.options ?? []).some((o) => (o.sets ?? []).some((c) => c.key === key)));
+
+  function add() {
+    let key = `flag_${vars.length + 1}`;
+    while (vars.some((v) => v.key === key)) key += "_";
+    set([...vars, { key, label: `Flag ${vars.length + 1}`, initial: 0 }]);
+  }
+
+  return (
+    <Card className="p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="font-medium">Story variables</h3>
+          <p className="mt-1 max-w-2xl text-[13px] text-muted">
+            Remember what happened, e.g. &quot;Reported the near miss&quot; (0 or 1) or &quot;Trust with Jari&quot; (a number). Decision options change them; Check blocks
+            branch on them. Learners don&apos;t see them.
+          </p>
+        </div>
+        <Button size="sm" onClick={add}>
+          <Plus size={14} /> Add variable
+        </Button>
+      </div>
+      {vars.length > 0 && (
+        <div className="mt-4 space-y-2">
+          <div className="grid grid-cols-[1fr_160px_90px_32px] gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+            <span>Name</span>
+            <span>Key</span>
+            <span>Starts at</span>
+            <span />
+          </div>
+          {vars.map((v, i) => (
+            <div key={i} className="grid grid-cols-[1fr_160px_90px_32px] items-center gap-2">
+              <Input
+                value={v.label}
+                onChange={(e) => {
+                  const label = e.target.value;
+                  // Keep the key in step with the name until the variable is used somewhere.
+                  const key = used(v.key) ? v.key : slug(label);
+                  set(vars.map((x, j) => (j === i ? { ...x, label, key: vars.some((y, k) => k !== i && y.key === key) ? v.key : key } : x)));
+                }}
+                className="h-9"
+                aria-label="Variable name"
+              />
+              <span className="truncate font-mono text-[12px] text-muted" title={used(v.key) ? "In use: the key stays fixed" : undefined}>
+                {v.key}
+              </span>
+              <Input type="number" value={v.initial} onChange={(e) => set(vars.map((x, j) => (j === i ? { ...x, initial: Number(e.target.value) } : x)))} className="h-9" aria-label="Starting value" />
+              <IconButton
+                label="Delete variable"
+                onClick={() => (!used(v.key) || confirm(`"${v.label}" is used in this simulation. Delete it anyway?`)) && set(vars.filter((_, j) => j !== i))}
+              >
+                <Trash2 size={14} />
+              </IconButton>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }

@@ -401,6 +401,14 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
         <h2 className="font-semibold">Full transcript</h2>
         <div className="mt-4 space-y-2.5 text-[13.5px]">
           {run.events.map((e, i) => {
+            if (e.kind === "narration" && e.scene)
+              return (
+                <p key={i} className="border-l-2 border-brand pl-3 text-ink-2">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-brand">Scene · </span>
+                  <span className="font-medium">{e.scene}</span>
+                  {e.text && <span className="text-muted"> — {e.text}</span>}
+                </p>
+              );
             if (e.kind === "narration") return <p key={i} className="text-muted italic">{e.text}</p>;
             if (e.kind === "agent") {
               const a = agents.find((x) => x.id === e.agentId);

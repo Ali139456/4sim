@@ -3,7 +3,7 @@
 // assessor's suggestion until the trainer marks them.
 
 import { nanoid } from "nanoid";
-import type { Block, KpiDelta, Kpis, Link, Rating, Run, RunEvent, Scenario } from "./types";
+import type { Block, DecisionOption, KpiDelta, Kpis, Link, Rating, Run, RunEvent, Scenario } from "./types";
 import { KPI_KEYS } from "./types";
 
 export const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
@@ -41,6 +41,8 @@ export function newRun(s: Scenario, learner: string): Run {
     learner,
     startedAt: new Date().toISOString(),
     kpis: { ...s.kpis },
+    vars: Object.fromEntries((s.variables ?? []).map((v) => [v.key, v.initial])),
+    moods: Object.fromEntries(s.cast.map((c) => [c.agentId, c.mood])),
     events: [],
     currentBlockId: start ? nextId(s, start.id) : null,
     status: "in_progress",
@@ -48,12 +50,61 @@ export function newRun(s: Scenario, learner: string): Run {
   };
 }
 
+/** A character's stress right now: the run's value, or the cast's starting mood. */
+export function moodOf(s: Scenario, run: Pick<Run, "moods">, agentId: string): number {
+  return run.moods?.[agentId] ?? s.cast.find((c) => c.agentId === agentId)?.mood ?? 50;
+}
+
+/** What choosing an option does to KPIs, variables and moods. */
+export function applyOption(s: Scenario, run: Run, o: DecisionOption): Pick<Run, "kpis" | "vars" | "moods"> {
+  const vars = { ...Object.fromEntries((s.variables ?? []).map((v) => [v.key, v.initial])), ...run.vars };
+  for (const c of o.sets ?? []) if (c.key) vars[c.key] = c.op === "add" ? (vars[c.key] ?? 0) + c.value : c.value;
+  const moods = { ...Object.fromEntries(s.cast.map((c) => [c.agentId, c.mood])), ...run.moods };
+  for (const [id, d] of Object.entries(o.moods ?? {})) if (d) moods[id] = clamp((moods[id] ?? 50) + d);
+  return { kpis: applyEffects(run.kpis, o.effects), vars, moods };
+}
+
+const compare = (a: number, op: Block["data"]["op"], b: number) => (op === ">=" ? a >= b : op === "==" ? a === b : a < b);
+
 /** Condition blocks resolve instantly: returns the handle to follow. */
-export function evaluateCondition(b: Block, kpis: Kpis): "yes" | "no" {
-  const k = b.data.kpi ?? "production";
+export function evaluateCondition(b: Block, run: Pick<Run, "kpis" | "vars" | "moods" | "events">, s?: Scenario): "yes" | "no" {
   const v = b.data.value ?? 50;
-  const pass = b.data.op === ">=" ? kpis[k] >= v : kpis[k] < v;
+  const d = b.data;
+  let pass: boolean;
+  switch (d.subject ?? "kpi") {
+    case "var": {
+      const initial = s?.variables?.find((x) => x.key === d.varKey)?.initial ?? 0;
+      pass = compare(run.vars?.[d.varKey ?? ""] ?? initial, d.op, v);
+      break;
+    }
+    case "mood":
+      pass = compare(s ? moodOf(s, run, d.agentId ?? "") : (run.moods?.[d.agentId ?? ""] ?? 50), d.op, v);
+      break;
+    case "chose":
+      pass = run.events.some((e) => e.kind === "decision" && e.optionId === d.optionRef);
+      break;
+    default:
+      pass = compare(run.kpis[d.kpi ?? "production"], d.op, v);
+  }
   return pass ? "yes" : "no";
+}
+
+/** Plain-language summary of a condition, for the canvas and debrief. */
+export function describeCondition(b: Block, s: Scenario, agentName: (id?: string) => string = (id) => id ?? "?"): string {
+  const d = b.data;
+  const op = d.op === ">=" ? "≥" : d.op === "==" ? "=" : "<";
+  switch (d.subject ?? "kpi") {
+    case "var":
+      return `${s.variables?.find((x) => x.key === d.varKey)?.label ?? d.varKey ?? "variable"} ${op} ${d.value ?? 0}`;
+    case "mood":
+      return `${agentName(d.agentId)}'s stress ${op} ${d.value ?? 50}`;
+    case "chose": {
+      const opt = s.nodes.flatMap((n) => n.data.options ?? []).find((o) => o.id === d.optionRef);
+      return `Chose "${opt ? (opt.label.length > 34 ? `${opt.label.slice(0, 34)}…` : opt.label) : "?"}"`;
+    }
+    default:
+      return `${d.kpi ?? "production"} ${op} ${d.value ?? 50}`;
+  }
 }
 
 // --------------------------------------------------------------- scoring
@@ -142,7 +193,18 @@ export function validateScenario(s: Scenario): Issue[] {
       for (const h of ["yes", "no"])
         if (!outs.some((e) => e.sourceHandle === h))
           issues.push({ level: "error", text: `Condition "${n.data.title}" needs a "${h}" link.`, blockId: n.id });
+      const d = n.data;
+      if (d.subject === "var" && !s.variables?.some((v) => v.key === d.varKey))
+        issues.push({ level: "error", text: `"${d.title}" checks a variable that doesn't exist.`, blockId: n.id });
+      if (d.subject === "mood" && !castIds.has(d.agentId ?? ""))
+        issues.push({ level: "error", text: `"${d.title}" checks the mood of someone not in the cast.`, blockId: n.id });
+      if (d.subject === "chose" && !s.nodes.some((x) => x.data.options?.some((o) => o.id === d.optionRef)))
+        issues.push({ level: "error", text: `"${d.title}" checks a choice that no longer exists.`, blockId: n.id });
     }
+    for (const o of n.data.options ?? [])
+      for (const c of o.sets ?? [])
+        if (c.key && !s.variables?.some((v) => v.key === c.key))
+          issues.push({ level: "warning", text: `Option "${o.label.slice(0, 30)}" changes an unknown variable "${c.key}".`, blockId: n.id });
   }
 
   // Reachability from start

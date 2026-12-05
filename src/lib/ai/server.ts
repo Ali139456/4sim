@@ -310,7 +310,7 @@ const DraftSchema = z.object({
   blocks: z.array(
     z.object({
       id: z.string(),
-      type: z.enum(["start", "message", "agent", "decision", "question", "condition", "end"]),
+      type: z.enum(["start", "message", "agent", "decision", "question", "condition", "scene", "end"]),
       title: z.string(),
       text: z.string(),
       agentId: z.string().nullable(),
@@ -360,7 +360,7 @@ function repairDraft(raw: unknown): unknown {
     return { production: num(o.production, dflt), quality: num(o.quality, dflt), safety: num(o.safety, dflt), morale: num(o.morale, dflt) };
   };
   const arr = (v: unknown) => (Array.isArray(v) ? v : []);
-  const BLOCK_TYPES = ["start", "message", "agent", "decision", "question", "condition", "end"];
+  const BLOCK_TYPES = ["start", "message", "agent", "decision", "question", "condition", "scene", "end"];
   return {
     ...d,
     reply: str(d.reply, "Draft ready. Check every block before publishing."),

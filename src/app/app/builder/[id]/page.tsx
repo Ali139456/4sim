@@ -182,7 +182,7 @@ function Builder({ id }: { id: string }) {
   );
 }
 
-const PALETTE: BlockType[] = ["message", "agent", "decision", "question", "condition", "end"];
+const PALETTE: BlockType[] = ["scene", "message", "agent", "decision", "question", "condition", "end"];
 
 function Canvas({
   scenario,
@@ -218,11 +218,11 @@ function Canvas({
         id: b.id,
         type: "block" as const,
         position: b.position,
-        data: { block: b, issue: issueIds.has(b.id) },
+        data: { block: b, issue: issueIds.has(b.id), scenario },
         selected: b.id === selected,
         deletable: b.type !== "start",
       })),
-    [scenario.nodes, selected, issueIds],
+    [scenario, selected, issueIds],
   );
 
   const edges: Edge[] = useMemo(

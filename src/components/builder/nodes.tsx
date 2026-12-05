@@ -1,9 +1,10 @@
 "use client";
 
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
-import { CircleDot, Flag, GitBranch, HelpCircle, MessageSquare, Split, UserRound, AlertTriangle } from "lucide-react";
-import type { Block, BlockType } from "@/lib/types";
+import { CircleDot, Clapperboard, Flag, GitBranch, HelpCircle, MessageSquare, Split, UserRound, AlertTriangle } from "lucide-react";
+import type { Block, BlockType, Scenario } from "@/lib/types";
 import { useStore } from "@/lib/store";
+import { describeCondition } from "@/lib/engine";
 import { Avatar, cn } from "../ui";
 
 export const BLOCK_META: Record<BlockType, { label: string; color: string; icon: typeof MessageSquare; hint: string }> = {
@@ -12,11 +13,12 @@ export const BLOCK_META: Record<BlockType, { label: string; color: string; icon:
   agent: { label: "Character line", color: "#0f766e", icon: UserRound, hint: "A cast member speaks (AI-voiced)" },
   decision: { label: "Decision", color: "#2563eb", icon: GitBranch, hint: "Learner picks an option; KPIs change" },
   question: { label: "Open question", color: "#6e56cf", icon: HelpCircle, hint: "Learner answers in their own words" },
-  condition: { label: "KPI check", color: "#d97706", icon: Split, hint: "Branches on a KPI value" },
+  condition: { label: "Check", color: "#d97706", icon: Split, hint: "Branches on a KPI, a story variable, a character's stress or an earlier choice" },
+  scene: { label: "Scene", color: "#0891b2", icon: Clapperboard, hint: "A new place or moment: title, short description and an optional picture" },
   end: { label: "End", color: "#dc2626", icon: Flag, hint: "Outcome and debrief" },
 };
 
-export type BlockNode = Node<{ block: Block; issue?: boolean }, "block">;
+export type BlockNode = Node<{ block: Block; issue?: boolean; scenario?: Scenario }, "block">;
 
 const handleCls = "!h-3 !w-3 !border-2 !border-surface";
 
@@ -25,6 +27,7 @@ export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
   const meta = BLOCK_META[b.type];
   const Icon = meta.icon;
   const agent = useStore((s) => s.agents.find((a) => a.id === b.data.agentId));
+  const agents = useStore((s) => s.agents);
 
   return (
     <div
@@ -49,6 +52,11 @@ export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
       <div className="px-3.5 pt-1.5 pb-3">
         <div className="text-[14px] font-medium leading-snug text-ink">{b.data.title || meta.label}</div>
 
+        {b.type === "scene" && b.data.image && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={b.data.image} alt="" className="mt-2 h-20 w-full rounded-lg object-cover" />
+        )}
+
         {(b.type === "agent" || b.type === "question") && (
           <div className="mt-2 flex items-center gap-2">
             <Avatar agent={agent} size={28} />
@@ -65,7 +73,7 @@ export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
 
         {b.type === "condition" && (
           <div className="mt-2 rounded-lg bg-subtle px-2.5 py-1.5 font-mono text-[13px] text-ink-2">
-            {b.data.kpi ?? "production"} {b.data.op ?? "<"} {b.data.value ?? 50}
+            {data.scenario ? describeCondition(b, data.scenario, (id) => agents.find((a) => a.id === id)?.name ?? "?") : `${b.data.kpi ?? "production"} ${b.data.op ?? "<"} ${b.data.value ?? 50}`}
           </div>
         )}
 

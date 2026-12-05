@@ -81,6 +81,7 @@ export type BlockType =
   | "decision"
   | "question"
   | "condition"
+  | "scene"
   | "end";
 
 export interface DecisionOption {
@@ -89,7 +90,24 @@ export interface DecisionOption {
   effects: KpiDelta;
   safetyCritical?: boolean; // choosing this breaks a safety-critical rule
   feedback?: string; // shown in the debrief
+  /** Also change scenario variables when chosen (PRD S07). */
+  sets?: VarChange[];
+  /** Change characters' stress (agentId -> delta; + = more stressed) (PRD S09). */
+  moods?: Record<string, number>;
 }
+
+/** A named number the author tracks through the story, e.g. "trust_jari" or "reported_incident" (0/1). */
+export interface ScenarioVar {
+  key: string;
+  label: string;
+  initial: number;
+}
+export interface VarChange {
+  key: string;
+  op: "set" | "add";
+  value: number;
+}
+export type ConditionSubject = "kpi" | "var" | "mood" | "chose";
 
 export interface BlockData {
   title?: string;
@@ -98,8 +116,13 @@ export interface BlockData {
   intent?: string; // for AI-voiced agent lines: what the agent wants to say
   options?: DecisionOption[]; // decision blocks
   kpi?: KpiKey; // condition blocks
-  op?: "<" | ">=";
+  /** What a condition block checks; missing = KPI. */
+  subject?: ConditionSubject;
+  varKey?: string; // subject "var"
+  optionRef?: string; // subject "chose": the decision option id
+  op?: "<" | ">=" | "==";
   value?: number;
+  image?: string; // scene blocks: background picture
   outcome?: "success" | "partial" | "fail"; // end blocks
   rubric?: string; // question blocks: what a good answer contains
   mustMention?: string[]; // question blocks
@@ -140,6 +163,8 @@ export interface Scenario {
   cast: CastMember[];
   nodes: Block[];
   edges: Link[];
+  /** Story variables used by decisions and checks (PRD S07-S08). */
+  variables?: ScenarioVar[];
   factors: string[]; // factor codes from the WP2 database
   /** Multiple-choice knowledge test, asked before and after the simulation (PRD R10). */
   testItems?: TestItem[];
@@ -178,7 +203,7 @@ export interface KnowledgeDoc {
 }
 
 export type RunEvent =
-  | { kind: "narration"; blockId: string; text: string; at: string }
+  | { kind: "narration"; blockId: string; text: string; at: string; scene?: string; image?: string }
   | { kind: "agent"; blockId?: string; agentId: string; text: string; at: string; ai: boolean }
   | { kind: "learner"; blockId?: string; text: string; to?: string; at: string }
   | {
@@ -199,6 +224,9 @@ export interface Run {
   startedAt: string;
   finishedAt?: string;
   kpis: Kpis;
+  /** Story variables and characters' stress as they stand now (PRD S07-S09). */
+  vars?: Record<string, number>;
+  moods?: Record<string, number>;
   events: RunEvent[];
   currentBlockId: string | null;
   outcome?: "success" | "partial" | "fail";
