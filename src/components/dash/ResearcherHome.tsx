@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 import { KPI_KEYS } from "@/lib/types";
 import { downloadRunsCsv, isTestRun, pseudonyms, withResearchConsent } from "@/lib/roles";
 import { logRuns } from "@/lib/audit";
+import { ExportMenu } from "@/components/ExportMenu";
 import { Badge, Button, Card, KPI_COLOR, Progress } from "@/components/ui";
 import { CATEGORY_DOT } from "@/components/AppShell";
 import { BarChart, StatCard, mean, pct, today } from "./charts";
@@ -78,6 +79,7 @@ export function ResearcherHome() {
           <Button variant="primary" disabled={!data.length} onClick={() => (logRuns(data, "exported", "Research CSV export"), downloadRunsCsv(data, scenarios, who))}>
             <Download size={15} /> Export CSV
           </Button>
+          <ExportMenu runs={data} scenarios={scenarios} opts={{ who, research: true }} />
         </div>
       </div>
 

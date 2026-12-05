@@ -12,6 +12,7 @@ import { downloadRunsCsv, isTestRun, pseudonyms, withResearchConsent } from "@/l
 import { logRuns } from "@/lib/audit";
 import { surveyColumns } from "@/lib/surveys";
 import { downloadRunsXlsx } from "@/lib/exportXlsx";
+import { ExportMenu } from "@/components/ExportMenu";
 
 export default function ResultsPage() {
   const session = useStore((s) => s.session)!;
@@ -131,6 +132,7 @@ export default function ResultsPage() {
               <Button variant="ghost" onClick={exportCsv} disabled={!list.length}>
                 <Download size={15} /> CSV
               </Button>
+              <ExportMenu runs={list} scenarios={scenarios} opts={{ who, research: researcher }} />
               <Button
                 variant="primary"
                 disabled={!list.length}
