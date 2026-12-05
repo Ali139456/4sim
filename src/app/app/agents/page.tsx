@@ -2,11 +2,11 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Camera, Copy, Plus, Search, ShieldAlert, Trash2, Users } from "lucide-react";
+import { Camera, Copy, LayoutGrid, List, Plus, Search, ShieldAlert, Trash2, Users, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import type { Agent } from "@/lib/types";
-import { Avatar, Button, Card, Empty, IconButton, Input, PageHeader, cn } from "@/components/ui";
+import { Avatar, Button, Card, IconButton, Input, PageHeader, cn } from "@/components/ui";
 
 /** Crop to a centred square and shrink to 256px, so the photo stays small (~20 KB). */
 async function toAvatarDataUrl(file: File): Promise<string> {
@@ -44,6 +44,9 @@ export default function AgentsPage() {
   );
 }
 
+type Filter = "all" | "cast" | "uncast" | "knows" | "noknow";
+type Sort = "name" | "used" | "recent";
+
 function Agents() {
   const agents = useStore((s) => s.agents);
   const scenarios = useStore((s) => s.scenarios);
@@ -53,22 +56,57 @@ function Agents() {
   const params = useSearchParams();
   const router = useRouter();
   const [q, setQ] = useState("");
-  const [sel, setSel] = useState<string | null>(params.get("id") ?? agents[0]?.id ?? null);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [sort, setSort] = useState<Sort>("name");
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [open, setOpen] = useState<string | null>(params.get("id"));
 
   useEffect(() => {
     if (params.get("new") === "1") {
       const a = createAgent({ color: COLORS[agents.length % COLORS.length] });
-      setSel(a.id);
+      setOpen(a.id);
       router.replace("/app/agents");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const list = agents.filter((a) => `${a.name} ${a.title} ${a.traits.join(" ")}`.toLowerCase().includes(q.trim().toLowerCase()));
-  const agent = agents.find((a) => a.id === sel) ?? list[0];
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
   const usedBy = (id: string) => scenarios.filter((s) => s.cast.some((c) => c.agentId === id)).length;
+  const docsOf = (a: Agent) => a.knowledgeIds.filter((id) => knowledge.some((d) => d.id === id)).length;
   const castSlots = scenarios.reduce((n, s) => n + s.cast.length, 0);
-  const links = agents.reduce((n, a) => n + a.knowledgeIds.filter((id) => knowledge.some((d) => d.id === id)).length, 0);
+  const links = agents.reduce((n, a) => n + docsOf(a), 0);
+
+  const needle = q.trim().toLowerCase();
+  const counts: Record<Filter, number> = {
+    all: agents.length,
+    cast: agents.filter((a) => usedBy(a.id) > 0).length,
+    uncast: agents.filter((a) => usedBy(a.id) === 0).length,
+    knows: agents.filter((a) => docsOf(a) > 0).length,
+    noknow: agents.filter((a) => docsOf(a) === 0).length,
+  };
+  const list = agents
+    .filter((a) => !needle || `${a.name} ${a.title} ${a.traits.join(" ")}`.toLowerCase().includes(needle))
+    .filter((a) =>
+      filter === "cast" ? usedBy(a.id) > 0 : filter === "uncast" ? usedBy(a.id) === 0 : filter === "knows" ? docsOf(a) > 0 : filter === "noknow" ? docsOf(a) === 0 : true,
+    )
+    .sort((a, b) =>
+      sort === "used" ? usedBy(b.id) - usedBy(a.id) || a.name.localeCompare(b.name) : sort === "recent" ? (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "") : a.name.localeCompare(b.name),
+    );
+  const agent = agents.find((a) => a.id === open);
+
+  const FILTERS: { id: Filter; label: string }[] = [
+    { id: "all", label: "All" },
+    { id: "cast", label: "In simulations" },
+    { id: "uncast", label: "Not cast yet" },
+    { id: "knows", label: "Has knowledge" },
+    { id: "noknow", label: "No knowledge" },
+  ];
 
   return (
     <div className="space-y-6">
@@ -83,8 +121,7 @@ function Agents() {
             variant="primary"
             onClick={() => {
               const a = createAgent({ color: COLORS[agents.length % COLORS.length] });
-              setQ("");
-              setSel(a.id);
+              setOpen(a.id);
             }}
           >
             <Plus size={16} /> New agent
@@ -97,7 +134,7 @@ function Agents() {
           { label: "Characters", value: agents.length, color: "var(--brand)" },
           { label: "Cast in simulations", value: castSlots, color: "var(--ai)" },
           { label: "Knowledge links", value: links, color: "var(--ok)" },
-          { label: "With a photo", value: agents.filter((a) => a.photo).length, color: "var(--warn)" },
+          { label: "Not cast yet", value: counts.uncast, color: "var(--warn)" },
         ].map((s) => (
           <div key={s.label} className="relative overflow-hidden rounded-2xl border border-line bg-surface px-4 py-3.5">
             <span className="absolute inset-x-0 top-0 h-[2px]" style={{ background: s.color }} />
@@ -107,72 +144,152 @@ function Agents() {
         ))}
       </div>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        {/* Search and character cards */}
-        <div className="space-y-3 xl:order-2">
-          <div className="relative">
+      {/* Toolbar */}
+      <div className="sticky top-3 z-20 -mx-1 space-y-3 rounded-2xl border border-line bg-surface/85 p-3 backdrop-blur">
+        <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
+          <div className="relative flex-1">
             <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search names, jobs and traits…" aria-label="Search agents" className="h-10 pl-9" />
           </div>
-          {list.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-line px-6 py-10 text-center text-[13.5px] text-muted">No characters match.</div>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-              {list.map((a) => {
-                const active = agent?.id === a.id;
-                const used = usedBy(a.id);
-                const docs = a.knowledgeIds.filter((id) => knowledge.some((d) => d.id === id)).length;
-                return (
-                  <button
-                    key={a.id}
-                    onClick={() => setSel(a.id)}
-                    className={cn(
-                      "group relative flex flex-col overflow-hidden rounded-2xl border bg-surface text-left transition-all hover:-translate-y-0.5 hover:shadow-lg",
-                      active ? "border-transparent shadow-lg" : "border-line",
-                    )}
-                    style={active ? { boxShadow: `0 0 0 1.5px ${a.color}, 0 12px 32px -12px color-mix(in srgb, ${a.color} 50%, transparent)` } : undefined}
-                  >
-                    <span className="h-1 w-full" style={{ background: `linear-gradient(90deg, ${a.color}, color-mix(in srgb, ${a.color} 15%, transparent))` }} />
-                    <div className="flex items-center gap-3 p-3.5">
-                      <Avatar agent={a} size={46} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[14px] font-semibold">{a.name || "Unnamed character"}</span>
-                        <span className="block truncate text-[12px] text-muted">{a.title || "No job title"}</span>
-                        {a.traits.length > 0 && (
-                          <span className="mt-1.5 flex flex-wrap gap-1">
-                            {a.traits.slice(0, 3).map((tr) => (
-                              <span key={tr} className="max-w-[120px] truncate rounded-md bg-subtle px-1.5 py-px text-[10.5px] text-ink-2">
-                                {tr}
-                              </span>
-                            ))}
-                          </span>
-                        )}
-                      </span>
-                      <span className="flex shrink-0 flex-col items-end gap-0.5 text-[11px] text-muted">
-                        <span>
-                          <span className="font-mono font-semibold text-ink-2">{used}</span> {used === 1 ? "sim" : "sims"}
-                        </span>
-                        <span>
-                          <span className="font-mono font-semibold text-ink-2">{docs}</span> {docs === 1 ? "doc" : "docs"}
-                        </span>
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
+          <div className="flex items-center gap-2">
+            <label className="sr-only" htmlFor="sort">
+              Sort
+            </label>
+            <select
+              id="sort"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as Sort)}
+              className="h-10 rounded-xl border border-line bg-surface px-3 text-[13px] text-ink-2"
+            >
+              <option value="name">Name A–Z</option>
+              <option value="used">Most used</option>
+              <option value="recent">Recently edited</option>
+            </select>
+            <div role="radiogroup" aria-label="View" className="flex rounded-xl border border-line bg-surface p-1">
+              {(
+                [
+                  ["grid", LayoutGrid],
+                  ["list", List],
+                ] as const
+              ).map(([v, Icon]) => (
+                <button
+                  key={v}
+                  role="radio"
+                  aria-checked={view === v}
+                  aria-label={v === "grid" ? "Grid view" : "List view"}
+                  onClick={() => setView(v)}
+                  className={cn("flex h-8 w-8 items-center justify-center rounded-lg", view === v ? "bg-subtle text-ink" : "text-muted hover:text-ink")}
+                >
+                  <Icon size={15} />
+                </button>
+              ))}
             </div>
-          )}
+          </div>
         </div>
-
-        {/* Editor */}
-        <div className="xl:order-1">
-          {agent ? (
-            <AgentEditor key={agent.id} agent={agent} onDeleted={() => setSel(agents.find((a) => a.id !== agent.id)?.id ?? null)} onDuplicated={setSel} />
-          ) : (
-            <Empty icon={<Users size={28} />} title="No agent selected" />
-          )}
+        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              onClick={() => setFilter(f.id)}
+              aria-pressed={filter === f.id}
+              className={cn(
+                "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors",
+                filter === f.id ? "border-brand/50 bg-brand-soft text-brand-strong" : "border-line text-muted hover:text-ink",
+              )}
+            >
+              {f.label}
+              <span className="font-mono text-[11px] opacity-70">{counts[f.id]}</span>
+            </button>
+          ))}
         </div>
       </div>
+
+      {list.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-line px-6 py-14 text-center text-[13.5px] text-muted">No characters match. Try another search or filter.</div>
+      ) : view === "grid" ? (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
+          {list.map((a) => {
+            const used = usedBy(a.id);
+            const docs = docsOf(a);
+            return (
+              <button
+                key={a.id}
+                onClick={() => setOpen(a.id)}
+                className={cn(
+                  "group relative flex flex-col items-center overflow-hidden rounded-2xl border bg-surface px-4 pt-6 pb-4 text-center transition-all hover:-translate-y-0.5 hover:shadow-lg",
+                  open === a.id ? "border-transparent" : "border-line",
+                )}
+                style={open === a.id ? { boxShadow: `0 0 0 1.5px ${a.color}` } : undefined}
+              >
+                <span
+                  aria-hidden
+                  className="absolute inset-x-0 top-0 h-16 opacity-60 transition-opacity group-hover:opacity-100"
+                  style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${a.color} 28%, transparent), transparent)` }}
+                />
+                <span className="relative rounded-full" style={{ boxShadow: `0 0 0 3px var(--surface), 0 0 0 4.5px color-mix(in srgb, ${a.color} 60%, transparent)` }}>
+                  <Avatar agent={a} size={64} />
+                </span>
+                <span className="relative mt-3 w-full truncate text-[14px] font-semibold">{a.name || "Unnamed character"}</span>
+                <span className="relative w-full truncate text-[12px] text-muted">{a.title || "No job title"}</span>
+                <span className="relative mt-3 flex w-full items-center justify-center gap-3 border-t border-line pt-3 text-[11.5px] text-muted">
+                  <span>
+                    <span className="font-mono font-semibold text-ink-2">{used}</span> {used === 1 ? "sim" : "sims"}
+                  </span>
+                  <span className="h-3 w-px bg-line" />
+                  <span>
+                    <span className="font-mono font-semibold text-ink-2">{docs}</span> {docs === 1 ? "doc" : "docs"}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <Card className="overflow-hidden p-0">
+          <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,2fr)_70px_70px] gap-4 border-b border-line px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted md:grid">
+            <span>Character</span>
+            <span>Traits</span>
+            <span className="text-right">Sims</span>
+            <span className="text-right">Docs</span>
+          </div>
+          <div className="divide-y divide-line">
+            {list.map((a) => (
+              <button
+                key={a.id}
+                onClick={() => setOpen(a.id)}
+                className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-2.5 text-left transition-colors hover:bg-subtle/60 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_70px_70px]"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: a.color }} />
+                  <Avatar agent={a} size={34} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13.5px] font-medium">{a.name || "Unnamed character"}</span>
+                    <span className="block truncate text-[12px] text-muted">{a.title}</span>
+                  </span>
+                </span>
+                <span className="hidden min-w-0 truncate text-[12.5px] text-muted md:block">{a.traits.join(" · ") || "–"}</span>
+                <span className="hidden text-right font-mono text-[13px] md:block">{usedBy(a.id)}</span>
+                <span className="text-right font-mono text-[13px] text-muted md:text-ink">{docsOf(a)}</span>
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {agent && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div className="animate-fade absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={() => setOpen(null)} />
+          <div role="dialog" aria-label={`Edit ${agent.name}`} className="animate-drawer relative h-full w-full max-w-[680px] overflow-y-auto border-l border-line bg-bg shadow-2xl">
+            <AgentEditor
+              key={agent.id}
+              agent={agent}
+              onClose={() => setOpen(null)}
+              onDeleted={() => setOpen(null)}
+              onDuplicated={setOpen}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -201,7 +318,7 @@ function ListField({ label, hint, value, onChange, accent }: { label: string; hi
   );
 }
 
-function AgentEditor({ agent, onDeleted, onDuplicated }: { agent: Agent; onDeleted: () => void; onDuplicated: (id: string) => void }) {
+function AgentEditor({ agent, onClose, onDeleted, onDuplicated }: { agent: Agent; onClose: () => void; onDeleted: () => void; onDuplicated: (id: string) => void }) {
   const updateAgent = useStore((s) => s.updateAgent);
   const createAgent = useStore((s) => s.createAgent);
   const deleteAgent = useStore((s) => s.deleteAgent);
@@ -234,7 +351,7 @@ function AgentEditor({ agent, onDeleted, onDuplicated }: { agent: Agent; onDelet
   ];
 
   return (
-    <Card className="overflow-hidden p-0">
+    <Card className="min-h-full overflow-hidden rounded-none border-0 p-0">
       {/* Profile header */}
       <div className="relative px-6 pt-6 pb-5" style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${agent.color} 22%, transparent), transparent 70%)` }}>
         <div className="flex items-start justify-between gap-3">
@@ -323,6 +440,9 @@ function AgentEditor({ agent, onDeleted, onDuplicated }: { agent: Agent; onDelet
               }}
             >
               <Trash2 size={16} />
+            </IconButton>
+            <IconButton label="Close" onClick={onClose}>
+              <X size={18} />
             </IconButton>
           </div>
         </div>
