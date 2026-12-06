@@ -1739,7 +1739,7 @@ function Room({ scenario }: { scenario: Scenario }) {
                   items={items}
                   seed={`${me}:${run.id}`}
                   onDone={saveSurveys}
-                  onSkip={() => saveSurveys({ skipped: true })}
+                  onSkip={(p) => saveSurveys({ ...p, skipped: true })}
                 />
               </div>
             )}

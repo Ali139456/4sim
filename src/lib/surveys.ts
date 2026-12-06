@@ -1,4 +1,4 @@
-import type { Run, Scenario, TestItem } from "./types";
+import type { Run, RunSurveys, Scenario, TestItem } from "./types";
 
 /**
  * Research questionnaires (PRD R10-R14).
@@ -28,12 +28,48 @@ export function susScore(a: number[]): number {
 }
 
 export const TLX_SCALES = [
-  { key: "mental", label: "Mental demand", q: "How mentally demanding was the task?", low: "Very low", high: "Very high" },
-  { key: "physical", label: "Physical demand", q: "How physically demanding was the task?", low: "Very low", high: "Very high" },
-  { key: "temporal", label: "Time pressure", q: "How hurried or rushed was the pace of the task?", low: "Very low", high: "Very high" },
-  { key: "performance", label: "Performance", q: "How successful were you in doing what you were asked to do?", low: "Perfect", high: "Failure" },
-  { key: "effort", label: "Effort", q: "How hard did you have to work to reach your level of performance?", low: "Very low", high: "Very high" },
-  { key: "frustration", label: "Frustration", q: "How insecure, discouraged, irritated, stressed or annoyed were you?", low: "Very low", high: "Very high" },
+  {
+    key: "mental",
+    label: "Mental demand",
+    q: "How mentally demanding was the task?",
+    low: "Very low",
+    high: "Very high",
+  },
+  {
+    key: "physical",
+    label: "Physical demand",
+    q: "How physically demanding was the task?",
+    low: "Very low",
+    high: "Very high",
+  },
+  {
+    key: "temporal",
+    label: "Time pressure",
+    q: "How hurried or rushed was the pace of the task?",
+    low: "Very low",
+    high: "Very high",
+  },
+  {
+    key: "performance",
+    label: "Performance",
+    q: "How successful were you in doing what you were asked to do?",
+    low: "Perfect",
+    high: "Failure",
+  },
+  {
+    key: "effort",
+    label: "Effort",
+    q: "How hard did you have to work to reach your level of performance?",
+    low: "Very low",
+    high: "Very high",
+  },
+  {
+    key: "frustration",
+    label: "Frustration",
+    q: "How insecure, discouraged, irritated, stressed or annoyed were you?",
+    low: "Very low",
+    high: "Very high",
+  },
 ] as const;
 export type TlxKey = (typeof TLX_SCALES)[number]["key"];
 
@@ -44,7 +80,10 @@ export const MOTIVATION_ITEMS = [
   "I know what to do next time something like this happens.",
 ];
 
-export const mean = (a: number[]) => (a.length ? Math.round((a.reduce((s, v) => s + v, 0) / a.length) * 10) / 10 : 0);
+export const mean = (a: number[]) =>
+  a.length
+    ? Math.round((a.reduce((s, v) => s + v, 0) / a.length) * 10) / 10
+    : 0;
 
 /** Percentage of knowledge-test items answered correctly. */
 export function testScore(items: TestItem[], answers: number[]): number {
@@ -57,13 +96,22 @@ export type ResearchSettings = NonNullable<Scenario["research"]>;
 /** Defaults: knowledge test whenever items exist; TLX and motivation after each run; SUS once per learner. */
 export function researchOf(s: Scenario): Required<ResearchSettings> {
   const items = (s.testItems ?? []).length > 0;
-  return { pre: items, post: items, sus: true, tlx: true, motivation: true, ...s.research } as Required<ResearchSettings>;
+  return {
+    pre: items,
+    post: items,
+    sus: true,
+    tlx: true,
+    motivation: true,
+    ...s.research,
+  } as Required<ResearchSettings>;
 }
 
 /** Which after-run questionnaires this learner still owes for this run. */
 export function postSurveysDue(s: Scenario, run: Run, allRuns: Run[]) {
   const r = researchOf(s);
-  const susDone = allRuns.some((x) => x.learner === run.learner && x.surveys?.sus);
+  const susDone = allRuns.some(
+    (x) => x.learner === run.learner && x.surveys?.sus,
+  );
   return {
     post: r.post && (s.testItems ?? []).length > 0 && !run.surveys?.post,
     tlx: r.tlx && !run.surveys?.tlx,
@@ -82,7 +130,9 @@ export function surveyColumns(run: Run) {
     test_gain: s.pre && s.post ? s.post.score - s.pre.score : "",
     sus: s.sus?.score ?? "",
     tlx_raw: s.tlx?.raw ?? "",
-    ...Object.fromEntries(TLX_SCALES.map((x) => [`tlx_${x.key}`, tlx?.[x.key] ?? ""])),
+    ...Object.fromEntries(
+      TLX_SCALES.map((x) => [`tlx_${x.key}`, tlx?.[x.key] ?? ""]),
+    ),
     motivation: s.motivation?.mean ?? "",
     survey_skipped: s.skipped ? 1 : 0,
     retention_score: run.retention?.score ?? "",
@@ -122,11 +172,72 @@ export function shuffleOrder(items: TestItem[], seed: string): number[][] {
 }
 
 /** Builder warning: the correct answer sits in the same position in more than 60% of items. */
-export function positionBias(items: TestItem[]): { position: number; share: number } | null {
+export function positionBias(
+  items: TestItem[],
+): { position: number; share: number } | null {
   if (items.length < 3) return null;
   const counts = new Map<number, number>();
-  for (const it of items) counts.set(it.correct, (counts.get(it.correct) ?? 0) + 1);
+  for (const it of items)
+    counts.set(it.correct, (counts.get(it.correct) ?? 0) + 1);
   const [position, n] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
   const share = n / items.length;
   return share > 0.6 ? { position, share } : null;
+}
+
+// ------------------------------------------------------------------ after-run pages (round 5, task 16)
+
+export type PostPage = "post" | "tlx" | "motivation" | "sus";
+export interface PostAnswers {
+  post: number[];
+  tlx: Record<string, number>;
+  motivation: number[];
+  sus: number[];
+}
+
+/** The after-run pages to show, in order. */
+export const postPages = (due: Record<PostPage, boolean>): PostPage[] =>
+  (["post", "tlx", "motivation", "sus"] as const).filter((k) => due[k]);
+
+/** Every question on this page is answered. */
+export function pageComplete(
+  page: PostPage,
+  a: PostAnswers,
+  items: TestItem[],
+): boolean {
+  if (page === "post") return items.every((_, i) => a.post[i] !== undefined);
+  if (page === "tlx")
+    return TLX_SCALES.every((s) => a.tlx[s.key] !== undefined);
+  if (page === "motivation")
+    return MOTIVATION_ITEMS.every((_, i) => a.motivation[i] !== undefined);
+  return SUS_ITEMS.every((_, i) => a.sus[i] !== undefined);
+}
+
+/**
+ * What one page adds to the run's surveys, saved when the learner leaves it (Next, or "Skip the rest").
+ * A page that is not fully answered adds nothing: a half-done test would give a misleading score.
+ */
+export function postPagePatch(
+  page: PostPage,
+  a: PostAnswers,
+  items: TestItem[],
+  order: number[][] | undefined,
+  at: string,
+): RunSurveys {
+  if (!pageComplete(page, a, items)) return {};
+  if (page === "post")
+    return {
+      post: {
+        answers: a.post,
+        score: testScore(items, a.post),
+        at,
+        ...(order ? { order } : {}),
+      },
+    };
+  if (page === "tlx")
+    return { tlx: { scores: a.tlx, raw: mean(Object.values(a.tlx)), at } };
+  if (page === "motivation")
+    return {
+      motivation: { answers: a.motivation, mean: mean(a.motivation), at },
+    };
+  return { sus: { answers: a.sus, score: susScore(a.sus), at } };
 }

@@ -17,6 +17,8 @@ export const round5Player: PhraseGroup = {
       "Tekoälyneuvonantaja suosittelee vaihtoehtoa.",
     "Support adapts to how you are doing.":
       "Tuki mukautuu siihen, miten sinulla menee.",
+    // Questionnaire (task 16)
+    "Skip the rest": "Ohita loput",
   },
   el: {
     // Small fixes (task 15)
@@ -31,6 +33,8 @@ export const round5Player: PhraseGroup = {
       "Ο Σύμβουλος ΤΝ προτείνει μια επιλογή.",
     "Support adapts to how you are doing.":
       "Η υποστήριξη προσαρμόζεται στην πρόοδό σας.",
+    // Questionnaire (task 16)
+    "Skip the rest": "Παράλειψη των υπολοίπων",
   },
   it: {
     // Small fixes (task 15)
@@ -46,6 +50,8 @@ export const round5Player: PhraseGroup = {
       "Il Consulente IA consiglia un'opzione.",
     "Support adapts to how you are doing.":
       "Il supporto si adatta a come stai andando.",
+    // Questionnaire (task 16)
+    "Skip the rest": "Salta il resto",
   },
   sr: {
     // Small fixes (task 15)
@@ -59,6 +65,8 @@ export const round5Player: PhraseGroup = {
     "The AI Advisor recommends an option.": "AI savetnik preporučuje opciju.",
     "Support adapts to how you are doing.":
       "Podrška se prilagođava tome kako Vam ide.",
+    // Questionnaire (task 16)
+    "Skip the rest": "Preskoči ostatak",
   },
   pt: {
     // Small fixes (task 15)
@@ -73,5 +81,7 @@ export const round5Player: PhraseGroup = {
       "O Consultor de IA recomenda uma opção.",
     "Support adapts to how you are doing.":
       "O apoio adapta-se ao seu desempenho.",
+    // Questionnaire (task 16)
+    "Skip the rest": "Saltar o resto",
   },
 };
