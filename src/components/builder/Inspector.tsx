@@ -6,6 +6,7 @@ import { AlertTriangle, ChevronDown, Copy, ImageUp, Plus, Trash2, X } from "luci
 import { useStore } from "@/lib/store";
 import { KPI_KEYS, type Block, type BlockData, type ConditionSubject, type DecisionOption, type Scenario } from "@/lib/types";
 import { fileToCover } from "../Cover";
+import { MediaPicker } from "../MediaPicker";
 import { HotspotEditor, parseVideo } from "../Media";
 import { Button, Field, IconButton, Input, Textarea, cn } from "../ui";
 import { MdTextarea } from "../MdTextarea";
@@ -13,6 +14,7 @@ import { BLOCK_META } from "./nodes";
 
 export function Inspector({ scenario, block, onClose }: { scenario: Scenario; block: Block; onClose: () => void }) {
   const agents = useStore((s) => s.agents);
+  const session = useStore((s) => s.session);
   const updateScenario = useStore((s) => s.updateScenario);
   const meta = BLOCK_META[block.type];
   const d = block.data;
@@ -88,6 +90,33 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <p className="text-[12px] text-muted">{meta.hint}</p>
+        {d.needsCheck && (
+          <div className={cn("rounded-xl border p-3 text-[12.5px]", d.checkedBy ? "border-ok/30 bg-ok-soft" : "border-warn/40 bg-warn-soft")}>
+            <div className={cn("flex items-center gap-1.5 font-semibold", d.checkedBy ? "text-ok" : "text-warn")}>
+              <AlertTriangle size={14} /> {d.checkedBy ? "Checked by an expert" : "Needs expert check"}
+            </div>
+            <p className="mt-1 text-ink-2">The Co-Builder added a fact it had no source for: {d.needsCheck}</p>
+            {d.checkedBy ? (
+              <div className="mt-2 flex items-center justify-between gap-2 text-muted">
+                <span>
+                  {d.checkedBy.by}, {new Date(d.checkedBy.at).toLocaleDateString()}
+                </span>
+                <button className="text-brand hover:underline" onClick={() => setData({ checkedBy: undefined })}>
+                  Undo
+                </button>
+              </div>
+            ) : (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Button size="sm" variant="primary" onClick={() => setData({ checkedBy: { by: session?.name ?? "Educator", at: new Date().toISOString() } })}>
+                  I checked it, it&rsquo;s correct
+                </Button>
+                <Button size="sm" onClick={() => setData({ needsCheck: undefined })}>
+                  Not a fact, remove flag
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
         <Field label="Title">
           <Input value={d.title ?? ""} onChange={(e) => setData({ title: e.target.value })} />
         </Field>
@@ -182,7 +211,10 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
 
         {(block.type === "scene" || block.type === "message") && (
           <Field label="Video (optional)" hint={d.video && !parseVideo(d.video) ? "Use a YouTube or Vimeo link, or an https link to an .mp4 file." : "YouTube, Vimeo or an https link to an .mp4 file."}>
-            <Input value={d.video ?? ""} onChange={(e) => setData({ video: e.target.value || undefined })} placeholder="https://www.youtube.com/watch?v=…" />
+            <div className="space-y-2">
+              <Input value={d.video ?? ""} onChange={(e) => setData({ video: e.target.value || undefined })} placeholder="https://www.youtube.com/watch?v=…" />
+              <MediaPicker kind="video" onPick={(video) => setData({ video })} />
+            </div>
           </Field>
         )}
 
@@ -219,6 +251,8 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
             </div>
           </Field>
         )}
+
+        {(block.type === "decision" || block.type === "question") && <HintsField hints={d.hints} onChange={(hints) => setData({ hints })} />}
 
         {block.type === "decision" && (
           <div className="space-y-3">
@@ -506,6 +540,7 @@ function ScenePicture({
               }}
             />
           </label>
+          <MediaPicker kind="image" onPick={onChange} />
           {image && (
             <button onClick={() => onChange(undefined)} className="text-[12.5px] text-muted hover:text-danger">
               Remove
@@ -550,6 +585,32 @@ function CompetencySelect({ scenario, value, onChange }: { scenario: Scenario; v
 }
 
 /** Like Field, but a plain group: for controls that hold several buttons (a <label> would forward stray clicks). */
+/** Coach hints for this block, mildest first (PRD P09). Empty = the Coach writes them from the block. */
+function HintsField({ hints, onChange }: { hints?: string[]; onChange: (h: string[] | undefined) => void }) {
+  const list = hints ?? [];
+  const set = (i: number, v: string) => onChange(list.map((x, k) => (k === i ? v : x)));
+  return (
+    <Field label="Coach hints" hint={list.length ? "Learners unlock them one by one; every hint used is counted." : "None written: the Coach gives three generated hints (general, who to ask, specific)."}>
+      <div className="space-y-1.5">
+        {list.map((h, i) => (
+          <div key={i} className="flex items-start gap-1.5">
+            <span className="mt-2 w-4 shrink-0 text-right text-[11px] text-muted">{i + 1}</span>
+            <Textarea rows={2} value={h} onChange={(e) => set(i, e.target.value)} aria-label={`Hint ${i + 1}`} />
+            <IconButton label={`Remove hint ${i + 1}`} onClick={() => onChange(list.filter((_, k) => k !== i).length ? list.filter((_, k) => k !== i) : undefined)} className="text-muted hover:text-danger">
+              <Trash2 size={14} />
+            </IconButton>
+          </div>
+        ))}
+        {list.length < 3 && (
+          <Button size="sm" onClick={() => onChange([...list, ""])}>
+            <Plus size={14} /> Add hint
+          </Button>
+        )}
+      </div>
+    </Field>
+  );
+}
+
 function Group({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div role="group" aria-label={label} className="space-y-1.5">

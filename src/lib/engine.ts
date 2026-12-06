@@ -3,7 +3,7 @@
 // assessor's suggestion until the trainer marks them.
 
 import { nanoid } from "nanoid";
-import type { Block, Competency, DecisionOption, Grade, GradingConfig, KpiDelta, Kpis, Link, Rating, Run, RunEvent, Scenario } from "./types";
+import type { Block, Competency, DecisionOption, EventTrigger, Grade, GradingConfig, Indicator, KpiDelta, Kpis, Link, Rating, Run, RunEvent, Scenario, StoryEvent } from "./types";
 import { DEFAULT_GRADING, KPI_KEYS } from "./types";
 
 export const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
@@ -84,7 +84,7 @@ export function applyOption(s: Scenario, run: Run, o: DecisionOption): Pick<Run,
   return { kpis: applyEffects(run.kpis, o.effects, s.kpiCurve ?? "diminishing"), vars, moods };
 }
 
-const compare = (a: number, op: Block["data"]["op"], b: number) => (op === ">=" ? a >= b : op === "==" ? a === b : a < b);
+export const compare = (a: number, op: Block["data"]["op"], b: number) => (op === ">=" ? a >= b : op === "==" ? a === b : a < b);
 
 /** Condition blocks resolve instantly: returns the handle to follow. */
 export function evaluateCondition(b: Block, run: Pick<Run, "kpis" | "vars" | "moods" | "events">, s?: Scenario): "yes" | "no" {
@@ -285,6 +285,37 @@ export function validateScenario(s: Scenario): Issue[] {
         issues.push({ level: "warning", text: `"${n.data.title ?? n.type}" can't be reached from Start.`, blockId: n.id });
   }
   if (s.cast.length === 0) issues.push({ level: "warning", text: "No characters are cast in this simulation yet." });
+
+  // Facts the Co-Builder added without a source (PRD B13).
+  for (const n of s.nodes)
+    if (n.data.needsCheck && !n.data.checkedBy)
+      issues.push({ level: "error", text: `"${n.data.title ?? n.type}" needs an expert check: ${n.data.needsCheck}`, blockId: n.id });
+
+  // Story events (PRD S11).
+  for (const ev of s.events ?? []) {
+    const tr = ev.trigger;
+    if (tr.kind === "var" && !s.variables?.some((v) => v.key === tr.varKey))
+      issues.push({ level: "error", text: `Event "${ev.title}" checks a variable that doesn't exist.` });
+    if (tr.kind === "mood" && !castIds.has(tr.agentId ?? "")) issues.push({ level: "error", text: `Event "${ev.title}" checks someone not in the cast.` });
+    if (tr.kind === "chose" && !s.nodes.some((x) => x.data.options?.some((o) => o.id === tr.optionRef)))
+      issues.push({ level: "error", text: `Event "${ev.title}" waits for a choice that no longer exists.` });
+    if (ev.agentId && ev.line && !castIds.has(ev.agentId)) issues.push({ level: "warning", text: `The speaker in event "${ev.title}" is not in the cast.` });
+    if (ev.insertBlockId) {
+      const b = s.nodes.find((x) => x.id === ev.insertBlockId);
+      if (!b) issues.push({ level: "error", text: `Event "${ev.title}" inserts a block that no longer exists.` });
+      else if (!INSERTABLE.includes(b.type)) issues.push({ level: "error", text: `Event "${ev.title}" can only insert a narration, character line or scene block.` });
+    }
+  }
+
+  // Uneven routes (PRD B38): one successful route is worth far more than another.
+  const budget = routeBudget(s);
+  const wins = budget.filter((r) => r.outcome === "success" && r.routes > 0);
+  if (wins.length > 1) {
+    const best = Math.max(...wins.map((r) => r.max));
+    const low = wins.filter((r) => best - r.max > UNEVEN_POINTS);
+    for (const r of low)
+      issues.push({ level: "warning", text: `Uneven routes: the best way to "${r.title}" scores at most ${r.max}, ${best - r.max} points below another successful ending.`, blockId: r.endId });
+  }
   return issues;
 }
 
@@ -355,4 +386,204 @@ export function autoLayout(nodes: Block[], edges: Link[], wrap = 6): Block[] {
     const col = cols.get(d)!;
     return { ...n, position: { x: (d % wrap) * W, y: bandTop[band] + col.indexOf(n.id) * H } };
   });
+}
+
+// ---------------------------------------------------------- story events
+/** Blocks an event may insert: they play and the story carries on where it was. */
+export const INSERTABLE: Block["type"][] = ["message", "agent", "scene"];
+
+/** Is an event's trigger met right now? `minutes` = minutes since the run started. */
+export function triggerMet(tr: EventTrigger, run: Pick<Run, "kpis" | "vars" | "moods" | "events">, s: Scenario, minutes: number): boolean {
+  const v = tr.value ?? 0;
+  switch (tr.kind) {
+    case "minutes":
+      return minutes >= v;
+    case "kpi":
+      return compare(run.kpis[tr.kpi ?? "safety"], tr.op ?? "<", v);
+    case "var": {
+      const initial = s.variables?.find((x) => x.key === tr.varKey)?.initial ?? 0;
+      return compare(run.vars?.[tr.varKey ?? ""] ?? initial, tr.op ?? ">=", v);
+    }
+    case "mood":
+      return compare(moodOf(s, run, tr.agentId ?? ""), tr.op ?? ">=", v);
+    case "chose":
+      return run.events.some((e) => e.kind === "decision" && e.optionId === tr.optionRef);
+    case "decisions":
+      return run.events.filter((e) => e.kind === "decision").length >= v;
+  }
+}
+
+/** Events whose trigger is met and that haven't fired yet (or may repeat once their trigger clears). */
+export function dueEvents(s: Scenario, run: Run, nowMs = Date.now()): StoryEvent[] {
+  const minutes = (nowMs - Date.parse(run.startedAt)) / 60_000;
+  return (s.events ?? []).filter((ev) => {
+    const fired = run.events.filter((e) => e.kind === "event" && e.eventId === ev.id);
+    if (fired.length && !ev.repeat) return false;
+    if (!triggerMet(ev.trigger, run, s, minutes)) return false;
+    // A repeating event fires again only after something else happened since the last time.
+    if (fired.length && ev.repeat) {
+      const last = run.events.lastIndexOf(fired[fired.length - 1]);
+      return run.events.slice(last + 1).some((e) => e.kind === "decision");
+    }
+    return true;
+  });
+}
+
+/** What an event does to KPIs, variables and stress. */
+export function applyStoryEvent(s: Scenario, run: Run, ev: StoryEvent): Pick<Run, "kpis" | "vars" | "moods"> {
+  return applyOption(s, run, { id: ev.id, label: ev.title, effects: ev.effects ?? {}, sets: ev.sets, moods: ev.moods });
+}
+
+export function describeTrigger(tr: EventTrigger, s: Scenario, agentName: (id?: string) => string = (id) => id ?? "?"): string {
+  const op = tr.op === ">=" ? "≥" : tr.op === "==" ? "=" : "<";
+  switch (tr.kind) {
+    case "minutes":
+      return `After ${tr.value ?? 0} min`;
+    case "kpi":
+      return `${tr.kpi ?? "safety"} ${op} ${tr.value ?? 0}`;
+    case "var":
+      return `${s.variables?.find((x) => x.key === tr.varKey)?.label ?? tr.varKey ?? "variable"} ${op} ${tr.value ?? 0}`;
+    case "mood":
+      return `${agentName(tr.agentId)}'s stress ${op} ${tr.value ?? 0}`;
+    case "chose": {
+      const o = s.nodes.flatMap((n) => n.data.options ?? []).find((x) => x.id === tr.optionRef);
+      return `Chose "${o?.label.slice(0, 40) ?? "?"}"`;
+    }
+    case "decisions":
+      return `After ${tr.value ?? 1} decision${(tr.value ?? 1) === 1 ? "" : "s"}`;
+  }
+}
+
+// ------------------------------------------------------ behaviour indicators
+/** Index of the first event that reached a block, or Infinity if it never did. */
+function reachedAt(run: Run, blockId?: string): number {
+  if (!blockId) return Infinity;
+  const i = run.events.findIndex((e) => "blockId" in e && e.blockId === blockId && e.kind !== "hint" && e.kind !== "intent");
+  return i < 0 ? Infinity : i;
+}
+
+/** Did the learner show this behaviour? (PRD AS04) */
+export function indicatorMet(ind: Indicator, run: Run): boolean {
+  const r = ind.rule;
+  switch (r.kind) {
+    case "chose":
+      return run.events.some((e) => e.kind === "decision" && e.optionId === r.optionRef);
+    case "avoided":
+      return !run.events.some((e) => e.kind === "decision" && e.optionId === r.optionRef);
+    case "asked": {
+      const limit = reachedAt(run, r.beforeBlock);
+      return run.events.some((e, i) => i < limit && e.kind === "learner" && !e.blockId && e.to === r.agentId);
+    }
+    case "opened": {
+      const limit = reachedAt(run, r.beforeBlock);
+      return run.events.some((e, i) => i < limit && e.kind === "doc_open" && e.docId === r.docId);
+    }
+    case "kpi_end":
+      return compare(run.kpis[r.kpi], r.op, r.value);
+    case "no_safety_breach":
+      return !run.events.some((e) => e.kind === "decision" && e.safetyCritical);
+    case "hints_max":
+      return run.events.filter((e) => e.kind === "hint").length <= r.value;
+  }
+}
+
+export function evaluateIndicators(s: Scenario, run: Run): { indicator: Indicator; met: boolean }[] {
+  return (s.indicators ?? []).map((indicator) => ({ indicator, met: indicatorMet(indicator, run) }));
+}
+
+export function describeIndicator(ind: Indicator, s: Scenario, agentName: (id?: string) => string = (id) => id ?? "?", docTitle: (id: string) => string = (id) => id): string {
+  const r = ind.rule;
+  const opt = (id: string) => s.nodes.flatMap((n) => n.data.options ?? []).find((o) => o.id === id)?.label.slice(0, 40) ?? "?";
+  const before = (b?: string) => (b ? ` before "${s.nodes.find((n) => n.id === b)?.data.title ?? "?"}"` : "");
+  switch (r.kind) {
+    case "chose":
+      return `Chose "${opt(r.optionRef)}"`;
+    case "avoided":
+      return `Did not choose "${opt(r.optionRef)}"`;
+    case "asked":
+      return `Asked ${agentName(r.agentId)}${before(r.beforeBlock)}`;
+    case "opened":
+      return `Opened "${docTitle(r.docId)}"${before(r.beforeBlock)}`;
+    case "kpi_end":
+      return `${r.kpi} ${r.op === ">=" ? "≥" : "<"} ${r.value} at the end`;
+    case "no_safety_breach":
+      return "No safety-critical choice";
+    case "hints_max":
+      return `Used at most ${r.value} hint${r.value === 1 ? "" : "s"}`;
+  }
+}
+
+// ------------------------------------------------------------ score budget
+/** Points between the best routes to two successful endings before they count as uneven (PRD B38). */
+export const UNEVEN_POINTS = 15;
+
+export interface RouteBudget {
+  endId: string;
+  title: string;
+  outcome: "success" | "partial" | "fail";
+  /** Number of distinct routes from Start to this ending (capped). */
+  routes: number;
+  /** Highest and lowest decision score a route to this ending can earn. */
+  max: number;
+  min: number;
+  /** KPIs at the end of the best route. */
+  best: Kpis;
+  decisions: { min: number; max: number };
+}
+
+/**
+ * Every route from Start to each End, with the decision score it can earn (PRD B38).
+ * Checks follow both branches; loops are cut; at most `cap` routes are walked.
+ */
+export function routeBudget(s: Scenario, cap = 3000): RouteBudget[] {
+  const start = startBlock(s);
+  const out = new Map<string, RouteBudget>();
+  for (const n of s.nodes)
+    if (n.type === "end")
+      out.set(n.id, { endId: n.id, title: n.data.title || "End", outcome: n.data.outcome ?? "partial", routes: 0, max: -1, min: 101, best: { ...s.kpis }, decisions: { min: Infinity, max: 0 } });
+  if (!start) return [...out.values()];
+  let walked = 0;
+  const curve = s.kpiCurve ?? "diminishing";
+  const walk = (id: string, kpis: Kpis, picks: { o: DecisionOption; block: string }[], seen: Set<string>) => {
+    if (walked >= cap) return;
+    const b = blockById(s, id);
+    if (!b || seen.has(id)) return;
+    if (b.type === "end") {
+      walked++;
+      const r = out.get(b.id)!;
+      const events: RunEvent[] = picks.map((p) => ({ kind: "decision", blockId: p.block, optionId: p.o.id, label: p.o.label, effects: p.o.effects, safetyCritical: p.o.safetyCritical, at: "" }));
+      const { decisionScore } = scoreRun(s, { ...newRunShell(s), kpis, events, outcome: b.data.outcome ?? "partial" });
+      r.routes++;
+      if (decisionScore > r.max) {
+        r.max = decisionScore;
+        r.best = kpis;
+      }
+      r.min = Math.min(r.min, decisionScore);
+      r.decisions = { min: Math.min(r.decisions.min, picks.length), max: Math.max(r.decisions.max, picks.length) };
+      return;
+    }
+    const next = new Set(seen).add(id);
+    if (b.type === "decision") {
+      for (const o of b.data.options ?? []) {
+        const t = nextId(s, b.id, o.id);
+        if (t) walk(t, applyEffects(kpis, o.effects, curve), [...picks, { o, block: b.id }], next);
+      }
+      return;
+    }
+    if (b.type === "condition") {
+      for (const h of ["yes", "no"]) {
+        const t = nextId(s, b.id, h);
+        if (t) walk(t, kpis, picks, next);
+      }
+      return;
+    }
+    const t = nextId(s, b.id);
+    if (t) walk(t, kpis, picks, next);
+  };
+  walk(start.id, { ...s.kpis }, [], new Set());
+  return [...out.values()].map((r) => (r.routes ? r : { ...r, max: 0, min: 0, decisions: { min: 0, max: 0 } }));
+}
+
+function newRunShell(s: Scenario): Run {
+  return { id: "", scenarioId: s.id, learner: "", startedAt: "", kpis: { ...s.kpis }, events: [], currentBlockId: null, status: "completed", review: "pending" };
 }

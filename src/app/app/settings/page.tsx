@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, Bot, Check, Cloud, CloudOff, Database, Globe, HardDrive, Medal, PenLine, RotateCcw, Sparkles, Wand2, type LucideIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { LANGS, useT } from "@/lib/i18n";
-import { aiStatus } from "@/lib/ai/client";
+import { aiStatus, type AiStatus } from "@/lib/ai/client";
 import { supabaseEnabled } from "@/lib/supabase/client";
 import { useSyncStatus } from "@/lib/supabase/sync";
 import { Button, PageHeader, cn } from "@/components/ui";
@@ -35,7 +35,7 @@ export default function SettingsPage() {
   const setLang = useStore((s) => s.setLang);
   const resetDemo = useStore((s) => s.resetDemo);
   const t = useT();
-  const [ai, setAi] = useState<{ configured: boolean; model: string } | null>(null);
+  const [ai, setAi] = useState<AiStatus | null>(null);
   useEffect(() => {
     aiStatus().then(setAi);
   }, []);
@@ -114,6 +114,11 @@ export default function SettingsPage() {
                   </span>
                 )}
                 {ai?.configured && <span className="rounded-lg border border-line bg-surface px-2.5 py-1 font-mono text-[12.5px] text-ink-2">{ai.model}</span>}
+                {ai?.configured && ai.region && (
+                  <span className={cn("rounded-lg px-2.5 py-1 text-[12.5px] font-medium", ai.eu ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn")} title="Where AI requests are processed (PRD G06)">
+                    {ai.eu ? `EU endpoint · ${ai.region}` : `Region: ${ai.region}`}
+                  </span>
+                )}
               </div>
               {ai?.configured ? (
                 <div className="mt-4 grid gap-3 sm:grid-cols-3">

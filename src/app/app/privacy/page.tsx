@@ -19,6 +19,7 @@ const ACTION_LABEL: Record<AccessEntry["action"], string> = {
   reopened: "Reopened a review (with reason)",
   user: "Changed a user account",
   imported: "Imported a simulation",
+  retention: "Deleted by the retention rules",
 };
 
 const fmt = (iso: string) => fmtDateTime(iso);

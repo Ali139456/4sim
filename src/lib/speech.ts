@@ -62,13 +62,28 @@ export function useSpeechInput(lang: Lang, onText: (text: string) => void) {
   return { supported, listening, start, stop };
 }
 
-export function speak(text: string, lang: Lang) {
+export interface SpeechHooks {
+  onStart?: () => void;
+  /** A word starts: its position in the text (drives the talking character's lip-sync, PRD M03). */
+  onWord?: (charIndex: number, charLength: number) => void;
+  onEnd?: () => void;
+}
+
+export function speak(text: string, lang: Lang, hooks: SpeechHooks = {}) {
   if (typeof window === "undefined" || !window.speechSynthesis) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = SPEECH_LOCALE[lang];
   const voice = window.speechSynthesis.getVoices().find((v) => v.lang.startsWith(SPEECH_LOCALE[lang].slice(0, 2)));
   if (voice) u.voice = voice;
+  u.onstart = () => hooks.onStart?.();
+  u.onboundary = (e) => {
+    if (e.name && e.name !== "word") return;
+    const len = e.charLength || (text.slice(e.charIndex).match(/^\S+/)?.[0].length ?? 1);
+    hooks.onWord?.(e.charIndex, len);
+  };
+  u.onend = () => hooks.onEnd?.();
+  u.onerror = () => hooks.onEnd?.();
   window.speechSynthesis.speak(u);
 }
 

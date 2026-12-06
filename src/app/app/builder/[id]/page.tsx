@@ -23,6 +23,7 @@ import { useStore } from "@/lib/store";
 import { useScenarioHistory } from "@/lib/history";
 import { useT } from "@/lib/i18n";
 import { autoLayout, validateScenario } from "@/lib/engine";
+import { ACCURACY_TARGET, testAccuracy } from "@/lib/agentVersions";
 import type { Block, BlockType, Scenario } from "@/lib/types";
 import { Badge, Button, Tabs, cn } from "@/components/ui";
 import { BLOCK_META, nodeTypes, phasesOf, type BlockNode } from "@/components/builder/nodes";
@@ -63,6 +64,24 @@ function Builder({ id }: { id: string }) {
     useCallback((s: Scenario) => updateScenario(s.id, () => s), [updateScenario]),
   );
   const errors = issues.filter((i) => i.level === "error");
+  const allAgents = useStore((s) => s.agents);
+
+  /**
+   * Publish: pin each character to the version it was tested with (PRD A16), and warn when a
+   * character is below the Test Bench target or untested (PRD A32).
+   */
+  function publish() {
+    if (!scenario) return;
+    if (errors.length) return setShowIssues(true);
+    const cast = scenario.cast.map((c) => allAgents.find((a) => a.id === c.agentId)).filter((a): a is NonNullable<typeof a> => !!a);
+    const weak = cast
+      .map((a) => ({ a, acc: testAccuracy(a, a.version ?? 1) }))
+      .filter((x) => x.acc.rate == null || x.acc.rate < ACCURACY_TARGET)
+      .map((x) => `• ${x.a.name} (v${x.a.version ?? 1}): ${x.acc.rate == null ? "not tested yet" : `${Math.round(x.acc.rate * 100)}% passed`}`);
+    const target = Math.round(ACCURACY_TARGET * 100);
+    if (weak.length && !confirm(`These characters are below the ${target}% Test Bench target:\n${weak.join("\n")}\n\nPublish anyway?`)) return;
+    updateScenario(scenario.id, { status: "published", agentVersions: Object.fromEntries(cast.map((a) => [a.id, a.version ?? 1])) });
+  }
 
   if (session.role !== "educator" && session.role !== "admin") {
     return <div className="p-10 text-muted">Only educators can edit simulations.</div>;
@@ -162,7 +181,7 @@ function Builder({ id }: { id: string }) {
             <Button onClick={() => confirm(`Discard your changes and go back to v${scenario.live?.version ?? 1}?`) && discardDraft(scenario.id)}>Discard changes</Button>
             <Button
               variant="primary"
-              onClick={() => (errors.length ? setShowIssues(true) : updateScenario(scenario.id, { status: "published" }))}
+              onClick={publish}
               title={errors.length ? "Fix the errors first" : undefined}
             >
               Publish v{scenario.version ?? 2}
@@ -173,7 +192,7 @@ function Builder({ id }: { id: string }) {
         ) : (
           <Button
             variant="primary"
-            onClick={() => (errors.length ? setShowIssues(true) : updateScenario(scenario.id, { status: "published" }))}
+            onClick={publish}
             title={errors.length ? "Fix the errors first" : undefined}
           >
             {t("publish")}
@@ -203,6 +222,22 @@ function Builder({ id }: { id: string }) {
 }
 
 const PALETTE: BlockType[] = ["scene", "message", "agent", "decision", "question", "condition", "end"];
+const DRAG_TYPE = "application/x-4sim-block";
+
+/** Right of `after`, moved down until it doesn't sit on another block. */
+function placeAfter(after: Block, nodes: Block[]): { x: number; y: number } {
+  const x = after.position.x + 300;
+  let y = after.position.y;
+  const taken = (yy: number) => nodes.some((n) => Math.abs(n.position.x - x) < 250 && Math.abs(n.position.y - yy) < 150);
+  for (let i = 0; i < 40 && taken(y); i++) y += 170;
+  return { x, y };
+}
+
+/** A block with one plain exit (not a decision, check or end) that isn't linked yet. */
+function freeExit(b: Block, s: Scenario) {
+  if (b.type === "decision" || b.type === "condition" || b.type === "end") return false;
+  return !s.edges.some((e) => e.source === b.id);
+}
 
 function Canvas({
   scenario,
@@ -334,8 +369,11 @@ function Canvas({
     [scenario.id, updateScenario],
   );
 
-  function addBlock(type: BlockType) {
-    const center = rf.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+  /**
+   * Add a block where it was dropped, or straight after the selected block (linked to it when that
+   * block has a free exit), never somewhere off-screen (PRD B31).
+   */
+  function addBlock(type: BlockType, drop?: { x: number; y: number }) {
     const id = `${type[0]}-${nanoid(5)}`;
     const data: Block["data"] = { title: BLOCK_META[type].label };
     if (type === "decision")
@@ -346,9 +384,33 @@ function Canvas({
     if (type === "condition") Object.assign(data, { kpi: "safety", op: "<", value: 50 });
     if (type === "end") data.outcome = "success";
     if (type === "agent" || type === "question") data.agentId = scenario.cast[0]?.agentId;
-    updateScenario(scenario.id, (s) => ({ ...s, nodes: [...s.nodes, { id, type, position: { x: center.x - 125, y: center.y - 60 }, data }] }));
+    const after = drop ? undefined : scenario.nodes.find((n) => n.id === selected);
+    const position = drop
+      ? { x: drop.x - 125, y: drop.y - 40 }
+      : after
+        ? placeAfter(after, scenario.nodes)
+        : (() => {
+            const c = rf.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+            return { x: c.x - 125, y: c.y - 60 };
+          })();
+    // Link from the selected block when it has one plain exit that is still free.
+    const link = after && freeExit(after, scenario) ? { id: `e-${nanoid(6)}`, source: after.id, target: id, sourceHandle: null } : null;
+    updateScenario(scenario.id, (s) => ({ ...s, nodes: [...s.nodes, { id, type, position, data }], edges: link ? [...s.edges, link] : s.edges }));
     onSelect(id);
+    if (!drop) setTimeout(() => rf.setCenter(position.x + 125, position.y + 60, { zoom: rf.getZoom(), duration: 300 }), 30);
   }
+
+  const onDragOver = useCallback((e: React.DragEvent) => {
+    if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  }, []);
+  const onDrop = (e: React.DragEvent) => {
+    const type = e.dataTransfer.getData(DRAG_TYPE) as BlockType;
+    if (!type || !PALETTE.includes(type)) return;
+    e.preventDefault();
+    addBlock(type, rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+  };
 
   return (
     <div className="dot-grid relative min-w-0 flex-1">
@@ -360,6 +422,8 @@ function Canvas({
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         onPaneClick={() => onSelect(null)}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
         fitView
         fitViewOptions={{ padding: 0.15, minZoom: 0.6, maxZoom: 1 }}
         minZoom={0.2}
@@ -453,7 +517,16 @@ function Canvas({
         {PALETTE.map((type) => {
           const m = BLOCK_META[type];
           return (
-            <button key={type} onClick={() => addBlock(type)} title={m.hint} className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[13px] text-ink-2 hover:bg-subtle">
+            <button
+              key={type}
+              onClick={() => addBlock(type)}
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.setData(DRAG_TYPE, type);
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              title={`${m.hint} Click to add after the selected block, or drag onto the canvas.`}
+              className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[13px] text-ink-2 hover:bg-subtle">
               <span className="flex h-5 w-5 items-center justify-center rounded-md text-white" style={{ background: m.color }}>
                 <m.icon size={12} />
               </span>

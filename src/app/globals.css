@@ -287,6 +287,28 @@ select:focus-visible {
   animation: rise 0.28s ease-out both;
 }
 
+/* The talking character blinks every few seconds (PRD M03). */
+@keyframes portrait-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+.portrait-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: portrait-blink 4.2s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .portrait-blink {
+    animation: none;
+  }
+}
+
 @keyframes drawer-in {
   from {
     transform: translateX(40px);

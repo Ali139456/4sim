@@ -60,7 +60,12 @@ export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
         <span className="text-[13px] font-semibold uppercase tracking-wide" style={{ color: meta.color }}>
           {meta.label}
         </span>
-        {data.issue && <AlertTriangle size={13} className="ml-auto text-warn" />}
+        {b.data.needsCheck && !b.data.checkedBy && (
+          <span className="ml-auto rounded-full bg-warn-soft px-1.5 py-px text-[10.5px] font-semibold text-warn" title={b.data.needsCheck}>
+            Needs expert check
+          </span>
+        )}
+        {data.issue && <AlertTriangle size={13} className={cn("text-warn", !(b.data.needsCheck && !b.data.checkedBy) && "ml-auto")} />}
       </div>
 
       <div className="px-3.5 pt-1.5 pb-3">

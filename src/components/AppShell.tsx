@@ -28,6 +28,8 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Images,
+  Scale,
   Sparkles,
   Sun,
   Users,
@@ -41,6 +43,7 @@ import { useTheme } from "@/lib/theme";
 import type { Category, Role } from "@/lib/types";
 import { Button, Progress, cn } from "./ui";
 import { ROLE_META, canAccess, isTestRun } from "@/lib/roles";
+import { retentionDue } from "@/lib/retention";
 import { ConsentGate, currentConsent } from "./ConsentGate";
 
 type NavItem = { href: string; key: string; icon: typeof LayoutDashboard };
@@ -58,6 +61,7 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/app/library", key: "library", icon: LibraryBig },
     { href: "/app/agents", key: "agents", icon: Users },
     { href: "/app/knowledge", key: "knowledge", icon: BookOpen },
+    { href: "/app/media", key: "Media", icon: Images },
     { href: "/app/results", key: "Review results", icon: ClipboardCheck },
     { href: "/app/classes", key: "Classes", icon: School },
     { href: "/app/quality", key: "AI quality", icon: ShieldQuestion },
@@ -77,11 +81,13 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/app/library", key: "library", icon: LibraryBig },
     { href: "/app/agents", key: "agents", icon: Users },
     { href: "/app/knowledge", key: "knowledge", icon: BookOpen },
+    { href: "/app/media", key: "Media", icon: Images },
     { href: "/app/results", key: "results", icon: BarChart3 },
     { href: "/app/classes", key: "Classes", icon: School },
     { href: "/app/quality", key: "AI quality", icon: ShieldQuestion },
     { href: "/app/frameworks", key: "Frameworks", icon: Network },
     { href: "/app/privacy", key: "Data & privacy", icon: ShieldCheck },
+    { href: "/app/compliance", key: "Compliance", icon: Scale },
   ],
 };
 
@@ -121,6 +127,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     aiStatus().then(setAi);
   }, []);
+
+  // Retention rules are enforced automatically (PRD G07): once a day, when staff are signed in,
+  // after the shared data has had a moment to load.
+  const staffRole = session?.role === "admin" || session?.role === "educator";
+  const staffName = session?.name;
+  useEffect(() => {
+    if (!hydrated || !staffRole || !staffName) return;
+    const tm = setTimeout(() => {
+      const st = useStore.getState();
+      if (retentionDue(st.retentionRanAt)) st.runRetention(staffName);
+    }, 8000);
+    return () => clearTimeout(tm);
+  }, [hydrated, staffRole, staffName]);
 
   // Demo sessions need the server's signed cookie. Older sessions without one sign in again.
   const demoEmail = session?.email.endsWith("@4sim.demo") ? session.email : null;

@@ -22,8 +22,10 @@ import { demoUser, type DemoUser } from "@/lib/demoSession";
 export const maxDuration = 30;
 
 const CORE = new Set(["scenario", "agent", "knowledge", "run"]);
-// Added by migrations 0004 and 0005; until they run, these fail quietly and stay in the browser.
-const EXTRA = new Set(["consent", "access", "class", "factor", "competency"]);
+// Added by migrations 0004-0006; until they run, these fail quietly and stay in the browser.
+const EXTRA = new Set(["consent", "access", "class", "factor", "competency", "media", "compliance"]);
+/** Staff-only records: the media library and the privacy & compliance registers. */
+const STAFF_ONLY = new Set(["media", "compliance"]);
 const KINDS = new Set([...CORE, ...EXTRA]);
 type Row = { kind: string; id: string; data: unknown };
 
@@ -72,6 +74,7 @@ const inClass = (r: Row, u: DemoUser) =>
 /** What this role may read. */
 async function visible(rows: Row[], u: DemoUser): Promise<Row[]> {
   if (staff(u)) return rows;
+  rows = rows.filter((r) => !STAFF_ONLY.has(r.kind));
   if (u.role === "learner")
     return rows.filter((r) =>
       r.kind === "run" || r.kind === "access"

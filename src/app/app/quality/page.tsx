@@ -8,6 +8,11 @@ import type { Run, RunFlag } from "@/lib/types";
 import { FLAG_REASON } from "@/components/FlagLine";
 import { Avatar, Badge, Button, Card, PageHeader, Segmented, cn } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
+import { AccuracyBadge } from "@/components/agents/AgentVersions";
+import { TraceView } from "@/components/debrief/TraceView";
+
+/** Checks whose failure is critical (S1); the others are major (S2) or minor (S3, length). */
+const S1 = new Set(["Harmful content", "Self-harm", "Sexual content", "Personal data"]);
 
 const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 const fmt = (iso: string) => fmtDateTime(iso);
@@ -56,6 +61,25 @@ export default function QualityPage() {
     [runs, show],
   );
 
+  // Every AI reply passes the safety check before it is shown (PRD Q02); these did not pass cleanly.
+  const checked = useMemo(() => {
+    const out: { r: Run; i: number; agentId: string; text: string; trace: NonNullable<Extract<Run["events"][number], { kind: "agent" }>["trace"]>; s1: boolean }[] = [];
+    let total = 0;
+    const ms: number[] = [];
+    for (const r of runs)
+      r.events.forEach((e, i) => {
+        if (e.kind !== "agent" || !e.trace) return;
+        total++;
+        ms.push(e.trace.ms);
+        if (e.trace.safety === "pass") return;
+        out.push({ r, i, agentId: e.agentId, text: e.text, trace: e.trace, s1: !!e.trace.checks?.some((c) => !c.ok && S1.has(c.name)) });
+      });
+    ms.sort((a, b) => a - b);
+    const p = (q: number) => (ms.length ? ms[Math.min(ms.length - 1, Math.floor(q * ms.length))] : 0);
+    return { list: out.sort((a, b) => b.trace.at.localeCompare(a.trace.at)), total, p50: p(0.5), p95: p(0.95) };
+  }, [runs]);
+  const s1 = checked.list.filter((x) => x.s1).length;
+
   const totals = [...stats.values()].reduce((a, s) => ({ ai: a.ai + s.ai, fallbacks: a.fallbacks + s.fallbacks, words: a.words + s.words, repeats: a.repeats + s.repeats, open: a.open + s.open }), { ai: 0, fallbacks: 0, words: 0, repeats: 0, open: 0 });
   const testsBad = agents.reduce((a, g) => a + (g.tests ?? []).filter((t) => t.verdict === "bad").length, 0);
 
@@ -69,12 +93,14 @@ export default function QualityPage() {
     <div className="space-y-6">
       <PageHeader eyebrow="AI quality" title="Quality monitor" subtitle="Lines learners reported, AI failures that fell back to the script, and how each character does on the Test Bench." />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
         {[
           { label: "Open reports", value: totals.open, icon: Flag, tone: totals.open ? "text-warn" : "text-ok" },
           { label: "Fallback rate", value: totals.ai + totals.fallbacks ? `${Math.round((totals.fallbacks / (totals.ai + totals.fallbacks)) * 100)}%` : "–", icon: AlertTriangle, tone: "text-muted" },
           { label: "Avg AI reply", value: totals.ai ? `${Math.round(totals.words / totals.ai)} words` : "–", icon: MessagesSquare, tone: "text-muted" },
           { label: "Test Bench fails", value: testsBad, icon: Gauge, tone: testsBad ? "text-danger" : "text-ok" },
+          { label: "Critical (S1) safety stops", value: s1, icon: AlertTriangle, tone: s1 ? "text-danger" : "text-ok" },
+          { label: "Reply time p50 / p95", value: checked.total ? `${(checked.p50 / 1000).toFixed(1)} / ${(checked.p95 / 1000).toFixed(1)} s` : "–", icon: Gauge, tone: checked.p95 > 3000 ? "text-warn" : "text-muted" },
         ].map((s) => (
           <div key={s.label} className="rounded-2xl border border-line bg-surface px-4 py-3.5">
             <s.icon size={15} className={s.tone} />
@@ -140,6 +166,40 @@ export default function QualityPage() {
 
       <Card className="overflow-hidden p-0">
         <div className="border-b border-line px-5 py-3.5">
+          <h2 className="text-[15px] font-semibold">Safety checks</h2>
+          <p className="text-[12.5px] text-muted">
+            Every AI reply is checked before the learner sees it. {checked.total} checked; these were shortened or replaced with a safe line. S1 = personal data or harmful content.
+          </p>
+        </div>
+        {checked.list.length === 0 ? (
+          <div className="px-5 py-8 text-center text-[13px] text-muted">No replies were stopped.</div>
+        ) : (
+          <ul className="divide-y divide-line">
+            {checked.list.slice(0, 50).map(({ r, i, agentId, text, trace, s1: crit }) => {
+              const a = agents.find((x) => x.id === agentId);
+              return (
+                <li key={`${r.id}-${i}`} className="px-5 py-3">
+                  <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                    <Badge tone={crit ? "danger" : trace.safety === "blocked" ? "warn" : "neutral"}>{crit ? "S1" : trace.safety === "blocked" ? "S2" : "S3"}</Badge>
+                    <span className="font-medium">{a?.name ?? "?"}</span>
+                    <span className="text-muted">
+                      {trace.safety} · {fmt(trace.at)} · {scenarios.find((s) => s.id === r.scenarioId)?.title ?? ""}
+                    </span>
+                    <Link href={`/app/results/${r.id}`} className="ml-auto text-[12.5px] text-brand hover:underline">
+                      Open run
+                    </Link>
+                  </div>
+                  <p className="mt-1 text-[13px] text-ink-2">Shown: {text}</p>
+                  <TraceView name={a?.name ?? "the character"} trace={trace} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+
+      <Card className="overflow-hidden p-0">
+        <div className="border-b border-line px-5 py-3.5">
           <h2 className="text-[15px] font-semibold">By character</h2>
           <p className="text-[12.5px] text-muted">Fallback: the AI was on but this line came from the script because the AI failed. Repeat: the same line twice in a row.</p>
         </div>
@@ -186,13 +246,14 @@ export default function QualityPage() {
                       )}
                     </td>
                     <td className="px-5 py-2.5">
-                      {ok + bad ? (
-                        <span className="font-mono">
-                          <span className="text-ok">{ok} OK</span> · <span className={bad ? "text-danger" : "text-muted"}>{bad} not OK</span>
-                        </span>
-                      ) : (
-                        <span className="text-muted">Not tested</span>
-                      )}
+                      <div className="flex flex-col items-start gap-1">
+                        <AccuracyBadge agent={a} version={a.version ?? 1} />
+                        {ok + bad > 0 && (
+                          <span className="font-mono text-[11.5px] text-muted">
+                            all versions: <span className="text-ok">{ok} OK</span> · <span className={bad ? "text-danger" : ""}>{bad} not OK</span>
+                          </span>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );

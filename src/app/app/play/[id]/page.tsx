@@ -3,15 +3,21 @@
 import Link from "next/link";
 import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, GitBranch, Mic, MicOff, PenLine, RotateCcw, Send, ShieldCheck, Sparkles, Volume2, VolumeX } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, GitBranch, Lightbulb, Mic, MicOff, PenLine, RotateCcw, Send, ShieldCheck, Sparkles, Volume2, VolumeX, Zap } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { playable } from "@/lib/scenarioIo";
 import { useT, type T } from "@/lib/i18n";
-import { aiStatus, getAgentLine } from "@/lib/ai/client";
-import { applyOption, blockById, evaluateCondition, gradeTone, kpiChange, moodOf, newRun, nextId, openAnswers, scoreRun } from "@/lib/engine";
+import { aiStatus, getAgentLine, mapFreeText } from "@/lib/ai/client";
+import { applyOption, applyStoryEvent, blockById, dueEvents, evaluateCondition, gradeTone, kpiChange, moodOf, newRun, nextId, openAnswers, scoreRun } from "@/lib/engine";
+import { DIRECTOR_TAG, interjector, needsNudge, planTurn } from "@/lib/director";
+import { hintsFor, hintsUsed } from "@/lib/hints";
+import { CONFIRM_BELOW, NO_ACTION_BELOW } from "@/lib/intent";
+import { agentAt } from "@/lib/agentVersions";
+import { looksPersonal } from "@/lib/pii";
+import { TalkingPortrait, type Speaking } from "@/components/play/TalkingPortrait";
 import { assessAndSave } from "@/lib/assess";
 import { speak, stopSpeaking, useSpeechInput } from "@/lib/speech";
-import { KPI_KEYS, type Block, type DecisionOption, type KnowledgeDoc, type KpiDelta, type FlagReason, type Run, type RunEvent, type RunFlag, type RunSurveys, type Scenario } from "@/lib/types";
+import { KPI_KEYS, type Agent, type Block, type DecisionOption, type KnowledgeDoc, type KpiDelta, type FlagReason, type Run, type RunEvent, type RunFlag, type RunSurveys, type Scenario } from "@/lib/types";
 import { Avatar, Badge, Button, KPI_COLOR, KpiMeter, Progress, Typing, cn } from "@/components/ui";
 import { Cover } from "@/components/Cover";
 import { PostSurveys, PreTest } from "@/components/Surveys";
@@ -83,6 +89,18 @@ function Room({ scenario }: { scenario: Scenario }) {
   const [confirmAnswer, setConfirmAnswer] = useState(false);
   const [openDoc, setOpenDoc] = useState<KnowledgeDoc | null>(null);
   const [canContinue, setCanContinue] = useState(false);
+  /** A reply being written right now (PRD A26). */
+  const [stream, setStream] = useState<{ agentId: string; text: string } | null>(null);
+  /** The line being read aloud, word by word (PRD M03). */
+  const [speaking, setSpeaking] = useState<Speaking | null>(null);
+  /** Free text at a decision (PRD A25). */
+  const [freeText, setFreeText] = useState("");
+  const [freeBusy, setFreeBusy] = useState(false);
+  const [freeMsg, setFreeMsg] = useState<string | null>(null);
+  const [pendingIntent, setPendingIntent] = useState<{ blockId: string; text: string; option: DecisionOption; confidence: number } | null>(null);
+  const firing = useRef(false);
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
   const continueRef = useRef<(() => void) | null>(null);
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -103,7 +121,24 @@ function Room({ scenario }: { scenario: Scenario }) {
     return () => clearTimeout(tm);
   }, [delta]);
 
-  const agentOf = (aid?: string) => agents.find((a) => a.id === aid);
+  /** The character as this run plays them: the version the simulation was tested with (PRD A16). */
+  const agentOf = (aid?: string) => {
+    const a = agents.find((x) => x.id === aid);
+    const v = aid ? (runRef.current ?? run)?.agentVersions?.[aid] : undefined;
+    return a && v ? agentAt(a, v) : a;
+  };
+  const castAgents = () => scenario.cast.map((c) => agentOf(c.agentId)).filter((a): a is Agent => !!a);
+
+  /** Read a line aloud and drive the talking portrait. */
+  function say(agentId: string | undefined, text: string) {
+    if (!voiceRef.current || !text) return;
+    if (!agentId) return speak(text, lang);
+    setSpeaking({ agentId, text, at: -1, len: 0 });
+    speak(text, lang, {
+      onWord: (at, len) => setSpeaking({ agentId, text, at, len }),
+      onEnd: () => setSpeaking((s) => (s?.text === text ? null : s)),
+    });
+  }
   const current = run ? blockById(scenario, run.currentBlockId) : undefined;
   const waiting = run?.status === "in_progress" && !busy ? current : undefined;
 
@@ -124,20 +159,97 @@ function Room({ scenario }: { scenario: Scenario }) {
     commit({ ...r, flags: [...(r.flags ?? []), f] });
   }
 
-  async function voiceLine(agentId: string, opts: { intent?: string; fallback?: string; learnerMessage?: string; blockId?: string; noQuestion?: boolean }) {
+  async function voiceLine(
+    agentId: string,
+    { interjection, ...opts }: { intent?: string; fallback?: string; learnerMessage?: string; blockId?: string; noQuestion?: boolean; interjection?: boolean },
+  ): Promise<string> {
     const agent = agentOf(agentId);
-    if (!agent) return;
+    if (!agent) return "";
     setTyping(agentId);
     const r = runRef.current!;
-    const [{ text, ai, fallback, sources, revealed }] = await Promise.all([
-      getAgentLine({ lang, agent, scenario, agents, knowledge, run: r, kpis: r.kpis, ...opts }),
-      sleep(700),
+    const [{ text, ai, fallback, sources, revealed, trace }] = await Promise.all([
+      getAgentLine({
+        lang,
+        agent,
+        scenario,
+        agents,
+        knowledge,
+        run: r,
+        kpis: r.kpis,
+        ...opts,
+        // The learner's own name never reaches the AI (PRD G05).
+        redactNames: [session.name],
+        onText: (soFar) => {
+          setTyping(null);
+          setStream({ agentId, text: soFar });
+        },
+      }),
+      sleep(400),
     ]);
     setTyping(null);
+    setStream(null);
     if (revealed) push({ kind: "reveal", agentId, at: now() });
-    push({ kind: "agent", blockId: opts.blockId, agentId, text, ai, ...(fallback ? { fallback } : {}), ...(sources?.length ? { sources } : {}), at: now() });
-    if (voiceRef.current) speak(text, lang);
+    push({
+      kind: "agent",
+      blockId: opts.blockId,
+      agentId,
+      text,
+      ai,
+      ...(fallback ? { fallback } : {}),
+      ...(sources?.length ? { sources } : {}),
+      ...(trace ? { trace } : {}),
+      ...(interjection ? { interjection } : {}),
+      at: now(),
+    });
+    say(agentId, text);
+    return text;
   }
+
+  /** Play a narration, character or scene block that a story event inserts (PRD S11). */
+  async function playInserted(id: string) {
+    const b = blockById(scenario, id);
+    if (!b) return;
+    if (b.type === "agent" && b.data.agentId) await voiceLine(b.data.agentId, { intent: b.data.intent || b.data.text || "", fallback: b.data.text, blockId: b.id });
+    else if (b.type === "message" || b.type === "scene") {
+      await sleep(350);
+      push({ kind: "narration", blockId: b.id, text: b.data.text ?? "", ...(b.type === "scene" ? { scene: b.data.title || t("New scene"), image: b.data.image } : {}), video: b.data.video || undefined, at: now() });
+      await pace(b);
+    }
+  }
+
+  /** Fire the story events whose trigger is met (PRD S11). `idle`: the learner was waiting for input. */
+  async function fireEvents(idle = false) {
+    const r = runRef.current;
+    if (!r || r.status !== "in_progress" || firing.current) return;
+    const due = dueEvents(scenario, r);
+    if (!due.length) return;
+    firing.current = true;
+    if (idle) setBusy(true);
+    try {
+      for (const ev of due) {
+        const cur = runRef.current!;
+        const applied = applyStoryEvent(scenario, cur, ev);
+        push({ kind: "event", eventId: ev.id, title: ev.title, text: ev.text, effects: ev.effects, at: now() }, applied);
+        if (ev.effects && Object.values(ev.effects).some(Boolean)) setDelta(kpiChange(cur.kpis, applied.kpis));
+        if (ev.agentId && ev.line) await voiceLine(ev.agentId, { intent: ev.line, fallback: ev.line });
+        if (ev.insertBlockId) await playInserted(ev.insertBlockId);
+      }
+    } finally {
+      firing.current = false;
+      if (idle) setBusy(false);
+    }
+  }
+
+  // Timed events fire while the learner is thinking (checked every 10 s).
+  const timed = (scenario.events ?? []).some((e) => e.trigger.kind === "minutes");
+  useEffect(() => {
+    if (!timed || run?.status !== "in_progress") return;
+    const iv = setInterval(() => {
+      if (!busyRef.current) fireEvents(true);
+    }, 10_000);
+    return () => clearInterval(iv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timed, run?.status]);
 
   /** Wait for the learner to press "Continue", or for `ms` (auto pacing). */
   function waitContinue(ms: number | null) {
@@ -192,6 +304,8 @@ function Room({ scenario }: { scenario: Scenario }) {
 
   async function advanceFrom(id: string | null) {
     setBusy(true);
+    // A choice may have set off a story event: play it before the story carries on.
+    await fireEvents();
     let cur = id;
     for (let guard = 0; cur && guard < 60; guard++) {
       const b = blockById(scenario, cur);
@@ -233,6 +347,10 @@ function Room({ scenario }: { scenario: Scenario }) {
       }
       if (b.type === "decision") {
         commit({ ...runRef.current!, currentBlockId: b.id });
+        await fireEvents();
+        setFreeText("");
+        setFreeMsg(null);
+        setPendingIntent(null);
         setBusy(false);
         return;
       }
@@ -240,10 +358,11 @@ function Room({ scenario }: { scenario: Scenario }) {
         await sleep(400);
         if (b.data.agentId) push({ kind: "agent", blockId: b.id, agentId: b.data.agentId, text: b.data.text ?? "", ai: false, at: now() }, { currentBlockId: b.id });
         else push({ kind: "narration", blockId: b.id, text: b.data.text ?? "", at: now() }, { currentBlockId: b.id });
-        if (voiceRef.current && b.data.text) speak(b.data.text, lang);
+        say(b.data.agentId, b.data.text ?? "");
         if (b.data.agentId) setTalkTo(b.data.agentId);
         const saved = runRef.current?.draft;
         setDraft(saved?.blockId === b.id ? saved.text : "");
+        await fireEvents();
         setBusy(false);
         return;
       }
@@ -298,7 +417,11 @@ function Room({ scenario }: { scenario: Scenario }) {
     if (unfinished) deleteRuns([unfinished.id]);
     const r = newRun(scenario, me);
     const order: RunEvent[] = pre?.order ? [{ kind: "test_order", phase: "pre", order: pre.order, at: now() }] : [];
-    commit({ ...r, currentBlockId: null, lang, events: order, ...(pre ? { surveys: { pre } } : {}) });
+    // Pin each character to the version this simulation was published with (PRD A16); play-tests use the current one.
+    const agentVersions = Object.fromEntries(
+      scenario.cast.map((c) => [c.agentId, (!test && scenario.agentVersions?.[c.agentId]) || agents.find((a) => a.id === c.agentId)?.version || 1]),
+    );
+    commit({ ...r, currentBlockId: null, lang, events: order, agentVersions, ...(pre ? { surveys: { pre } } : {}) });
     advanceFrom(r.currentBlockId);
   }
 
@@ -328,14 +451,86 @@ function Room({ scenario }: { scenario: Scenario }) {
     advanceFrom(nextId(scenario, b.id));
   }
 
+  /**
+   * The learner talks to the team. The Director picks who answers and in what order, lets at most
+   * one other character join in, and nudges the learner when the talk goes on too long (PRD A22, A41).
+   */
   async function ask() {
     const text = input.trim();
     if (!text || !talkTo) return;
     setInput("");
     push({ kind: "learner", text, to: talkTo, at: now() });
     setBusy(true);
-    await voiceLine(talkTo, { learnerMessage: text });
+    const cast = castAgents();
+    const order = planTurn(text, talkTo, cast, runRef.current!);
+    let interjected = false;
+    for (const [i, aid] of order.entries()) {
+      const prev = i > 0 ? agentOf(order[i - 1])?.name : undefined;
+      const reply = await voiceLine(aid, {
+        learnerMessage: text,
+        ...(prev ? { intent: `${prev} has just answered. Add only what you know that they did not say, in one or two sentences, or agree briefly.` } : {}),
+      });
+      if (!interjected && reply) {
+        const j = interjector(reply, aid, cast, order);
+        if (j) {
+          interjected = true;
+          await voiceLine(j.id, {
+            learnerMessage: text,
+            intent: `${agentOf(aid)?.name ?? "A colleague"} just mentioned you. React in one short sentence from your own point of view.`,
+            interjection: true,
+          });
+        }
+      }
+    }
+    const r = runRef.current!;
+    if (r.status === "in_progress" && blockById(scenario, r.currentBlockId)?.type === "decision" && needsNudge(r, r.currentBlockId))
+      push({ kind: "system", text: DIRECTOR_TAG + t("The team is waiting for your decision."), at: now() });
+    await fireEvents();
     setBusy(false);
+  }
+
+  /** The Coach gives the next hint for this block (PRD P09). */
+  function coach(b: Block) {
+    const r = runRef.current!;
+    const list = hintsFor(scenario, b, agents, learnerDocs(scenario, agents, knowledge), t);
+    const n = hintsUsed(r, b.id);
+    if (n >= list.length) return;
+    push({ kind: "hint", blockId: b.id, level: n + 1, text: list[n], at: now() });
+  }
+
+  /** The learner says what they would do; it is matched to one of the options (PRD A25). */
+  async function sayWhatYouDo(b: Block) {
+    const text = freeText.trim();
+    if (!text) return;
+    setFreeBusy(true);
+    setFreeMsg(null);
+    const options = b.data.options ?? [];
+    const res = await mapFreeText({ lang, situation: b.data.text || b.data.title || "", text, options, redactNames: [session.name] });
+    setFreeBusy(false);
+    const o = options.find((x) => x.id === res.optionId);
+    if (!o || res.confidence < NO_ACTION_BELOW) {
+      push({ kind: "intent", blockId: b.id, text, optionId: null, confidence: res.confidence, confirmed: false, at: now() });
+      setFreeMsg(t("That doesn't match any of the options. Pick one, or say it another way."));
+      return;
+    }
+    if (res.confidence >= CONFIRM_BELOW) {
+      push({ kind: "intent", blockId: b.id, text, optionId: o.id, confidence: res.confidence, confirmed: true, at: now() });
+      setFreeText("");
+      choose(b, o);
+      return;
+    }
+    setPendingIntent({ blockId: b.id, text, option: o, confidence: res.confidence });
+  }
+
+  function confirmIntent(b: Block, yes: boolean) {
+    const p = pendingIntent;
+    if (!p) return;
+    setPendingIntent(null);
+    push({ kind: "intent", blockId: b.id, text: p.text, optionId: p.option.id, confidence: p.confidence, confirmed: yes, at: now() });
+    if (yes) {
+      setFreeText("");
+      choose(b, p.option);
+    } else setFreeMsg(t("Then pick an option, or say it another way."));
   }
 
   // ------------------------------------------------------------ pre-test
@@ -594,7 +789,12 @@ function Room({ scenario }: { scenario: Scenario }) {
             </div>
           ))}
         </div>
-        <div className="flex-1 overflow-y-auto" tabIndex={0} role="region" aria-label={t("Scene")}>
+        <div className="relative flex-1 overflow-y-auto" tabIndex={0} role="region" aria-label={t("Scene")}>
+          {voice && speaking && agentOf(speaking.agentId) && (
+            <div className="pointer-events-none sticky top-3 z-20 mx-auto max-w-2xl px-4 sm:px-6 2xl:max-w-3xl">
+              <TalkingPortrait agent={agentOf(speaking.agentId)!} speaking={speaking} className="animate-rise" />
+            </div>
+          )}
           <div className="mx-auto max-w-2xl space-y-4 px-4 py-5 sm:px-6 sm:py-8 2xl:max-w-3xl">
             {run.events.map((e, i) => (
               <EventView
@@ -611,6 +811,18 @@ function Room({ scenario }: { scenario: Scenario }) {
                 }}
               />
             ))}
+            {stream && (
+              <div className="flex items-start gap-3" aria-live="polite">
+                <Avatar agent={agentOf(stream.agentId)} size={40} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[12.5px] font-semibold">{agentOf(stream.agentId)?.name}</div>
+                  <div className="mt-1 inline-block rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-2.5 text-[14.5px] leading-relaxed">
+                    {stream.text}
+                    <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-ai/60" />
+                  </div>
+                </div>
+              </div>
+            )}
             {typing && (
               <div className="animate-rise flex items-center gap-3">
                 <Avatar agent={agentOf(typing)} size={34} />
@@ -678,6 +890,13 @@ function Room({ scenario }: { scenario: Scenario }) {
         {!done && (
           <div className="border-t border-line bg-surface">
             <div className="mx-auto max-h-[46dvh] max-w-2xl overflow-y-auto px-3 py-3 sm:px-6 sm:py-4 lg:max-h-none">
+              {(waiting?.type === "decision" || waiting?.type === "question") && scenario.hintsAllowed !== false && (
+                <CoachBar
+                  used={hintsUsed(run, waiting.id)}
+                  max={hintsFor(scenario, waiting, agents, docs, t).length}
+                  onHint={() => coach(waiting)}
+                />
+              )}
               {waiting?.type === "decision" && (
                 <div className="animate-rise space-y-2.5">
                   <Markdown text={waiting.data.text || waiting.data.title || t("What do you do?")} className="text-[13px] font-semibold text-ink-2" />
@@ -695,6 +914,46 @@ function Room({ scenario }: { scenario: Scenario }) {
                       <span className="text-[14px] leading-snug">{o.label}</span>
                     </button>
                   ))}
+                  {!isHotspot(waiting.data.image, waiting.data.options) && (waiting.data.options ?? []).length > 1 && (
+                    <div className="rounded-xl border border-dashed border-line-strong/70 p-2.5">
+                      {pendingIntent?.blockId === waiting.id ? (
+                        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                          <span className="text-ink-2">{t("Did you mean: “{label}”?", { label: pendingIntent.option.label })}</span>
+                          <span className="ml-auto flex gap-1.5">
+                            <Button size="sm" variant="primary" onClick={() => confirmIntent(waiting, true)}>
+                              {t("Yes, do that")}
+                            </Button>
+                            <Button size="sm" onClick={() => confirmIntent(waiting, false)}>
+                              {t("No")}
+                            </Button>
+                          </span>
+                        </div>
+                      ) : (
+                        <>
+                          <label htmlFor="free-text" className="text-[12px] text-muted">
+                            {t("Or say in your own words what you would do:")}
+                          </label>
+                          <div className="mt-1 flex gap-2">
+                            <input
+                              id="free-text"
+                              value={freeText}
+                              onChange={(e) => setFreeText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") sayWhatYouDo(waiting);
+                              }}
+                              placeholder={t("e.g. stop the line and call the supplier")}
+                              className="min-w-0 flex-1 rounded-lg border border-line-strong/70 px-2.5 py-1.5 text-[13.5px] focus:border-brand focus:outline-none"
+                            />
+                            <Button size="sm" disabled={!freeText.trim() || freeBusy} onClick={() => sayWhatYouDo(waiting)}>
+                              {freeBusy ? <Typing /> : <ArrowRight size={14} />}
+                            </Button>
+                          </div>
+                          <PiiWarning text={freeText} names={[session.name]} />
+                          {freeMsg && <p className="mt-1.5 text-[12px] text-warn">{freeMsg}</p>}
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -713,6 +972,7 @@ function Room({ scenario }: { scenario: Scenario }) {
                       placeholder={t("Write your answer in your own words…")}
                       className="mt-1.5 w-full resize-y rounded-xl border border-line-strong/70 px-3 py-2.5 text-[14px] focus:border-brand focus:outline-none"
                     />
+                    <PiiWarning text={draft} names={[session.name]} />
                     <div className="mt-1.5 flex items-center gap-2">
                       <Button variant="primary" disabled={!draft.trim()} onClick={() => setConfirmAnswer(true)}>
                         <CheckCircle2 size={15} /> {t("Submit answer")}
@@ -730,6 +990,7 @@ function Room({ scenario }: { scenario: Scenario }) {
                     onSend={ask}
                     speech={speech}
                     placeholder={t("typeMessage")}
+                    names={[session.name]}
                   />
                 </div>
               )}
@@ -746,6 +1007,7 @@ function Room({ scenario }: { scenario: Scenario }) {
                     onSend={ask}
                     speech={speech}
                     placeholder={t("typeMessage")}
+                    names={[session.name]}
                   />
                 </div>
               )}
@@ -856,6 +1118,7 @@ function ChatBox({
   onSend,
   speech,
   placeholder,
+  names,
 }: {
   label: string;
   cast: { id: string; name: string }[];
@@ -866,6 +1129,7 @@ function ChatBox({
   onSend: () => void;
   speech: ReturnType<typeof useSpeechInput>;
   placeholder: string;
+  names: string[];
 }) {
   const t = useT();
   return (
@@ -908,6 +1172,37 @@ function ChatBox({
           <Send size={15} />
         </Button>
       </div>
+      <PiiWarning text={input} names={names} />
+    </div>
+  );
+}
+
+/** Warns while the learner types something that looks like personal data (PRD G05). */
+function PiiWarning({ text, names }: { text: string; names: string[] }) {
+  const t = useT();
+  if (!text.trim() || !looksPersonal(text, names).length) return null;
+  return (
+    <p className="mt-1.5 flex items-start gap-1.5 text-[12px] text-warn" role="status">
+      <AlertTriangle size={13} className="mt-px shrink-0" />
+      {t("This looks like personal data. Leave out real names, contact details and ID numbers: they are removed before AI processing.")}
+    </p>
+  );
+}
+
+/** Ask the Coach for a hint (PRD P09). Every hint used is recorded. */
+function CoachBar({ used, max, onHint }: { used: number; max: number; onHint: () => void }) {
+  const t = useT();
+  if (!max) return null;
+  return (
+    <div className="mb-2.5 flex items-center justify-end gap-2 text-[12px] text-muted">
+      {used > 0 && <span>{t("Hints used: {n} of {max}", { n: used, max })}</span>}
+      <button
+        onClick={onHint}
+        disabled={used >= max}
+        className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 font-medium text-ink-2 transition hover:border-amber-400 hover:text-ink disabled:opacity-50"
+      >
+        <Lightbulb size={13} className="text-amber-500" /> {used >= max ? t("No more hints") : t("Ask the Coach")}
+      </button>
     </div>
   );
 }
@@ -930,6 +1225,55 @@ function EventView({
   onOpenDoc: (docId: string) => void;
 }) {
   if (e.kind === "reveal" || e.kind === "test_order") return null;
+  if (e.kind === "intent") {
+    if (!e.confirmed) return null;
+    return (
+      <div className="animate-rise flex flex-col items-end">
+        <div className="text-[12px] text-muted">{t("You said")}</div>
+        <div className="mt-1 max-w-[85%] rounded-2xl rounded-tr-md border border-brand/40 bg-brand-soft px-4 py-2 text-[14px] text-ink italic">“{e.text}”</div>
+      </div>
+    );
+  }
+  if (e.kind === "hint")
+    return (
+      <div className="animate-rise flex items-start gap-3 rounded-2xl border border-amber-300/60 bg-amber-50/70 px-4 py-3 dark:bg-amber-400/10">
+        <Lightbulb size={17} className="mt-0.5 shrink-0 text-amber-500" />
+        <div>
+          <div className="text-[11.5px] font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300">{t("Coach · hint {n}", { n: e.level })}</div>
+          <div className="mt-0.5 text-[14px] leading-relaxed text-ink-2">{e.text}</div>
+        </div>
+      </div>
+    );
+  if (e.kind === "event")
+    return (
+      <div className="animate-rise overflow-hidden rounded-2xl border border-line bg-surface">
+        <div className="flex items-center gap-2 border-b border-line bg-subtle/60 px-4 py-2">
+          <Zap size={14} className="text-warn" />
+          <span className="text-[13px] font-semibold">{e.title}</span>
+        </div>
+        {(e.text || (e.effects && KPI_KEYS.some((k) => e.effects?.[k]))) && (
+          <div className="px-4 py-3">
+            {e.text && <Markdown text={e.text} className="text-[14px] leading-relaxed text-ink-2" />}
+            {e.effects && (
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {KPI_KEYS.filter((k) => e.effects?.[k]).map((k) => (
+                  <span key={k} className={cn("rounded-md px-1.5 py-0.5 font-mono text-[11px]", (e.effects?.[k] ?? 0) > 0 ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger")}>
+                    {t(k)} {(e.effects?.[k] ?? 0) > 0 ? "+" : ""}
+                    {e.effects?.[k]}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  if (e.kind === "system" && e.text.startsWith(DIRECTOR_TAG))
+    return (
+      <div className="animate-rise mx-auto w-fit rounded-full border border-line bg-surface px-3.5 py-1.5 text-[12.5px] font-medium text-ink-2">
+        {e.text.slice(DIRECTOR_TAG.length)}
+      </div>
+    );
   if (e.kind === "doc_open")
     return <div className="text-center text-[12px] text-muted">{t("You opened “{title}”", { title: e.title ?? t("a document") })}</div>;
   if (e.kind === "narration" && e.scene)

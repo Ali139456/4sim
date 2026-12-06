@@ -3,13 +3,22 @@
 import { supabase } from "@/lib/supabase/client";
 
 import { nanoid } from "nanoid";
-import type { AiMark, Agent, Block, CastMember, Competency, KnowledgeDoc, Kpis, Lang, Link, Run, Scenario, SourceRef } from "../types";
+import type { AiMark, AiTrace, Agent, Block, CastMember, Competency, DecisionOption, KnowledgeDoc, Kpis, Lang, Link, Run, Scenario, SourceRef } from "../types";
 import { autoLayout, openAnswers } from "../engine";
 import type { AgentReplyInput, AssessResult, CoBuilderDraft } from "./server";
 
 export type AiMode = "live" | "offline";
 
-let statusCache: Promise<{ configured: boolean; model: string }> | null = null;
+export interface AiStatus {
+  configured: boolean;
+  model: string;
+  provider?: string;
+  region?: string;
+  eu?: boolean;
+  euOnly?: boolean;
+  pricing?: boolean;
+}
+let statusCache: Promise<AiStatus> | null = null;
 export function aiStatus() {
   if (!statusCache)
     statusCache = fetch("/api/ai/status")
@@ -50,6 +59,10 @@ export async function getAgentLine(args: {
   learnerMessage?: string;
   /** The scene moves on straight after this line, so it must not end on a question. */
   noQuestion?: boolean;
+  /** Show the reply as it is written (PRD A26): called with the text released so far. */
+  onText?: (soFar: string) => void;
+  /** Names to remove before anything goes to the AI (the learner's own name) (PRD G05). */
+  redactNames?: string[];
 }): Promise<AgentLine> {
   const { agent, scenario } = args;
   const cast = scenario.cast.find((c) => c.agentId === agent.id) ?? null;
@@ -98,18 +111,67 @@ export async function getAgentLine(args: {
     const res = await fetch("/api/ai/agent", {
       method: "POST",
       headers: { "content-type": "application/json", ...(await authHeader()) },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, stream: Boolean(args.onText), redactNames: args.redactNames ?? [] }),
     });
     if (!res.ok) return failed;
-    const json = (await res.json()) as { text: string; sources?: SourceRef[]; revealed?: boolean };
+    type Done = { text: string; sources?: SourceRef[]; revealed?: boolean; trace?: AiTrace };
+    let json: Done | null = null;
+    if (args.onText && res.body && (res.headers.get("content-type") ?? "").includes("ndjson")) {
+      // Sentences arrive as they pass the safety check; "done" carries the final checked text.
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      let soFar = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let nl: number;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, nl);
+          buf = buf.slice(nl + 1);
+          if (!line.trim()) continue;
+          const msg = JSON.parse(line) as { type: string; text?: string } & Done;
+          if (msg.type === "text" && msg.text) {
+            soFar += msg.text;
+            args.onText(soFar);
+          } else if (msg.type === "done") json = msg;
+          else if (msg.type === "error") return failed;
+        }
+      }
+      if (!json) return failed;
+    } else {
+      json = (await res.json()) as Done;
+    }
     return {
       text: args.noQuestion ? dropTrailingQuestions(json.text) : json.text,
       ai: true,
       sources: json.sources ?? [],
       revealed: !!json.revealed,
+      trace: json.trace,
     };
   } catch {
     return failed;
+  }
+}
+
+/** Which option does the learner's free text mean? AI when on, word match otherwise (PRD A25). */
+export async function mapFreeText(args: { lang: Lang; situation: string; text: string; options: DecisionOption[]; redactNames?: string[] }): Promise<{ optionId: string | null; confidence: number; ai: boolean }> {
+  const { matchIntent } = await import("../intent");
+  const local = matchIntent(args.text, args.options);
+  const status = await aiStatus();
+  if (!status.configured) return { ...local, ai: false };
+  try {
+    const res = await fetch("/api/ai/intent", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(await authHeader()) },
+      body: JSON.stringify({ lang: args.lang, situation: args.situation, text: args.text, options: args.options.map((o) => ({ id: o.id, label: o.label })), redactNames: args.redactNames ?? [] }),
+    });
+    if (!res.ok) return { ...local, ai: false };
+    const j = (await res.json()) as { optionId: string | null; confidence: number };
+    return { ...j, ai: true };
+  } catch {
+    return { ...local, ai: false };
   }
 }
 
@@ -121,6 +183,8 @@ export interface AgentLine {
   sources?: SourceRef[];
   /** The character was allowed to share its hidden knowledge in this reply. */
   revealed?: boolean;
+  /** What went into the reply (PRD Q01). */
+  trace?: AiTrace;
 }
 
 function offlineReply(agent: Agent, learnerMessage?: string): string {
@@ -251,6 +315,8 @@ export function draftToScenario(d: CoBuilderDraft, existing: Agent[]): Omit<Buil
       outcome: blk.outcome ?? undefined,
       rubric: blk.rubric ?? undefined,
       competencyId: blk.competencyId ?? undefined,
+      // Facts the Co-Builder could not source are marked for an expert (PRD B13).
+      needsCheck: blk.unverified || undefined,
     },
   }));
   const ids = new Set(nodes.map((n) => n.id));
@@ -336,20 +402,20 @@ function offlineDraft(instruction: string, agents: Agent[], doc?: string): Omit<
       revealWhen: "",
     })),
     blocks: [
-      { id: "s", type: "start", title: "Start", text: "", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null },
-      { id: "b1", type: "message", title: "Briefing", text: `It is mid-shift. ${topic}. Everyone is looking at you.`, agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null },
-      { id: "b2", type: "agent", title: "Pressure", text: "We need to keep this moving. What are you going to do?", agentId: cast[0]?.id ?? null, intent: "Push the learner to act fast and keep output up.", options: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null },
-      { id: "b3", type: "agent", title: "The shortcut", text: "I can sort it quickly if we skip the usual steps.", agentId: cast[1]?.id ?? null, intent: "Offer a quick shortcut that skips the procedure.", options: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null },
+      { id: "s", type: "start", title: "Start", text: "", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null, unverified: null },
+      { id: "b1", type: "message", title: "Briefing", text: `It is mid-shift. ${topic}. Everyone is looking at you.`, agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null, unverified: null },
+      { id: "b2", type: "agent", title: "Pressure", text: "We need to keep this moving. What are you going to do?", agentId: cast[0]?.id ?? null, intent: "Push the learner to act fast and keep output up.", options: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null, unverified: null },
+      { id: "b3", type: "agent", title: "The shortcut", text: "I can sort it quickly if we skip the usual steps.", agentId: cast[1]?.id ?? null, intent: "Offer a quick shortcut that skips the procedure.", options: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null, unverified: null },
       {
-        id: "b4", type: "decision", title: "Your call", text: "", agentId: null, intent: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null,
+        id: "b4", type: "decision", title: "Your call", text: "", agentId: null, intent: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null, unverified: null,
         options: [
           { id: "o1", label: "Follow the procedure, even if it costs time.", effects: { production: -10, quality: 4, safety: 10, morale: 2 }, safetyCritical: false, feedback: "The standard exists for this moment." },
           { id: "o2", label: "Take the shortcut to save time.", effects: { production: 8, quality: -6, safety: -25, morale: -4 }, safetyCritical: true, feedback: "Saving minutes by skipping controls is how incidents happen." },
         ],
       },
-      { id: "b5", type: "question", title: "Explain", text: "Explain your decision to the expert.", agentId: cast[2]?.id ?? null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: "Names the risk, the procedure and the trade-off.", competencyId: null },
-      { id: "b6", type: "end", title: "Handled well", text: "You kept control of the situation and the standard.", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: "success", rubric: null, competencyId: null },
-      { id: "b7", type: "end", title: "Risk taken", text: "Time was saved, but a safety-critical step was skipped.", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: "fail", rubric: null, competencyId: null },
+      { id: "b5", type: "question", title: "Explain", text: "Explain your decision to the expert.", agentId: cast[2]?.id ?? null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: "Names the risk, the procedure and the trade-off.", competencyId: null, unverified: null },
+      { id: "b6", type: "end", title: "Handled well", text: "You kept control of the situation and the standard.", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: "success", rubric: null, competencyId: null, unverified: null },
+      { id: "b7", type: "end", title: "Risk taken", text: "Time was saved, but a safety-critical step was skipped.", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: "fail", rubric: null, competencyId: null, unverified: null },
     ],
     links: [
       { source: "s", target: "b1", handle: null, label: null },
@@ -392,6 +458,8 @@ export async function assessRun(
           rubric: withCompetency(a.block?.data.rubric ?? "", competencies.find((c) => c.id === a.block?.data.competencyId)),
           mustMention: a.block?.data.mustMention ?? [],
           answer: a.event.text,
+          // The learner's own name is removed before the AI sees the answer (PRD G05).
+          redactNames: [run.learner.replace(/\s*\(test\)$/, "")],
         }),
       });
       if (!res.ok) {

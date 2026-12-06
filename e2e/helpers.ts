@@ -40,6 +40,11 @@ export async function importAndPublish(page: Page) {
   await expect(page.getByRole("dialog")).toContainText("48 blocks");
   await page.getByRole("button", { name: "Import as draft" }).click();
   await page.waitForURL(new RegExp(`/app/builder/${SCENARIO_ID}`));
+  // The fixture's characters have no Test Bench results yet, so publishing asks to go ahead anyway (PRD A32).
+  page.once("dialog", (d) => {
+    expect(d.message()).toContain("Test Bench target");
+    d.accept();
+  });
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByText(/Published · v1/)).toBeVisible();
 }

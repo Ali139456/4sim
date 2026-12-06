@@ -11,6 +11,8 @@ import { answerPoints, competencyLevels, gradeTone, openAnswers, scoreRun, verdi
 import { MIN_REASON, acceptAllAi, approvePatch, unmarkedAnswers } from "@/lib/review";
 import { Modal } from "@/components/Modal";
 import { KnowledgeCheck, NextSteps } from "@/components/debrief/Learning";
+import { BehaviourCard, TraceView } from "@/components/debrief/TraceView";
+import { DIRECTOR_TAG } from "@/lib/director";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { assessAndSave, rescored } from "@/lib/assess";
 import { isTestRun, pseudonyms, withResearchConsent } from "@/lib/roles";
@@ -24,6 +26,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
   const run = useStore((s) => s.runs.find((r) => r.id === runId));
   const allRuns = useStore((s) => s.runs);
   const consents = useStore((s) => s.consents);
+  const knowledge = useStore((s) => s.knowledge);
   const scenario = useStore((s) => s.scenarios.find((x) => x.id === run?.scenarioId));
   const agents = useStore((s) => s.agents);
   const session = useStore((s) => s.session)!;
@@ -482,6 +485,13 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
         </Card>
       )}
 
+      <BehaviourCard
+        run={run}
+        scenario={scenario}
+        agentName={(id) => agents.find((a) => a.id === id)?.name ?? "?"}
+        docTitle={(id) => knowledge.find((d) => d.id === id)?.title ?? id}
+      />
+
       {run.reflection?.length ? (
         <Card className="p-7">
           <h2 className="font-semibold">{staff || researcher ? t("Reflection") : t("Your reflection")}</h2>
@@ -512,12 +522,15 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
             if (e.kind === "agent") {
               const a = agents.find((x) => x.id === e.agentId);
               return (
-                <p key={i}>
-                  <span className="font-semibold" style={{ color: a?.color }}>
-                    {a?.name}:
-                  </span>{" "}
-                  {e.text} {e.ai && <span className="text-[11px] text-ai">(AI)</span>}
-                </p>
+                <div key={i}>
+                  <p>
+                    <span className="font-semibold" style={{ color: a?.color }}>
+                      {a?.name}:
+                    </span>{" "}
+                    {e.text} {e.ai && <span className="text-[11px] text-ai">(AI)</span>}
+                  </p>
+                  {staff && e.trace && <TraceView name={a?.name ?? "the character"} trace={e.trace} />}
+                </div>
               );
             }
             if (e.kind === "learner")
@@ -532,6 +545,15 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               );
             if (e.kind === "doc_open") return <p key={i} className="text-[12px] text-muted">{t("Opened “{title}”", { title: e.title ?? e.docId })}</p>;
             if (e.kind === "decision") return <p key={i} className="font-medium text-brand">→ {e.label}</p>;
+            if (e.kind === "hint") return <p key={i} className="text-[12.5px] text-warn">💡 {t("Coach · hint {n}", { n: e.level })}: {e.text}</p>;
+            if (e.kind === "event") return <p key={i} className="text-[12.5px] font-medium text-ink-2">⚡ {e.title}{e.text ? ` — ${e.text}` : ""}</p>;
+            if (e.kind === "intent")
+              return (
+                <p key={i} className="text-[12.5px] text-muted">
+                  “{e.text}” → {e.confirmed ? t("matched") : t("not used")} ({Math.round(e.confidence * 100)}%)
+                </p>
+              );
+            if (e.kind === "system" && e.text.startsWith(DIRECTOR_TAG)) return <p key={i} className="text-[12px] text-muted">{e.text.slice(DIRECTOR_TAG.length)}</p>;
             return null;
           })}
         </div>

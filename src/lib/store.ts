@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { nanoid } from "nanoid";
-import type { AccessEntry, Agent, Competency, Consent, Factor, GradingConfig, KnowledgeDoc, Lang, ManagedUser, Run, Scenario, SchoolClass, Session } from "./types";
-import { DEFAULT_GRADING } from "./types";
+import type { AccessEntry, Agent, ComplianceRecord, Competency, Consent, Factor, GradingConfig, KnowledgeDoc, Lang, ManagedUser, MediaItem, RetentionRules, Run, Scenario, SchoolClass, Session } from "./types";
+import { DEFAULT_GRADING, DEFAULT_RETENTION } from "./types";
+import { versioned } from "./agentVersions";
+import { applyRetention } from "./retention";
 import { applyContentFixes as baseFixes, seedAgents, seedCompetencies, seedFactors, seedKnowledge, seedScenarios } from "./seed";
 import { migrateScenario } from "./migrations";
 import { applyVersioning, type ImportPlan } from "./scenarioIo";
@@ -32,6 +34,24 @@ interface State {
   grading: GradingConfig;
   /** People managed by an admin (T17). Demo/local store; a database can replace it later. */
   users: ManagedUser[];
+  /** Organisation media library (PRD M10). */
+  media: MediaItem[];
+  /** Records of processing, DPIA register, breach log (PRD G09, G10). */
+  compliance: ComplianceRecord[];
+  /** Retention periods per data type (PRD G07) and when they last ran. */
+  retention: RetentionRules;
+  retentionRanAt?: string;
+  /** Who the controller is, for breach notifications (PRD G10). */
+  controllerContact: string;
+
+  saveMedia: (m: MediaItem) => void;
+  deleteMedia: (id: string) => void;
+  saveCompliance: (r: ComplianceRecord) => void;
+  deleteCompliance: (id: string) => void;
+  setRetention: (r: Partial<RetentionRules>) => void;
+  setControllerContact: (v: string) => void;
+  /** Delete what is past its retention period. Returns what was removed. */
+  runRetention: (by: string) => { runs: number; chats: number; traces: number; access: number };
 
   setGrading: (g: Partial<GradingConfig>) => void;
   saveUser: (u: ManagedUser) => void;
@@ -75,7 +95,7 @@ interface State {
   deleteCompetency: (id: string) => void;
 
   /** Replace everything with data loaded from Supabase. */
-  hydrateFromRemote: (data: Partial<Pick<State, "scenarios" | "agents" | "knowledge" | "runs" | "consents" | "access" | "classes" | "factors" | "competencies">>) => void;
+  hydrateFromRemote: (data: Partial<Pick<State, "scenarios" | "agents" | "knowledge" | "runs" | "consents" | "access" | "classes" | "factors" | "competencies" | "media" | "compliance">>) => void;
   resetDemo: () => void;
 }
 
@@ -95,6 +115,38 @@ export const useStore = create<State>()(
       access: [],
       grading: DEFAULT_GRADING,
       users: [],
+      media: [],
+      compliance: [],
+      retention: DEFAULT_RETENTION,
+      controllerContact: "",
+
+      saveMedia: (m) => set({ media: get().media.some((x) => x.id === m.id) ? get().media.map((x) => (x.id === m.id ? m : x)) : [m, ...get().media] }),
+      deleteMedia: (id) => set({ media: get().media.filter((x) => x.id !== id) }),
+      saveCompliance: (r) => set({ compliance: get().compliance.some((x) => x.id === r.id) ? get().compliance.map((x) => (x.id === r.id ? r : x)) : [r, ...get().compliance] }),
+      deleteCompliance: (id) => set({ compliance: get().compliance.filter((x) => x.id !== id) }),
+      setRetention: (r) => set({ retention: { ...get().retention, ...r } }),
+      setControllerContact: (controllerContact) => set({ controllerContact }),
+      runRetention: (by) => {
+        const st = get();
+        const out = applyRetention({ runs: st.runs, access: st.access, consents: st.consents }, st.retention);
+        const removed = { runs: st.runs.length - out.runs.length, chats: out.chats, traces: out.traces, access: st.access.length - out.access.length };
+        const log: AccessEntry[] =
+          removed.runs || removed.chats || removed.traces || removed.access
+            ? [
+                {
+                  id: `ax-${nanoid(10)}`,
+                  learner: "",
+                  by,
+                  role: st.session?.role ?? "admin",
+                  action: "retention",
+                  detail: `${removed.runs} results, ${removed.chats} chat lines, ${removed.traces} AI traces, ${removed.access} log entries past their retention period`,
+                  at: now(),
+                },
+              ]
+            : [];
+        set({ runs: out.runs, access: [...log, ...out.access], retentionRanAt: now() });
+        return removed;
+      },
 
       setGrading: (g) => {
         const grading = { ...get().grading, ...g };
@@ -191,8 +243,8 @@ export const useStore = create<State>()(
         set({ agents: [...get().agents, a] });
         return a;
       },
-      updateAgent: (id, patch) =>
-        set({ agents: get().agents.map((a) => (a.id === id ? { ...a, ...patch, updatedAt: now() } : a)) }),
+      // Persona changes raise the agent's version and keep the old card (PRD A16).
+      updateAgent: (id, patch) => set({ agents: get().agents.map((a) => (a.id === id ? versioned(a, patch, get().session?.name) : a)) }),
       deleteAgent: (id) =>
         set({
           agents: get().agents.filter((a) => a.id !== id),
@@ -256,7 +308,7 @@ export const useStore = create<State>()(
     {
       name: "4sim-store-v1",
       storage: createJSONStorage(() => localStorage),
-      version: 5,
+      version: 6,
       onRehydrateStorage: () => (state) => {
         setGradingConfig(state?.grading);
         if (state?.lang) setFormatLang(state.lang);
@@ -265,6 +317,10 @@ export const useStore = create<State>()(
         const s = { ...(persisted as Partial<State>) };
         if (!s.grading) s.grading = DEFAULT_GRADING;
         if (!s.users) s.users = [];
+        if (!s.media) s.media = [];
+        if (!s.compliance) s.compliance = [];
+        if (!s.retention) s.retention = DEFAULT_RETENTION;
+        if (s.controllerContact == null) s.controllerContact = "";
         if (s.scenarios) s.scenarios = applyContentFixes(s.scenarios);
         if (!s.factors?.length) s.factors = seedFactors;
         if (!s.competencies?.length) s.competencies = seedCompetencies;

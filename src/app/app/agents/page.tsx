@@ -5,6 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Camera, Copy, LayoutGrid, List, Pencil, Plus, Search, ShieldAlert, Trash2, Users, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { AgentTestBench } from "@/components/AgentTestBench";
+import { RuleImport } from "@/components/agents/RuleImport";
+import { AccuracyBadge, AgentVersions } from "@/components/agents/AgentVersions";
+import { agentAt } from "@/lib/agentVersions";
 import { useT } from "@/lib/i18n";
 import type { Agent } from "@/lib/types";
 import { Avatar, Button, Card, IconButton, Input, PageHeader, cn } from "@/components/ui";
@@ -394,7 +397,7 @@ function AgentEditor({ agent, onClose, onDeleted, onDuplicated }: { agent: Agent
   const scenarios = useStore((s) => s.scenarios);
   const set = (patch: Partial<Agent>) => updateAgent(agent.id, patch);
   const [traits, setTraits] = useState(agent.traits.join(", "));
-  const [tab, setTab] = useState<"personality" | "rules" | "knowledge" | "test">("personality");
+  const [tab, setTab] = useState<"personality" | "rules" | "knowledge" | "test" | "versions">("personality");
   const fileRef = useRef<HTMLInputElement>(null);
   const [photoError, setPhotoError] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -417,6 +420,7 @@ function AgentEditor({ agent, onClose, onDeleted, onDuplicated }: { agent: Agent
     { id: "rules" as const, label: "Rules", count: agent.rules.length + agent.redLines.length },
     { id: "knowledge" as const, label: "Knowledge", count: linkedDocs },
     { id: "test" as const, label: "Test bench", count: agent.tests?.length || undefined },
+    { id: "versions" as const, label: `Versions · v${agent.version ?? 1}` },
   ];
 
   return (
@@ -624,10 +628,28 @@ function AgentEditor({ agent, onClose, onDeleted, onDuplicated }: { agent: Agent
 
         {tab === "rules" && (
           <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[12.5px] text-muted">Standing rules hold in every simulation. Rules from a rule table keep their source.</p>
+              <RuleImport agent={agent} onImport={(rules, ruleSources) => set({ rules, ruleSources })} />
+            </div>
             <div className="grid gap-4 lg:grid-cols-2">
               <ListField label="Always" hint="Behaviour that holds in every simulation." value={agent.rules} onChange={(rules) => set({ rules })} accent="var(--ok)" />
               <ListField label="Never" hint="Red lines the AI must not cross." value={agent.redLines} onChange={(redLines) => set({ redLines })} accent="var(--danger)" />
             </div>
+            {agent.rules.some((r) => agent.ruleSources?.[r]) && (
+              <div className="rounded-xl border border-line px-4 py-3 text-[12.5px]">
+                <div className="font-semibold text-ink-2">Sources of imported rules</div>
+                <ul className="mt-1.5 space-y-1">
+                  {agent.rules
+                    .filter((r) => agent.ruleSources?.[r])
+                    .map((r) => (
+                      <li key={r} className="text-muted">
+                        <span className="text-ink-2">{r}</span> · {agent.ruleSources![r]}
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            )}
             <p className="flex items-start gap-2 rounded-xl border border-warn/25 bg-warn-soft px-4 py-3 text-[12.5px] text-warn">
               <ShieldAlert size={15} className="mt-0.5 shrink-0" />
               Characters are AI and say so honestly if a learner asks. They never give real medical or legal advice and always stay inside the scenario.
@@ -635,7 +657,26 @@ function AgentEditor({ agent, onClose, onDeleted, onDuplicated }: { agent: Agent
           </div>
         )}
 
-        {tab === "test" && <AgentTestBench agent={agent} />}
+        {tab === "test" && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-[12.5px] text-muted">
+              Version {agent.version ?? 1}: <AccuracyBadge agent={agent} version={agent.version ?? 1} />
+            </div>
+            <AgentTestBench agent={agent} />
+          </div>
+        )}
+
+        {tab === "versions" && (
+          <AgentVersions
+            agent={agent}
+            scenarios={scenarios}
+            onRestore={(v) => {
+              // eslint-disable-next-line @typescript-eslint/no-unused-vars
+              const { id, createdAt, updatedAt, version, history, tests, ...card } = agentAt(agent, v);
+              set(card);
+            }}
+          />
+        )}
 
         {tab === "knowledge" && (
           <div>

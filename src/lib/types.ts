@@ -34,8 +34,22 @@ export interface Agent {
   knowledgeIds: string[];
   /** Test Bench results: the trainer's probes and whether the reply was acceptable (PRD A10-A12). */
   tests?: AgentTest[];
+  /** Persona version, raised on every saved change (PRD A16). */
+  version?: number;
+  /** Earlier versions, newest first, so a published simulation can keep the one it was tested with. */
+  history?: AgentSnapshot[];
+  /** Rules imported from a rule table (PRD A08), with where each came from. */
+  ruleSources?: Record<string, string>;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A saved earlier version of an agent's persona card. */
+export interface AgentSnapshot {
+  version: number;
+  at: string;
+  by?: string;
+  agent: Omit<Agent, "history" | "tests">;
 }
 
 export interface AgentTest {
@@ -46,6 +60,8 @@ export interface AgentTest {
   scenarioId?: string;
   verdict?: "ok" | "bad";
   note?: string;
+  /** Agent version the probe ran against. */
+  version?: number;
   by: string;
   at: string;
 }
@@ -136,6 +152,12 @@ export interface BlockData {
   rubric?: string; // question blocks: what a good answer contains
   competencyId?: string; // question blocks: the competency this answer shows
   mustMention?: string[]; // question blocks
+  /** Hints the Coach gives on request, mildest first (PRD P09). Missing = generated hints. */
+  hints?: string[];
+  /** The Co-Builder added a fact that is not in the uploaded knowledge: what an expert must check (PRD B13). */
+  needsCheck?: string;
+  /** An expert confirmed the facts in this block. */
+  checkedBy?: { by: string; at: string };
   [key: string]: unknown;
 }
 
@@ -182,6 +204,51 @@ export type ScenarioStatus = "draft" | "published";
 export type Category = "Safety" | "Quality" | "Lean" | "Human factors" | "Ergonomics";
 export type Art = "line" | "warehouse" | "cobot" | "mezzanine" | "lab" | "packing";
 
+/** When a story event fires (PRD S11). */
+export interface EventTrigger {
+  kind: "minutes" | "kpi" | "var" | "mood" | "chose" | "decisions";
+  kpi?: KpiKey;
+  varKey?: string;
+  agentId?: string;
+  optionRef?: string;
+  op?: "<" | ">=" | "==";
+  value?: number;
+}
+/** Something that happens on its own: a phone call, an alarm, a delivery arriving (PRD S11). */
+export interface StoryEvent {
+  id: string;
+  title: string;
+  trigger: EventTrigger;
+  /** Message shown to the learner. */
+  text?: string;
+  /** A character who says `line` when the event fires. */
+  agentId?: string;
+  line?: string;
+  effects?: KpiDelta;
+  sets?: VarChange[];
+  moods?: Record<string, number>;
+  /** A narration, character-line or scene block played when the event fires, before the story carries on. */
+  insertBlockId?: string;
+  /** Can fire again later (default: once per run). */
+  repeat?: boolean;
+}
+
+/** An observable behaviour, checked against what the learner did (PRD AS04). */
+export type IndicatorRule =
+  | { kind: "chose"; optionRef: string }
+  | { kind: "avoided"; optionRef: string }
+  | { kind: "asked"; agentId: string; beforeBlock?: string }
+  | { kind: "opened"; docId: string; beforeBlock?: string }
+  | { kind: "kpi_end"; kpi: KpiKey; op: "<" | ">="; value: number }
+  | { kind: "no_safety_breach" }
+  | { kind: "hints_max"; value: number };
+export interface Indicator {
+  id: string;
+  label: string;
+  competencyId?: string;
+  rule: IndicatorRule;
+}
+
 export interface Scenario {
   id: string;
   title: string;
@@ -214,6 +281,14 @@ export interface Scenario {
   reflection?: string[];
   /** How decision effects move KPIs near the limits. Missing = diminishing. */
   kpiCurve?: "linear" | "diminishing";
+  /** Story events with triggers and effects (PRD S11). */
+  events?: StoryEvent[];
+  /** Behaviour indicators checked after the run (PRD AS04). */
+  indicators?: Indicator[];
+  /** Learners may ask the Coach for hints (PRD P09). Default on. */
+  hintsAllowed?: boolean;
+  /** Agent versions this simulation was published (and tested) with (PRD A16). */
+  agentVersions?: Record<string, number>;
   /** Content version: raised when a published scenario is edited; runs keep the version they played. */
   version?: number;
   /** While a new version of a published scenario is edited: the published copy learners still play. */
@@ -271,6 +346,35 @@ export interface SourceRef {
   excerpt: string;
 }
 
+/** What happened behind one AI reply, for "Why did … say this?" (PRD 8.3, Q01). */
+export interface AiTrace {
+  id: string;
+  at: string;
+  model: string;
+  /** Where the model ran, e.g. "europe-west4" or "global". */
+  region: string;
+  promptVersion: string;
+  agentVersion?: number;
+  ms: number;
+  tokensIn?: number;
+  tokensOut?: number;
+  /** Estimated cost in US cents. */
+  costCents?: number;
+  /** Stress before the reply. */
+  moodBefore?: number;
+  /** Rules in force for this reply (standing and scenario rules). */
+  rules?: string[];
+  /** Knowledge passages the model was given. */
+  chunks?: { title: string; excerpt: string }[];
+  /** Personal data removed before the AI saw the text (PRD G05). */
+  redacted?: number;
+  /** Safety check on the reply (PRD Q02). */
+  safety: "pass" | "trimmed" | "blocked";
+  checks?: { name: string; ok: boolean; detail?: string }[];
+  revealed?: boolean;
+  streamed?: boolean;
+}
+
 export type RunEvent =
   | { kind: "narration"; blockId: string; text: string; at: string; scene?: string; image?: string; video?: string }
   | {
@@ -283,6 +387,9 @@ export type RunEvent =
       /** The AI failed and a scripted line was used instead. */
       fallback?: boolean;
       sources?: SourceRef[];
+      trace?: AiTrace;
+      /** The Director brought this character in (they were not addressed). */
+      interjection?: boolean;
     }
   | { kind: "learner"; blockId?: string; text: string; to?: string; at: string }
   | {
@@ -299,6 +406,12 @@ export type RunEvent =
   | { kind: "doc_open"; docId: string; title?: string; at: string }
   /** A character was allowed to share its hidden knowledge. */
   | { kind: "reveal"; agentId: string; at: string }
+  /** The learner asked the Coach for a hint (PRD P09). */
+  | { kind: "hint"; blockId: string; level: number; text: string; at: string }
+  /** A story event fired (PRD S11). */
+  | { kind: "event"; eventId: string; title: string; text?: string; effects?: KpiDelta; at: string }
+  /** The learner typed what they would do; it was matched to an option (PRD A25). */
+  | { kind: "intent"; blockId: string; text: string; optionId: string | null; confidence: number; confirmed: boolean; at: string }
   /** The order the options of a test were shown in (per learner shuffle). */
   | { kind: "test_order"; phase: "pre" | "post"; order: number[][]; at: string };
 
@@ -327,6 +440,8 @@ export interface Run {
   reflection?: { prompt: string; text: string; at: string }[];
   /** Retention check: the test items again some days after the run (T16). */
   retention?: { answers: number[]; score: number; at: string; daysAfter: number };
+  /** Agent persona versions used in this run (PRD A16). */
+  agentVersions?: Record<string, number>;
   /** The scenario version this run played. */
   scenarioVersion?: number;
   /** Language the learner played in. */
@@ -396,7 +511,7 @@ export interface AccessEntry {
   runId?: string;
   by: string;
   role: Role;
-  action: "viewed" | "assessed" | "approved" | "exported" | "deleted" | "consent" | "override" | "reopened" | "user" | "imported";
+  action: "viewed" | "assessed" | "approved" | "exported" | "deleted" | "consent" | "override" | "reopened" | "user" | "imported" | "retention";
   detail?: string;
   at: string;
 }
@@ -445,3 +560,82 @@ export interface Session {
   email: string;
   role: Role;
 }
+
+/** A picture, video, audio clip or document in the organisation's media library (PRD M10). */
+export interface MediaItem {
+  id: string;
+  title: string;
+  kind: "image" | "video" | "audio" | "document";
+  /** https link or small data URL. */
+  url: string;
+  tags: string[];
+  /** Who holds the rights, and the licence or permission. */
+  rights: string;
+  /** For recordings of real people: their consent is on file (required for people in video or audio). */
+  consent: "not-needed" | "on-file" | "missing";
+  by: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Retention period per data type, in days; 0 = keep until deleted by hand (PRD G07). */
+export interface RetentionRules {
+  /** Finished runs of learners who did not allow research use. */
+  runs: number;
+  /** Research-consented runs (kept longer for analysis, pseudonymised). */
+  researchRuns: number;
+  /** Free-text chat lines (learner messages) inside runs. */
+  chat: number;
+  /** AI traces on character replies. */
+  traces: number;
+  /** Access log entries. */
+  access: number;
+  /** Unfinished runs nobody touched. */
+  abandoned: number;
+}
+export const DEFAULT_RETENTION: RetentionRules = { runs: 730, researchRuns: 1825, chat: 365, traces: 183, access: 730, abandoned: 90 };
+
+/** Records of processing, DPIA register and breach log (PRD G09, G10). */
+export interface ProcessingRecord {
+  id: string;
+  type: "ropa";
+  purpose: string;
+  data: string;
+  subjects: string;
+  lawfulBasis: string;
+  recipients: string;
+  retention: string;
+  safeguards: string;
+  updatedAt: string;
+}
+export interface DpiaEntry {
+  id: string;
+  type: "dpia";
+  risk: string;
+  likelihood: 1 | 2 | 3;
+  impact: 1 | 2 | 3;
+  mitigation: string;
+  owner: string;
+  status: "open" | "mitigated" | "accepted";
+  reviewBy?: string;
+  updatedAt: string;
+}
+export interface BreachEntry {
+  id: string;
+  type: "breach";
+  title: string;
+  /** When it was detected (the 72-hour clock starts here). */
+  detectedAt: string;
+  source: "automatic" | "reported";
+  description: string;
+  data: string;
+  people: string;
+  severity: "low" | "high";
+  steps: Record<string, string | undefined>;
+  controllerNotifiedAt?: string;
+  authorityNotifiedAt?: string;
+  subjectsNotifiedAt?: string;
+  closedAt?: string;
+  updatedAt: string;
+}
+export type ComplianceRecord = ProcessingRecord | DpiaEntry | BreachEntry;

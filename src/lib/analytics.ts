@@ -28,6 +28,13 @@ export interface BlockShare {
  * Shares per decision block: for each block, the % of runs choosing each option.
  * Each run counts once per block (its last choice there, if it passed the block twice).
  */
+/**
+ * Smallest group shown in aggregate views (PRD G04): with fewer learners a manager could work out
+ * who did what. Exports for approved research are not affected.
+ */
+export const MIN_GROUP = 5;
+export const learnerCount = (runs: Pick<Run, "learner">[]) => new Set(runs.map((r) => r.learner)).size;
+
 export function decisionShares(runs: Run[], scenarios: Scenario[]): BlockShare[] {
   const out: BlockShare[] = [];
   for (const s of scenarios) {

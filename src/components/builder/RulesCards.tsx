@@ -1,0 +1,457 @@
+"use client";
+
+import { nanoid } from "nanoid";
+import { useMemo } from "react";
+import { AlertTriangle, Plus, Trash2, Zap } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { INSERTABLE, UNEVEN_POINTS, describeTrigger, routeBudget } from "@/lib/engine";
+import { scenarioDocIds } from "@/lib/docs";
+import { KPI_KEYS, type EventTrigger, type Indicator, type IndicatorRule, type KpiKey, type Scenario, type StoryEvent } from "@/lib/types";
+import { Badge, Button, Card, Field, IconButton, Input, Select, Textarea, cn } from "../ui";
+
+const sel = "h-9 text-[13px]";
+
+// ----------------------------------------------------------- score budget
+/** Every route to every ending, with the most and least it can score (PRD B38). Recomputed on each edit. */
+export function RouteBudgetCard({ scenario }: { scenario: Scenario }) {
+  const budget = useMemo(() => routeBudget(scenario), [scenario]);
+  const wins = budget.filter((r) => r.outcome === "success" && r.routes);
+  const best = wins.length ? Math.max(...wins.map((r) => r.max)) : 0;
+  const total = budget.reduce((n, r) => n + r.routes, 0);
+  return (
+    <Card className="overflow-hidden">
+      <div className="border-b border-line px-6 py-4">
+        <h3 className="font-medium">Score budget per route</h3>
+        <p className="mt-1 max-w-2xl text-[13px] text-muted">
+          The highest and lowest decision score a learner can reach on the way to each ending, updated as you edit. Successful endings more than {UNEVEN_POINTS} points apart
+          are flagged as uneven. {total >= 3000 ? "Only the first 3,000 routes are counted." : `${total} route${total === 1 ? "" : "s"} in total.`}
+        </p>
+      </div>
+      <table className="w-full text-[13px]">
+        <thead className="bg-subtle text-left text-[12px] text-muted">
+          <tr>
+            <th className="px-6 py-2 font-medium">Ending</th>
+            <th className="px-2 py-2 font-medium">Routes</th>
+            <th className="px-2 py-2 font-medium">Decisions</th>
+            <th className="px-2 py-2 font-medium">Max points</th>
+            <th className="px-2 py-2 font-medium">Min points</th>
+            <th className="px-6 py-2 font-medium">KPIs at the best end</th>
+          </tr>
+        </thead>
+        <tbody>
+          {budget.map((r) => {
+            const uneven = r.outcome === "success" && r.routes > 0 && best - r.max > UNEVEN_POINTS;
+            return (
+              <tr key={r.endId} className="border-t border-line">
+                <td className="px-6 py-2.5">
+                  <span className="flex items-center gap-2">
+                    <Badge tone={r.outcome === "success" ? "ok" : r.outcome === "fail" ? "danger" : "warn"}>{r.outcome}</Badge>
+                    <span className="font-medium">{r.title}</span>
+                    {uneven && (
+                      <span className="flex items-center gap-1 text-[12px] text-warn" title={`${best - r.max} points below the best successful ending`}>
+                        <AlertTriangle size={13} /> uneven
+                      </span>
+                    )}
+                  </span>
+                </td>
+                <td className="px-2 font-mono">{r.routes || <span className="text-danger">unreachable</span>}</td>
+                <td className="px-2 font-mono text-muted">{r.routes ? (r.decisions.min === r.decisions.max ? r.decisions.max : `${r.decisions.min}–${r.decisions.max}`) : "–"}</td>
+                <td className={cn("px-2 font-mono font-semibold", uneven && "text-warn")}>{r.routes ? r.max : "–"}</td>
+                <td className="px-2 font-mono text-muted">{r.routes ? r.min : "–"}</td>
+                <td className="px-6 font-mono text-[12px] text-muted">{r.routes ? KPI_KEYS.map((k) => `${k[0].toUpperCase()}${r.best[k]}`).join(" · ") : ""}</td>
+              </tr>
+            );
+          })}
+          {budget.length === 0 && (
+            <tr>
+              <td colSpan={6} className="px-6 py-8 text-center text-muted">
+                No End blocks yet.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      <p className="border-t border-line px-6 py-2.5 text-[12px] text-muted">Written answers add up to 40% on top of this once marked; a safety-critical choice caps the total at 45.</p>
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------- events
+const TRIGGERS: { value: EventTrigger["kind"]; label: string }[] = [
+  { value: "minutes", label: "After a time" },
+  { value: "kpi", label: "A KPI crosses a threshold" },
+  { value: "chose", label: "A choice was made" },
+  { value: "var", label: "A story variable (flag)" },
+  { value: "mood", label: "A character's stress" },
+  { value: "decisions", label: "After a number of decisions" },
+];
+
+/** Things that happen on their own during the run: an alarm, a phone call (PRD S11). */
+export function EventsCard({ scenario }: { scenario: Scenario }) {
+  const agents = useStore((s) => s.agents);
+  const updateScenario = useStore((s) => s.updateScenario);
+  const events = scenario.events ?? [];
+  const set = (next: StoryEvent[]) => updateScenario(scenario.id, { events: next.length ? next : undefined });
+  const patch = (id: string, p: Partial<StoryEvent>) => set(events.map((e) => (e.id === id ? { ...e, ...p } : e)));
+  const cast = scenario.cast.map((c) => agents.find((a) => a.id === c.agentId)).filter((a): a is NonNullable<typeof a> => Boolean(a));
+  const options = scenario.nodes.flatMap((n) => (n.data.options ?? []).map((o) => ({ id: o.id, label: `${n.data.title ?? "Decision"}: ${o.label}` })));
+  const insertable = scenario.nodes.filter((n) => INSERTABLE.includes(n.type));
+  const name = (id?: string) => agents.find((a) => a.id === id)?.name ?? "?";
+
+  return (
+    <Card className="p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="flex items-center gap-1.5 font-medium">
+            <Zap size={15} className="text-warn" /> Events
+          </h3>
+          <p className="mt-1 max-w-2xl text-[13px] text-muted">
+            Things that happen on their own: the customer calls after 10 minutes, an alarm goes off when safety drops below 40. Each event fires once per run (unless
+            it repeats), shows its message, changes KPIs, variables or stress, and can play an extra block before the story carries on.
+          </p>
+        </div>
+        <Button size="sm" onClick={() => set([...events, { id: `ev-${nanoid(6)}`, title: `Event ${events.length + 1}`, trigger: { kind: "minutes", value: 5 }, text: "" }])}>
+          <Plus size={14} /> Add event
+        </Button>
+      </div>
+      <div className="mt-4 space-y-3">
+        {events.map((ev) => {
+          const tr = ev.trigger;
+          const setTr = (p: Partial<EventTrigger>) => patch(ev.id, { trigger: { ...tr, ...p } });
+          return (
+            <div key={ev.id} className="rounded-2xl border border-line p-4">
+              <div className="flex items-center gap-2">
+                <Input value={ev.title} onChange={(e) => patch(ev.id, { title: e.target.value })} className="h-9 font-medium" aria-label="Event name" />
+                <span className="hidden shrink-0 text-[12px] text-muted sm:inline">{describeTrigger(tr, scenario, name)}</span>
+                <IconButton label="Delete event" onClick={() => set(events.filter((e) => e.id !== ev.id))} className="hover:text-danger">
+                  <Trash2 size={14} />
+                </IconButton>
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Field label="When">
+                  <Select className={sel} value={tr.kind} onChange={(e) => patch(ev.id, { trigger: { kind: e.target.value as EventTrigger["kind"], value: e.target.value === "minutes" ? 5 : e.target.value === "decisions" ? 1 : 50, op: "<" } })}>
+                    {TRIGGERS.map((x) => (
+                      <option key={x.value} value={x.value}>
+                        {x.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <div className="grid grid-cols-[1fr_70px_80px] items-end gap-2">
+                  {tr.kind === "kpi" && (
+                    <Field label="KPI">
+                      <Select className={sel} value={tr.kpi ?? "safety"} onChange={(e) => setTr({ kpi: e.target.value as KpiKey })}>
+                        {KPI_KEYS.map((k) => (
+                          <option key={k}>{k}</option>
+                        ))}
+                      </Select>
+                    </Field>
+                  )}
+                  {tr.kind === "var" && (
+                    <Field label="Variable">
+                      <Select className={sel} value={tr.varKey ?? ""} onChange={(e) => setTr({ varKey: e.target.value })}>
+                        <option value="">Pick…</option>
+                        {(scenario.variables ?? []).map((v) => (
+                          <option key={v.key} value={v.key}>
+                            {v.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  )}
+                  {tr.kind === "mood" && (
+                    <Field label="Character">
+                      <Select className={sel} value={tr.agentId ?? ""} onChange={(e) => setTr({ agentId: e.target.value })}>
+                        <option value="">Pick…</option>
+                        {cast.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  )}
+                  {tr.kind === "chose" && (
+                    <div className="col-span-3">
+                      <Field label="Choice">
+                        <Select className={sel} value={tr.optionRef ?? ""} onChange={(e) => setTr({ optionRef: e.target.value })}>
+                          <option value="">Pick…</option>
+                          {options.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {o.label.slice(0, 80)}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                    </div>
+                  )}
+                  {(tr.kind === "kpi" || tr.kind === "var" || tr.kind === "mood") && (
+                    <>
+                      <Field label="Is">
+                        <Select className={sel} value={tr.op ?? "<"} onChange={(e) => setTr({ op: e.target.value as EventTrigger["op"] })}>
+                          <option value="<">&lt;</option>
+                          <option value=">=">≥</option>
+                          <option value="==">=</option>
+                        </Select>
+                      </Field>
+                      <Field label="Value">
+                        <Input type="number" className="h-9" value={tr.value ?? 0} onChange={(e) => setTr({ value: Number(e.target.value) })} />
+                      </Field>
+                    </>
+                  )}
+                  {(tr.kind === "minutes" || tr.kind === "decisions") && (
+                    <div className="col-span-3 grid grid-cols-[100px_1fr] items-end gap-2">
+                      <Field label={tr.kind === "minutes" ? "Minutes" : "Decisions"}>
+                        <Input type="number" min={0} className="h-9" value={tr.value ?? 0} onChange={(e) => setTr({ value: Number(e.target.value) })} />
+                      </Field>
+                      <span className="pb-2 text-[12px] text-muted">{tr.kind === "minutes" ? "after the run starts" : "made so far"}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Field label="Message to the learner" hint="e.g. 'The phone rings: it's the customer.'">
+                  <Textarea rows={2} value={ev.text ?? ""} onChange={(e) => patch(ev.id, { text: e.target.value })} />
+                </Field>
+                <div className="space-y-2">
+                  <Field label="A character says (optional)">
+                    <div className="flex gap-2">
+                      <Select className={cn(sel, "w-36 shrink-0")} value={ev.agentId ?? ""} onChange={(e) => patch(ev.id, { agentId: e.target.value || undefined })}>
+                        <option value="">Nobody</option>
+                        {cast.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name}
+                          </option>
+                        ))}
+                      </Select>
+                      <Input className="h-9" value={ev.line ?? ""} disabled={!ev.agentId} onChange={(e) => patch(ev.id, { line: e.target.value })} placeholder="Where's my order?" />
+                    </div>
+                  </Field>
+                  <Field label="Then play this block (optional)">
+                    <Select className={sel} value={ev.insertBlockId ?? ""} onChange={(e) => patch(ev.id, { insertBlockId: e.target.value || undefined })}>
+                      <option value="">None</option>
+                      {insertable.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.data.title ?? b.type}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+              </div>
+              <div className="mt-3">
+                <span className="text-[13px] font-medium text-ink-2">Effects</span>
+                <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {KPI_KEYS.map((k) => (
+                    <label key={k} className="flex items-center gap-1.5 text-[12px] text-muted">
+                      <span className="w-20 capitalize">{k}</span>
+                      <Input
+                        type="number"
+                        className="h-8"
+                        value={ev.effects?.[k] ?? 0}
+                        onChange={(e) => patch(ev.id, { effects: { ...ev.effects, [k]: Number(e.target.value) || undefined } })}
+                      />
+                    </label>
+                  ))}
+                </div>
+                {cast.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {cast.map((a) => (
+                      <label key={a.id} className="flex items-center gap-1.5 text-[12px] text-muted">
+                        {a.name} stress
+                        <Input
+                          type="number"
+                          className="h-8 w-16"
+                          value={ev.moods?.[a.id] ?? 0}
+                          onChange={(e) => patch(ev.id, { moods: { ...ev.moods, [a.id]: Number(e.target.value) || 0 } })}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <label className="mt-2 flex items-center gap-2 text-[12.5px] text-ink-2">
+                  <input type="checkbox" checked={!!ev.repeat} onChange={(e) => patch(ev.id, { repeat: e.target.checked || undefined })} />
+                  Can fire again after the learner&apos;s next decision
+                </label>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+// --------------------------------------------------------- indicators
+const RULES: { value: IndicatorRule["kind"]; label: string }[] = [
+  { value: "asked", label: "Talked to a character" },
+  { value: "opened", label: "Opened a document" },
+  { value: "chose", label: "Chose an option" },
+  { value: "avoided", label: "Did not choose an option" },
+  { value: "kpi_end", label: "A KPI at the end" },
+  { value: "no_safety_breach", label: "No safety-critical choice" },
+  { value: "hints_max", label: "Used few hints" },
+];
+
+function defaultRule(kind: IndicatorRule["kind"]): IndicatorRule {
+  switch (kind) {
+    case "asked":
+      return { kind, agentId: "" };
+    case "opened":
+      return { kind, docId: "" };
+    case "chose":
+    case "avoided":
+      return { kind, optionRef: "" };
+    case "kpi_end":
+      return { kind, kpi: "safety", op: ">=", value: 70 };
+    case "hints_max":
+      return { kind, value: 1 };
+    default:
+      return { kind: "no_safety_breach" };
+  }
+}
+
+/** Observable behaviours, written as rules over what the learner did (PRD AS04). */
+export function IndicatorsCard({ scenario }: { scenario: Scenario }) {
+  const agents = useStore((s) => s.agents);
+  const knowledge = useStore((s) => s.knowledge);
+  const competencies = useStore((s) => s.competencies);
+  const updateScenario = useStore((s) => s.updateScenario);
+  const list = scenario.indicators ?? [];
+  const set = (next: Indicator[]) => updateScenario(scenario.id, { indicators: next.length ? next : undefined });
+  const patch = (id: string, p: Partial<Indicator>) => set(list.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  const cast = scenario.cast.map((c) => agents.find((a) => a.id === c.agentId)).filter((a): a is NonNullable<typeof a> => Boolean(a));
+  const docIds = new Set(scenarioDocIds(scenario, agents));
+  const docs = knowledge.filter((d) => docIds.has(d.id));
+  const options = scenario.nodes.flatMap((n) => (n.data.options ?? []).map((o) => ({ id: o.id, label: `${n.data.title ?? "Decision"}: ${o.label}` })));
+  const blocks = scenario.nodes.filter((n) => n.type !== "start");
+  const comps = competencies.filter((c) => (scenario.competencies ?? []).includes(c.id));
+
+  return (
+    <Card className="p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="font-medium">Behaviour indicators</h3>
+          <p className="mt-1 max-w-2xl text-[13px] text-muted">
+            What a competent learner does, checked automatically against the run, e.g. &quot;Talked to the Safety Officer before the restart decision&quot;. Shown in the debrief
+            and the trainer&apos;s review, linked to a competency.
+          </p>
+        </div>
+        <Button size="sm" onClick={() => set([...list, { id: `in-${nanoid(6)}`, label: "", rule: defaultRule("asked"), competencyId: comps[0]?.id }])}>
+          <Plus size={14} /> Add indicator
+        </Button>
+      </div>
+      <div className="mt-4 space-y-2.5">
+        {list.map((ind) => {
+          const r = ind.rule;
+          const setRule = (p: Partial<IndicatorRule>) => patch(ind.id, { rule: { ...r, ...p } as IndicatorRule });
+          return (
+            <div key={ind.id} className="grid gap-2 rounded-2xl border border-line p-3 lg:grid-cols-[1.3fr_1fr_1.6fr_auto]">
+              <Input value={ind.label} placeholder="Checks the facts with the Safety Officer" onChange={(e) => patch(ind.id, { label: e.target.value })} className="h-9" aria-label="Indicator" />
+              <Select className={sel} value={r.kind} onChange={(e) => patch(ind.id, { rule: defaultRule(e.target.value as IndicatorRule["kind"]) })} aria-label="Rule">
+                {RULES.map((x) => (
+                  <option key={x.value} value={x.value}>
+                    {x.label}
+                  </option>
+                ))}
+              </Select>
+              <div className="flex flex-wrap gap-2">
+                {r.kind === "asked" && (
+                  <Select className={cn(sel, "min-w-0 flex-1")} value={r.agentId} onChange={(e) => setRule({ agentId: e.target.value })} aria-label="Character">
+                    <option value="">Who?</option>
+                    {cast.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+                {r.kind === "opened" && (
+                  <Select className={cn(sel, "min-w-0 flex-1")} value={r.docId} onChange={(e) => setRule({ docId: e.target.value })} aria-label="Document">
+                    <option value="">Which document?</option>
+                    {docs.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.title}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+                {(r.kind === "asked" || r.kind === "opened") && (
+                  <Select className={cn(sel, "min-w-0 flex-1")} value={r.beforeBlock ?? ""} onChange={(e) => setRule({ beforeBlock: e.target.value || undefined })} aria-label="Before">
+                    <option value="">At any time</option>
+                    {blocks.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        before “{(b.data.title ?? b.type).slice(0, 40)}”
+                      </option>
+                    ))}
+                  </Select>
+                )}
+                {(r.kind === "chose" || r.kind === "avoided") && (
+                  <Select className={cn(sel, "min-w-0 flex-1")} value={r.optionRef} onChange={(e) => setRule({ optionRef: e.target.value })} aria-label="Option">
+                    <option value="">Which option?</option>
+                    {options.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.label.slice(0, 80)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+                {r.kind === "kpi_end" && (
+                  <>
+                    <Select className={sel} value={r.kpi} onChange={(e) => setRule({ kpi: e.target.value as KpiKey })} aria-label="KPI">
+                      {KPI_KEYS.map((k) => (
+                        <option key={k}>{k}</option>
+                      ))}
+                    </Select>
+                    <Select className={sel} value={r.op} onChange={(e) => setRule({ op: e.target.value as "<" | ">=" })} aria-label="Comparison">
+                      <option value=">=">≥</option>
+                      <option value="<">&lt;</option>
+                    </Select>
+                    <Input type="number" className="h-9 w-20" value={r.value} onChange={(e) => setRule({ value: Number(e.target.value) })} aria-label="Value" />
+                  </>
+                )}
+                {r.kind === "hints_max" && (
+                  <label className="flex items-center gap-2 text-[12.5px] text-muted">
+                    at most <Input type="number" min={0} className="h-9 w-16" value={r.value} onChange={(e) => setRule({ value: Number(e.target.value) })} /> hints
+                  </label>
+                )}
+                <Select className={cn(sel, "min-w-0 flex-1")} value={ind.competencyId ?? ""} onChange={(e) => patch(ind.id, { competencyId: e.target.value || undefined })} aria-label="Competency">
+                  <option value="">No competency</option>
+                  {comps.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code} {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <IconButton label="Delete indicator" onClick={() => set(list.filter((x) => x.id !== ind.id))} className="hover:text-danger">
+                <Trash2 size={14} />
+              </IconButton>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+/** Whether learners may ask the Coach for hints (PRD P09). */
+export function HintsSetting({ scenario }: { scenario: Scenario }) {
+  const updateScenario = useStore((s) => s.updateScenario);
+  const on = scenario.hintsAllowed !== false;
+  return (
+    <Card className="flex items-start justify-between gap-4 p-6">
+      <div>
+        <h3 className="font-medium">Coach hints</h3>
+        <p className="mt-1 max-w-2xl text-[13px] text-muted">
+          Learners can ask the Coach for up to three hints at each decision and question, from general to specific. Every hint used is counted and shown to the trainer.
+          Turn off for exams.
+        </p>
+      </div>
+      <label className="flex shrink-0 items-center gap-2 text-[13px] font-medium">
+        <input type="checkbox" checked={on} onChange={(e) => updateScenario(scenario.id, { hintsAllowed: e.target.checked ? undefined : false })} />
+        Allowed
+      </label>
+    </Card>
+  );
+}

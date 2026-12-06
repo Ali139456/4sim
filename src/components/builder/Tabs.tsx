@@ -14,6 +14,7 @@ import { Cover, PHOTOS, fileToCover } from "../Cover";
 import { MdTextarea } from "../MdTextarea";
 import { DEFAULT_REFLECTION } from "../play/Reflection";
 import { scenarioDocIds } from "@/lib/docs";
+import { EventsCard, HintsSetting, IndicatorsCard, RouteBudgetCard } from "./RulesCards";
 
 // ------------------------------------------------------------------ Cast
 export function CastTab({ scenario }: { scenario: Scenario }) {
@@ -217,6 +218,10 @@ export function ScoringTab({ scenario }: { scenario: Scenario }) {
         </div>
       </Card>
       <VariablesCard scenario={scenario} />
+      <RouteBudgetCard scenario={scenario} />
+      <EventsCard scenario={scenario} />
+      <IndicatorsCard scenario={scenario} />
+      <HintsSetting scenario={scenario} />
 
       <Card className="overflow-hidden">
         <div className="border-b border-line px-6 py-4">

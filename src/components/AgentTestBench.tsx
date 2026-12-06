@@ -72,7 +72,7 @@ export function AgentTestBench({ agent }: { agent: Agent }) {
 
   function judge(c: (typeof chat)[number], verdict: AgentTest["verdict"]) {
     if (!c.reply) return;
-    const entry: AgentTest = { id: `t-${c.id}`, prompt: c.prompt, reply: c.reply, ai: !!c.ai, scenarioId: scenarioId || undefined, verdict, by: session.name, at: new Date().toISOString() };
+    const entry: AgentTest = { id: `t-${c.id}`, prompt: c.prompt, reply: c.reply, ai: !!c.ai, scenarioId: scenarioId || undefined, verdict, version: agent.version ?? 1, by: session.name, at: new Date().toISOString() };
     updateAgent(agent.id, { tests: [entry, ...tests.filter((t) => t.id !== entry.id)].slice(0, 100) });
   }
   const verdictOf = (id: string) => tests.find((t) => t.id === `t-${id}`)?.verdict;
