@@ -411,7 +411,7 @@ export default function UsersPage() {
                           <span
                             className="flex h-10 w-10 items-center justify-center rounded-full text-[12.5px] font-semibold text-white shadow-sm ring-2 ring-surface"
                             style={{
-                              background: `linear-gradient(135deg, ${ROLE_META[r.role].solid}, color-mix(in srgb, ${ROLE_META[r.role].solid} 62%, #000))`,
+                              background: ROLE_META[r.role].solid,
                             }}
                           >
                             {initials(r.name)}

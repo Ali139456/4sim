@@ -1143,7 +1143,7 @@ function Room({ scenario }: { scenario: Scenario }) {
             w={1800}
             className="absolute inset-0 h-full w-full"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/20 to-bg" />
+          <div className="absolute inset-0 bg-black/50" />
           <Link
             href="/app/library"
             className="absolute top-4 left-4 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-3.5 py-1.5 text-[13px] text-white backdrop-blur-md transition hover:bg-black/55"
@@ -1405,7 +1405,7 @@ function Room({ scenario }: { scenario: Scenario }) {
               <ol className="relative mt-4 space-y-1">
                 <span
                   aria-hidden
-                  className="absolute top-5 bottom-5 left-[21px] w-px bg-gradient-to-b from-line-strong via-line to-transparent"
+                  className="absolute top-5 bottom-5 left-[21px] w-px bg-line"
                 />
                 {scenario.cast.map((c) => {
                   const a = agentOf(c.agentId);

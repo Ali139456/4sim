@@ -216,7 +216,7 @@ function Dialog({ req }: { req: Req }) {
         <div
           className="h-1 w-full"
           style={{
-            background: `linear-gradient(90deg, ${c.ring}, color-mix(in srgb, ${c.ring} 35%, transparent))`,
+            background: c.ring,
           }}
         />
         <form

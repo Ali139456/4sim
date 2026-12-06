@@ -104,12 +104,6 @@ export function TalkingPortrait({
         aria-hidden
         className="shrink-0"
       >
-        <defs>
-          <radialGradient id={`face-${agent.id}`} cx="50%" cy="40%" r="60%">
-            <stop offset="0%" stopColor="#fde7d6" />
-            <stop offset="100%" stopColor="#f2c9a8" />
-          </radialGradient>
-        </defs>
         <circle cx="50" cy="50" r="48" fill={agent.color} opacity="0.25" />
         <path d="M18 92 Q50 70 82 92 L82 100 L18 100 Z" fill={agent.color} />
         <ellipse
@@ -117,7 +111,7 @@ export function TalkingPortrait({
           cy="52"
           rx="27"
           ry="31"
-          fill={`url(#face-${agent.id})`}
+          fill="#f8d8be"
         />
         {face.tint && (
           <ellipse

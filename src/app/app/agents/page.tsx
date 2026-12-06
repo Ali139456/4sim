@@ -691,12 +691,7 @@ function AgentEditor({
   return (
     <Card className="min-h-full overflow-hidden rounded-none border-0 p-0">
       {/* Profile header */}
-      <div
-        className="relative px-6 pt-6 pb-5"
-        style={{
-          background: `linear-gradient(160deg, color-mix(in srgb, ${agent.color} 22%, transparent), transparent 70%)`,
-        }}
-      >
+      <div className="relative px-6 pt-6 pb-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-5">
             <div className="shrink-0">

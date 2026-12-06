@@ -259,7 +259,7 @@ export default function KnowledgePage() {
                         <span
                           className="h-1 w-full"
                           style={{
-                            background: `linear-gradient(90deg, ${color}, color-mix(in srgb, ${color} 20%, transparent))`,
+                            background: color,
                           }}
                         />
                         <div className="flex flex-1 flex-col p-4">
@@ -332,12 +332,7 @@ export default function KnowledgePage() {
             {/* Reader */}
             {doc && (
               <Card className="overflow-hidden p-0 xl:order-1">
-                <div
-                  className="relative px-6 pt-6 pb-5"
-                  style={{
-                    background: `linear-gradient(160deg, color-mix(in srgb, ${KIND_COLOR[doc.kind] ?? "var(--brand)"} 16%, transparent), transparent 65%)`,
-                  }}
-                >
+                <div className="relative px-6 pt-6 pb-5">
                   <div className="flex items-start justify-between gap-3">
                     <span
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-lg"

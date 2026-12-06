@@ -17,12 +17,6 @@ export function ScoreChart({ scores, height = 220 }: { scores: number[]; height?
   const line = data.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height }} preserveAspectRatio="none">
-      <defs>
-        <linearGradient id="score-area" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--brand)" stopOpacity="0.22" />
-          <stop offset="1" stopColor="var(--brand)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
       {[0, 25, 50, 75, 100].map((v) => (
         <g key={v}>
           <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeDasharray="3 4" />
@@ -32,7 +26,7 @@ export function ScoreChart({ scores, height = 220 }: { scores: number[]; height?
         </g>
       ))}
       <line x1={pad.l} x2={W - pad.r} y1={y(70)} y2={y(70)} stroke="var(--ok)" strokeOpacity="0.6" strokeDasharray="5 5" />
-      <path d={`${line} L${x(data.length - 1)},${H - pad.b} L${x(0)},${H - pad.b} Z`} fill="url(#score-area)" />
+      <path d={`${line} L${x(data.length - 1)},${H - pad.b} L${x(0)},${H - pad.b} Z`} fill="var(--brand)" fillOpacity="0.1" />
       <path d={line} fill="none" stroke="var(--brand)" strokeWidth="2" strokeLinejoin="round" />
       {data.map((v, i) => (
         <circle key={i} cx={x(i)} cy={y(v)} r="3" fill="var(--surface)" stroke="var(--brand)" strokeWidth="1.6" />

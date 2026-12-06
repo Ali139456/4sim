@@ -12,16 +12,9 @@ const PALETTES: Record<Art, { sky: [string, string]; accent: string; machine: st
 
 export function FactoryArt({ art, className }: { art: Art; className?: string }) {
   const p = PALETTES[art];
-  const id = `g-${art}`;
   return (
     <svg viewBox="0 0 400 220" className={className} preserveAspectRatio="xMidYMid slice" aria-hidden>
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={p.sky[0]} />
-          <stop offset="1" stopColor={p.sky[1]} />
-        </linearGradient>
-      </defs>
-      <rect width="400" height="220" fill={`url(#${id})`} />
+      <rect width="400" height="220" fill={p.sky[0]} />
       {/* roof trusses */}
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <path key={i} d={`M${i * 80 - 20} 0 L${i * 80 + 20} 40 L${i * 80 + 60} 0`} stroke="white" strokeOpacity=".06" fill="none" strokeWidth="2" />

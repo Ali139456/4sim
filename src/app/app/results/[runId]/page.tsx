@@ -200,13 +200,6 @@ export default function DebriefPage({
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <Card className="relative overflow-hidden p-7">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -top-32 -right-24 h-72 w-72 rounded-full opacity-25 blur-3xl"
-            style={{
-              background: `radial-gradient(circle, ${verdictColor(verdict)}, transparent 70%)`,
-            }}
-          />
           <div className="relative">
             <span className="inline-flex items-center rounded-full border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
               {t("debrief")}

@@ -498,7 +498,6 @@ export function Sparkline({
   const line = pts
     .map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`)
     .join(" ");
-  const id = `sp${Math.abs(data.reduce((a, v, i) => a + v * (i + 1), 0)).toString(36)}`;
   return (
     <svg
       width={width}
@@ -506,15 +505,10 @@ export function Sparkline({
       viewBox={`0 0 ${width} ${height}`}
       className="shrink-0 overflow-visible"
     >
-      <defs>
-        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor={color} stopOpacity="0.25" />
-          <stop offset="1" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
       <path
         d={`${line} L${width},${height} L0,${height} Z`}
-        fill={`url(#${id})`}
+        fill={color}
+        fillOpacity={0.12}
       />
       <path
         d={line}

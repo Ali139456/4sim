@@ -144,13 +144,9 @@ body {
   box-shadow: none;
 }
 
-/* Faint glow behind the page header, like a spotlight */
+/* Page header: plain (no glow). */
 .page-glow {
-  background: radial-gradient(
-    600px 220px at 30% 0%,
-    color-mix(in srgb, var(--brand) 9%, transparent),
-    transparent 70%
-  );
+  background: none;
 }
 
 /* React Flow in dark mode */
