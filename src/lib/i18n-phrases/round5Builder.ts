@@ -82,6 +82,13 @@ export const round5Builder: PhraseGroup = {
       "Käännöksen julkaiseminen vaatii äidinkielisen puhujan tarkistuksen.",
     'Translated copy: tick "Reviewed by a native speaker" before you publish it.':
       'Käännetty kopio: rastita "Äidinkielinen puhuja on tarkistanut" ennen kuin julkaiset sen.',
+    // Builder mini-map and block search (task 14)
+    "Find a block ({n})…": "Etsi lohko ({n})…",
+    "Find a block by its title or text":
+      "Etsi lohkoa sen otsikon tai tekstin perusteella",
+    "Matching blocks": "Löytyneet lohkot",
+    "No block matches.": "Yhtään lohkoa ei löytynyt.",
+    "Mini-map of the scenario": "Skenaarion pienoiskartta",
   },
   el: {
     'Ending "{title}" cannot be reached on any route.':
@@ -159,6 +166,12 @@ export const round5Builder: PhraseGroup = {
       "Η δημοσίευση μιας μετάφρασης απαιτεί έλεγχο από φυσικό ομιλητή.",
     'Translated copy: tick "Reviewed by a native speaker" before you publish it.':
       'Μεταφρασμένο αντίγραφο: επιλέξτε "Ελέγχθηκε από φυσικό ομιλητή" πριν το δημοσιεύσετε.',
+    "Find a block ({n})…": "Αναζήτηση μπλοκ ({n})…",
+    "Find a block by its title or text":
+      "Αναζητήστε ένα μπλοκ με βάση τον τίτλο ή το κείμενό του",
+    "Matching blocks": "Μπλοκ που ταιριάζουν",
+    "No block matches.": "Κανένα μπλοκ δεν ταιριάζει.",
+    "Mini-map of the scenario": "Μικρός χάρτης του σεναρίου",
   },
   it: {
     'Ending "{title}" cannot be reached on any route.':
@@ -237,6 +250,11 @@ export const round5Builder: PhraseGroup = {
       "Per pubblicare una traduzione serve il controllo di un madrelingua.",
     'Translated copy: tick "Reviewed by a native speaker" before you publish it.':
       'Copia tradotta: spunta "Rivisto da un madrelingua" prima di pubblicarla.',
+    "Find a block ({n})…": "Cerca un blocco ({n})…",
+    "Find a block by its title or text": "Cerca un blocco per titolo o testo",
+    "Matching blocks": "Blocchi trovati",
+    "No block matches.": "Nessun blocco corrisponde.",
+    "Mini-map of the scenario": "Mini-mappa dello scenario",
   },
   sr: {
     'Ending "{title}" cannot be reached on any route.':
@@ -314,6 +332,11 @@ export const round5Builder: PhraseGroup = {
       "Za objavljivanje prevoda potrebna je provera izvornog govornika.",
     'Translated copy: tick "Reviewed by a native speaker" before you publish it.':
       'Prevedena kopija: označite "Proverio izvorni govornik" pre nego što je objavite.',
+    "Find a block ({n})…": "Pronađite blok ({n})…",
+    "Find a block by its title or text": "Pronađite blok po naslovu ili tekstu",
+    "Matching blocks": "Pronađeni blokovi",
+    "No block matches.": "Nijedan blok ne odgovara.",
+    "Mini-map of the scenario": "Mini-mapa scenarija",
   },
   pt: {
     'Ending "{title}" cannot be reached on any route.':
@@ -393,5 +416,11 @@ export const round5Builder: PhraseGroup = {
       "Para publicar uma tradução é necessária a revisão de um falante nativo.",
     'Translated copy: tick "Reviewed by a native speaker" before you publish it.':
       'Cópia traduzida: assinale "Revisto por um falante nativo" antes de a publicar.',
+    "Find a block ({n})…": "Procurar um bloco ({n})…",
+    "Find a block by its title or text":
+      "Procurar um bloco pelo título ou pelo texto",
+    "Matching blocks": "Blocos encontrados",
+    "No block matches.": "Nenhum bloco corresponde.",
+    "Mini-map of the scenario": "Minimapa do cenário",
   },
 };

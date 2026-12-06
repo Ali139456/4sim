@@ -68,6 +68,7 @@ import { OutlineTab } from "@/components/builder/OutlineTab";
 import { LevelsTab } from "@/components/builder/LevelsTab";
 import { useCoEditing } from "@/lib/presence";
 import { confirmDialog } from "@/components/Dialogs";
+import { searchBlocks } from "@/lib/blockSearch";
 
 type Tab =
   "flow" | "outline" | "cast" | "scoring" | "levels" | "research" | "details";
@@ -539,17 +540,16 @@ function Canvas({
   const [query, setQuery] = useState("");
   const [hiddenPhases, setHiddenPhases] = useState<Set<string>>(new Set());
   const phases = useMemo(() => phasesOf(scenario), [scenario]);
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return scenario.nodes
-      .filter((n) =>
-        `${n.data.title ?? ""} ${n.data.phase ?? ""} ${n.id}`
-          .toLowerCase()
-          .includes(q),
-      )
-      .slice(0, 8);
-  }, [query, scenario.nodes]);
+  const t = useT();
+  const agents = useStore((s) => s.agents);
+  // Round 5 task 14: search titles and the blocks' text.
+  const matches = useMemo(
+    () =>
+      searchBlocks(scenario, query, {
+        nameOf: (id) => agents.find((a) => a.id === id)?.name,
+      }),
+    [query, scenario, agents],
+  );
   const jumpTo = (b: Block) => {
     if (b.data.phase && hiddenPhases.has(b.data.phase.trim()))
       setHiddenPhases(
@@ -793,7 +793,7 @@ function Canvas({
           position="bottom-left"
           pannable
           zoomable
-          ariaLabel="Mini-map of the scenario"
+          ariaLabel={t("Mini-map of the scenario")}
           nodeColor={(n) => {
             const b = (n.data as BlockNode["data"]).block;
             return (
@@ -818,39 +818,48 @@ function Canvas({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && matches[0]) jumpTo(matches[0]);
+              if (e.key === "Enter" && matches[0]) jumpTo(matches[0].block);
               if (e.key === "Escape") setQuery("");
             }}
-            placeholder={`Find a block (${scenario.nodes.length})…`}
-            aria-label="Find a block by title"
+            placeholder={t("Find a block ({n})…", {
+              n: scenario.nodes.length,
+            })}
+            aria-label={t("Find a block by its title or text")}
             className="h-9 w-full rounded-xl border border-line bg-surface/95 pr-3 pl-8 text-[13px] shadow-sm backdrop-blur focus:border-brand focus:outline-none"
           />
           {query.trim() && (
             <ul
               className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-lg"
               role="listbox"
-              aria-label="Matching blocks"
+              aria-label={t("Matching blocks")}
             >
               {matches.length === 0 && (
                 <li className="px-3 py-2 text-[12.5px] text-muted">
-                  No block matches.
+                  {t("No block matches.")}
                 </li>
               )}
-              {matches.map((b) => (
+              {matches.map(({ block: b, snippet }) => (
                 <li key={b.id}>
                   <button
                     onClick={() => jumpTo(b)}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] hover:bg-subtle"
+                    className="flex w-full items-start gap-2 px-3 py-2 text-left text-[12.5px] hover:bg-subtle"
                     role="option"
                     aria-selected={false}
                   >
                     <span
-                      className="h-2 w-2 shrink-0 rounded-full"
+                      className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
                       style={{ background: BLOCK_META[b.type].color }}
                       aria-hidden
                     />
-                    <span className="min-w-0 flex-1 truncate">
-                      {b.data.title || BLOCK_META[b.type].label}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">
+                        {b.data.title || BLOCK_META[b.type].label}
+                      </span>
+                      {snippet && (
+                        <span className="block truncate text-[11.5px] text-muted">
+                          {snippet}
+                        </span>
+                      )}
                     </span>
                     <span className="shrink-0 text-[11px] text-muted">
                       {BLOCK_META[b.type].label}
