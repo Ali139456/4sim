@@ -215,7 +215,7 @@ export interface Competency {
 
 export type ScenarioStatus = "draft" | "published";
 export type Category =
-  "Safety" | "Quality" | "Lean" | "Human factors" | "Ergonomics";
+  "Safety" | "Health" | "Quality" | "Lean" | "Human factors" | "Ergonomics";
 export type Art =
   "line" | "warehouse" | "cobot" | "mezzanine" | "lab" | "packing";
 
@@ -310,6 +310,8 @@ export interface Indicator {
 
 export interface Scenario {
   id: string;
+  /** Set on the shipped demo simulations (see demoPacks); older stored copies lack it. */
+  demoRev?: number;
   title: string;
   summary: string;
   briefing: string;

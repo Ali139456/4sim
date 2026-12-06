@@ -480,6 +480,7 @@ export function ScoringTab({ scenario }: { scenario: Scenario }) {
 // --------------------------------------------------------------- Details
 const CATS: Category[] = [
   "Safety",
+  "Health",
   "Quality",
   "Lean",
   "Human factors",

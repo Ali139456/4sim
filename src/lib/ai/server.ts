@@ -755,6 +755,7 @@ const DraftSchema = z.object({
   briefing: z.string(),
   category: z.enum([
     "Safety",
+    "Health",
     "Quality",
     "Lean",
     "Human factors",

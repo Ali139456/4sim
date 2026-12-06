@@ -95,6 +95,7 @@ const NAV: Record<Role, NavItem[]> = {
 
 export const CATEGORY_DOT: Record<Category, string> = {
   Safety: "#10b981",
+  Health: "#14b8a6",
   Quality: "#8b5cf6",
   Lean: "#6366f1",
   "Human factors": "#f59e0b",

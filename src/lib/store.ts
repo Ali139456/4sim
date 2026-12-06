@@ -35,6 +35,7 @@ import {
   seedScenarios,
 } from "./seed";
 import { migrateScenario } from "./migrations";
+import { mergeDemoPacks } from "./demoPacks";
 import { applyVersioning, type ImportPlan } from "./scenarioIo";
 import { setGradingConfig } from "./engine";
 import { setFormatLang } from "./format";
@@ -501,13 +502,17 @@ export const useStore = create<State>()(
         set({ competencies: get().competencies.filter((x) => x.id !== id) }),
 
       hydrateFromRemote: (data) =>
-        set((s) => ({
-          ...s,
-          ...data,
-          ...(data.scenarios
-            ? { scenarios: applyContentFixes(data.scenarios) }
-            : {}),
-        })),
+        set((s) => {
+          const next = {
+            ...s,
+            ...data,
+            ...(data.scenarios
+              ? { scenarios: applyContentFixes(data.scenarios) }
+              : {}),
+          };
+          // The shared library always has the demo simulations; the sync then uploads any it added.
+          return mergeDemoPacks(next);
+        }),
       resetDemo: () =>
         set({
           scenarios: applyContentFixes(seedScenarios),
@@ -521,13 +526,13 @@ export const useStore = create<State>()(
     {
       name: "4sim-store-v1",
       storage: createJSONStorage(() => localStorage),
-      version: 7,
+      version: 8,
       onRehydrateStorage: () => (state) => {
         setGradingConfig(state?.grading);
         if (state?.lang) setFormatLang(state.lang);
       },
-      migrate: (persisted) => {
-        const s = { ...(persisted as Partial<State>) };
+      migrate: (persisted, from) => {
+        let s = { ...(persisted as Partial<State>) };
         if (!s.grading) s.grading = DEFAULT_GRADING;
         if (!s.users) s.users = [];
         if (!s.media) s.media = [];
@@ -538,6 +543,20 @@ export const useStore = create<State>()(
         if (s.scenarios) s.scenarios = applyContentFixes(s.scenarios);
         if (!s.factors?.length) s.factors = seedFactors;
         if (!s.competencies?.length) s.competencies = seedCompetencies;
+        if (from < 8 && s.scenarios && s.agents && s.knowledge) {
+          // v8: built-in content this browser has never seen is added (nothing the user made is
+          // touched), and older copies of the four demo simulations are replaced.
+          const add = <X extends { id: string }>(list: X[], seed: X[]) => [
+            ...list,
+            ...seed.filter((x) => !list.some((y) => y.id === x.id)),
+          ];
+          s = mergeDemoPacks({
+            ...s,
+            scenarios: add(s.scenarios, applyContentFixes(seedScenarios)),
+            agents: add(s.agents, seedAgents),
+            knowledge: add(s.knowledge, seedKnowledge),
+          });
+        }
         return s as State;
       },
     },

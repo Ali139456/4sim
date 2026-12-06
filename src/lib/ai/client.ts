@@ -516,7 +516,9 @@ function offlineDraft(
         ? "Lean"
         : /ergonom|back|lift/.test(text)
           ? "Ergonomics"
-          : "Safety";
+          : /health|noise|dust|hearing|wellbeing|well-being/.test(text)
+            ? "Health"
+            : "Safety";
   const lead = category === "Quality" ? pick("quality") : pick("line manager");
   const second = category === "Quality" ? pick("planner") : pick("operator");
   const expert = category === "Quality" ? pick("line manager") : pick("safety");

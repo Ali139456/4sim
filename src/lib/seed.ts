@@ -1,9 +1,10 @@
 import type { Agent, Block, Competency, Factor, KnowledgeDoc, Link, Scenario, TestItem } from "./types";
+import { DEMO_PACKS } from "./demoPacks";
 
 const T = "2026-12-01T09:00:00.000Z";
 
 // ---------------------------------------------------------------- agents
-export const seedAgents: Agent[] = [
+const baseAgents: Agent[] = [
   {
     id: "ag-jari",
     name: "Jari Koskinen",
@@ -116,7 +117,7 @@ export const seedAgents: Agent[] = [
 ];
 
 // ------------------------------------------------------------- knowledge
-export const seedKnowledge: KnowledgeDoc[] = [
+const baseKnowledge: KnowledgeDoc[] = [
   {
     id: "kb-loto",
     title: "SOP-LOTO-03 Lockout / Tagout, packaging lines",
@@ -446,7 +447,7 @@ function draft(id: string, title: string, summary: string, category: Scenario["c
   };
 }
 
-export const seedScenarios: Scenario[] = [
+const baseScenarios: Scenario[] = [
   {
     id: "sc-line3",
     title: "Pressure at Line 3",
@@ -689,3 +690,8 @@ export function applyContentFixes(scenarios: Scenario[]): Scenario[] {
   });
   return changed ? out : scenarios;
 }
+
+// The four permanent demo simulations (Health, Safety, Quality, Lean) with their characters and documents.
+export const seedScenarios: Scenario[] = [...baseScenarios, ...DEMO_PACKS.map((p) => p.scenario)];
+export const seedAgents: Agent[] = [...baseAgents, ...DEMO_PACKS.flatMap((p) => p.agents)];
+export const seedKnowledge: KnowledgeDoc[] = [...baseKnowledge, ...DEMO_PACKS.flatMap((p) => p.knowledge)];

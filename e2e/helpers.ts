@@ -2,8 +2,14 @@ import { expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const FIXTURE = join(__dirname, "..", "4SiM_scenario_8D_cracked_brackets.json");
-export const SCENARIO_ID = "sc-8d-brackets";
+export const FIXTURE = join(
+  __dirname,
+  "..",
+  "4SiM_scenario_8D_cracked_brackets.json",
+);
+/** The fixture's ID is also a built-in demo simulation, so the imported copy gets a new ID. */
+let importedId = "";
+export const scenarioId = () => importedId;
 
 type Role = "educator" | "learner" | "researcher" | "admin";
 
@@ -20,10 +26,13 @@ export async function signIn(page: Page, role: Role) {
 
 /** The app's own first-run notice for the demo account in this throwaway test browser. */
 export async function acceptConsent(page: Page, research = true) {
-  const notice = page.getByText("I have read this notice and agree to use 4SiM as described.");
+  const notice = page.getByText(
+    "I have read this notice and agree to use 4SiM as described.",
+  );
   if (!(await notice.isVisible({ timeout: 5000 }).catch(() => false))) return;
   await notice.click();
-  if (research) await page.getByText(/My results may be used, under a code/).click();
+  if (research)
+    await page.getByText(/My results may be used, under a code/).click();
   await page.getByRole("button", { name: "Agree and continue" }).click();
   await expect(notice).toBeHidden();
 }
@@ -47,7 +56,9 @@ export async function importAndPublish(page: Page) {
   await page.getByLabel("Scenario file to import").setInputFiles(FIXTURE);
   await expect(page.getByRole("dialog")).toContainText("48 blocks");
   await page.getByRole("button", { name: "Import as draft" }).click();
-  await page.waitForURL(new RegExp(`/app/builder/${SCENARIO_ID}`));
+  await page.waitForURL(/\/app\/builder\/sc-[\w-]+$/);
+  importedId = page.url().split("/").pop()!;
+  expect(importedId).not.toBe("sc-8d-brackets");
   // The fixture's characters have no Test Bench results yet, so publishing asks to go ahead anyway (PRD A32).
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   const confirm = page.getByRole("dialog", { name: "Publish anyway?" });
@@ -57,7 +68,8 @@ export async function importAndPublish(page: Page) {
 }
 
 type TestItem = { question: string; options: string[]; correct: number };
-const TEST_ITEMS: TestItem[] = JSON.parse(readFileSync(FIXTURE, "utf-8")).scenario.testItems;
+const TEST_ITEMS: TestItem[] = JSON.parse(readFileSync(FIXTURE, "utf-8"))
+  .scenario.testItems;
 
 /** Answer every question in a multiple-choice check: the first option shown, or the right one. */
 export async function answerAll(page: Page, right = false) {
@@ -66,22 +78,32 @@ export async function answerAll(page: Page, right = false) {
       await fs.locator("input[type=radio]").first().check();
       continue;
     }
-    const legend = (await fs.locator("legend").innerText()).replace(/^\d+\.\s*/, "").trim();
+    const legend = (await fs.locator("legend").innerText())
+      .replace(/^\d+\.\s*/, "")
+      .trim();
     const item = TEST_ITEMS.find((i) => i.question === legend);
     if (!item) throw new Error(`Unknown test question: ${legend}`);
-    await fs.locator("label", { hasText: item.options[item.correct] }).locator("input[type=radio]").check();
+    await fs
+      .locator("label", { hasText: item.options[item.correct] })
+      .locator("input[type=radio]")
+      .check();
   }
 }
 
-type Checkpoint = (label: "pre-test" | "player" | "questionnaire" | "debrief") => Promise<void>;
+type Checkpoint = (
+  label: "pre-test" | "player" | "questionnaire" | "debrief",
+) => Promise<void>;
 
 /**
  * Learner: play the 8D fixture from the pre-test to the debrief (scripted mode).
  * Chats with a character before answering the third written question.
  * `check` runs at each screen worth inspecting (used for the accessibility scan).
  */
-export async function playThrough(page: Page, check: Checkpoint = async () => {}) {
-  await page.goto(`/app/play/${SCENARIO_ID}`);
+export async function playThrough(
+  page: Page,
+  check: Checkpoint = async () => {},
+) {
+  await page.goto(`/app/play/${scenarioId()}`);
   await page.getByRole("button", { name: /Start simulation/ }).click();
 
   await expect(page.getByText("Before you start: a short check")).toBeVisible();
@@ -105,13 +127,22 @@ export async function playThrough(page: Page, check: Checkpoint = async () => {}
         const msg = page.getByRole("textbox", { name: /^Message to / });
         await msg.fill("What did the lab find on the cracked brackets?");
         await page.getByRole("button", { name: "Send message" }).click();
-        await expect(page.getByText("What did the lab find on the cracked brackets?").first()).toBeVisible();
+        await expect(
+          page
+            .getByText("What did the lab find on the cracked brackets?")
+            .first(),
+        ).toBeVisible();
         await expect(msg).toBeEnabled();
         chatted = true;
       }
-      await answerBox.fill(`Answer ${questions}: contain suspect stock, check bake-out after plating, prove the root cause with lab data and verify the fix.`);
+      await answerBox.fill(
+        `Answer ${questions}: contain suspect stock, check bake-out after plating, prove the root cause with lab data and verify the fix.`,
+      );
       await page.getByRole("button", { name: "Submit answer" }).first().click();
-      await page.getByRole("dialog").getByRole("button", { name: "Submit answer" }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Submit answer" })
+        .click();
       await expect(answerBox).toBeHidden();
     } else if (await option.isVisible().catch(() => false)) {
       decisions++;
@@ -127,16 +158,30 @@ export async function playThrough(page: Page, check: Checkpoint = async () => {}
   expect(decisions).toBeGreaterThan(0);
 
   await expect(reflection).toBeVisible();
-  for (const box of await page.locator("textarea").all()) await box.fill("I contained first, then proved the cause with data before fixing it.");
+  for (const box of await page.locator("textarea").all())
+    await box.fill(
+      "I contained first, then proved the cause with data before fixing it.",
+    );
   await page.getByRole("button", { name: /^Continue/ }).click();
 
   await expect(page.getByText("The same check again")).toBeVisible();
   await check("questionnaire");
   for (let pageNo = 0; pageNo < 8; pageNo++) {
-    if (await page.locator("fieldset").first().isVisible().catch(() => false)) await answerAll(page, true);
-    for (const slider of await page.locator("input[type=range]").all()) await slider.click();
-    for (const group of await page.getByRole("radiogroup").all()) await group.getByRole("radio").nth(2).click();
-    const finish = page.getByRole("button", { name: /Finish and see my result/ });
+    if (
+      await page
+        .locator("fieldset")
+        .first()
+        .isVisible()
+        .catch(() => false)
+    )
+      await answerAll(page, true);
+    for (const slider of await page.locator("input[type=range]").all())
+      await slider.click();
+    for (const group of await page.getByRole("radiogroup").all())
+      await group.getByRole("radio").nth(2).click();
+    const finish = page.getByRole("button", {
+      name: /Finish and see my result/,
+    });
     if (await finish.isVisible().catch(() => false)) {
       await finish.click();
       break;
@@ -155,7 +200,7 @@ export async function assignToLearner(page: Page) {
   await page.goto("/app/classes");
   await page.getByRole("button", { name: "Create a class" }).click();
   await page.getByRole("button", { name: /\+ Elias Nieminen/ }).click();
-  await page.getByLabel("Simulation to assign").selectOption(SCENARIO_ID);
+  await page.getByLabel("Simulation to assign").selectOption(scenarioId());
   await page.getByRole("button", { name: "Assign", exact: true }).click();
   await expect(page.getByText(/Assigned simulations \(1\)/)).toBeVisible();
 }
@@ -166,7 +211,9 @@ export async function assignToLearner(page: Page) {
  * returns a fixed "Met" mark. Everything else in the app runs for real.
  */
 export async function stubAssessor(page: Page) {
-  await page.route("**/api/ai/status", (r) => r.fulfill({ json: { configured: true, model: "test-assessor" } }));
+  await page.route("**/api/ai/status", (r) =>
+    r.fulfill({ json: { configured: true, model: "test-assessor" } }),
+  );
   await page.route("**/api/ai/assess", (r) =>
     r.fulfill({
       json: {
@@ -182,17 +229,28 @@ export async function stubAssessor(page: Page) {
   );
 }
 
-export const OVERRIDE_REASON = "The answer names no verification of the bake-out fix.";
+export const OVERRIDE_REASON =
+  "The answer names no verification of the bake-out fix.";
 
 /** Educator: let the (stubbed) AI mark the answers, accept them, override the first with a reason, approve. */
 export async function reviewAndApprove(page: Page, runId: string) {
   await page.goto(`/app/results/${runId}`);
-  const retry = page.getByRole("button", { name: /AI check of written answers is off/ });
-  if (await retry.isVisible({ timeout: 3000 }).catch(() => false)) await retry.click();
-  await page.getByRole("button", { name: /Accept all AI marks \(\d+\)/ }).click();
-  await page.getByRole("button", { name: "Not met", exact: true }).first().click();
+  const retry = page.getByRole("button", {
+    name: /AI check of written answers is off/,
+  });
+  if (await retry.isVisible({ timeout: 3000 }).catch(() => false))
+    await retry.click();
+  await page
+    .getByRole("button", { name: /Accept all AI marks \(\d+\)/ })
+    .click();
+  await page
+    .getByRole("button", { name: "Not met", exact: true })
+    .first()
+    .click();
   await page.locator("#override-reason").fill(OVERRIDE_REASON);
   await page.getByRole("button", { name: "Save mark" }).click();
-  await page.getByRole("button", { name: "Approve and release to learner" }).click();
+  await page
+    .getByRole("button", { name: "Approve and release to learner" })
+    .click();
   await expect(page.getByText("Approved by trainer")).toBeVisible();
 }

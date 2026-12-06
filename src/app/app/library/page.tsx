@@ -48,6 +48,7 @@ import { confirmDialog } from "@/components/Dialogs";
 const CATS: (Category | "All")[] = [
   "All",
   "Safety",
+  "Health",
   "Quality",
   "Lean",
   "Human factors",
