@@ -1,12 +1,15 @@
 import type { Competency, Role, Run, Scenario } from "./types";
 import { runRecords } from "./researchExport";
 
-/** How each role is labelled and coloured across the app. */
-export const ROLE_META: Record<Role, { label: string; color: string; view: string }> = {
-  educator: { label: "Educator", color: "#4a4ad6", view: "Educator workspace" },
-  learner: { label: "Learner", color: "#047857", view: "Learner workspace" },
-  researcher: { label: "Researcher", color: "#7c3aed", view: "Research workspace" },
-  admin: { label: "Admin", color: "#b45309", view: "Admin console" },
+/**
+ * How each role is labelled and coloured across the app. `color` is for text and tints and
+ * follows the theme (see globals.css); `solid` is a fill that keeps white text readable.
+ */
+export const ROLE_META: Record<Role, { label: string; color: string; solid: string; view: string }> = {
+  educator: { label: "Educator", color: "var(--role-educator)", solid: "#4a4ad6", view: "Educator workspace" },
+  learner: { label: "Learner", color: "var(--role-learner)", solid: "#047857", view: "Learner workspace" },
+  researcher: { label: "Researcher", color: "var(--role-researcher)", solid: "#7c3aed", view: "Research workspace" },
+  admin: { label: "Admin", color: "var(--role-admin)", solid: "#b45309", view: "Admin console" },
 };
 
 /** Built-in demo accounts. They sign in locally and never touch Supabase. */

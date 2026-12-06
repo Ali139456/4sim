@@ -3,6 +3,13 @@ import type { PhraseGroup } from "./types";
 
 export const player: PhraseGroup = {
   fi: {
+    // Simulation intro
+    "Ready when you are": "Valmiina, kun sinä olet",
+    "Minutes": "Minuuttia",
+    "Written answers": "Kirjalliset vastaukset",
+    "Ask any of them for facts before you decide.": "Kysy keneltä tahansa heistä tietoja ennen kuin päätät.",
+    "Briefing": "Tilannekuvaus",
+    "Trainer review": "Kouluttajan tarkistus",
     "This simulation was not found.": "Simulaatiota ei löytynyt.",
     "Back to the library": "Takaisin kirjastoon",
     "{n} min": "{n} min",
@@ -158,6 +165,13 @@ export const player: PhraseGroup = {
     "What will you use at work from this simulation?": "Mitä tästä simulaatiosta aiot käyttää työssäsi?",
   },
   el: {
+    // Simulation intro
+    "Ready when you are": "Έτοιμοι όταν είστε κι εσείς",
+    "Minutes": "Λεπτά",
+    "Written answers": "Γραπτές απαντήσεις",
+    "Ask any of them for facts before you decide.": "Ρωτήστε οποιονδήποτε από αυτούς για στοιχεία πριν αποφασίσετε.",
+    "Briefing": "Ενημέρωση",
+    "Trainer review": "Έλεγχος από εκπαιδευτή",
     "This simulation was not found.": "Η προσομοίωση δεν βρέθηκε.",
     "Back to the library": "Επιστροφή στη βιβλιοθήκη",
     "{n} min": "{n} λεπτά",
@@ -312,6 +326,13 @@ export const player: PhraseGroup = {
     "What will you use at work from this simulation?": "Τι από αυτή την προσομοίωση θα χρησιμοποιήσετε στη δουλειά σας;",
   },
   it: {
+    // Simulation intro
+    "Ready when you are": "Pronti quando lo sei tu",
+    "Minutes": "Minuti",
+    "Written answers": "Risposte scritte",
+    "Ask any of them for facts before you decide.": "Chiedi a chiunque di loro i fatti prima di decidere.",
+    "Briefing": "Briefing",
+    "Trainer review": "Revisione del formatore",
     "This simulation was not found.": "Simulazione non trovata.",
     "Back to the library": "Torna alla libreria",
     "{n} min": "{n} min",
@@ -467,6 +488,13 @@ export const player: PhraseGroup = {
     "What will you use at work from this simulation?": "Cosa userai al lavoro di questa simulazione?",
   },
   sr: {
+    // Simulation intro
+    "Ready when you are": "Spremni kad i vi budete",
+    "Minutes": "Minuta",
+    "Written answers": "Pisani odgovori",
+    "Ask any of them for facts before you decide.": "Pitajte bilo koga od njih za činjenice pre nego što odlučite.",
+    "Briefing": "Uvod",
+    "Trainer review": "Pregled trenera",
     "This simulation was not found.": "Simulacija nije pronađena.",
     "Back to the library": "Nazad u biblioteku",
     "{n} min": "{n} min",

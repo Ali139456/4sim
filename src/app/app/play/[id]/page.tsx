@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Mic, MicOff, RotateCcw, Send, Sparkles, Volume2, VolumeX } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, GitBranch, Mic, MicOff, PenLine, RotateCcw, Send, ShieldCheck, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { playable } from "@/lib/scenarioIo";
 import { useT, type T } from "@/lib/i18n";
@@ -349,89 +349,184 @@ function Room({ scenario }: { scenario: Scenario }) {
 
   // ------------------------------------------------------------ briefing
   if (!run) {
+    const nDecisions = scenario.nodes.filter((n) => n.type === "decision").length;
+    const nQuestions = scenario.nodes.filter((n) => n.type === "question").length;
+    const startNow = () => (askPre ? setPreTest(true) : start());
     return (
       <div className="h-full overflow-y-auto bg-bg">
-        <div className="relative h-64">
+        {/* Hero: cover art fading into the page, title on top of it */}
+        <div className="relative h-[300px] sm:h-[340px]">
           <Cover art={scenario.art} image={scenario.image} w={1800} className="absolute inset-0 h-full w-full" />
-          <div className="absolute inset-0 bg-black/10" />
-          <Link href="/app/library" className="absolute top-4 left-4 flex items-center gap-1.5 rounded-lg bg-black/40 px-3 py-1.5 text-[13px] text-white backdrop-blur">
+          <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/20 to-bg" />
+          <Link
+            href="/app/library"
+            className="absolute top-4 left-4 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-3.5 py-1.5 text-[13px] text-white backdrop-blur-md transition hover:bg-black/55"
+          >
             <ArrowLeft size={15} /> {t("library")}
           </Link>
-        </div>
-        <div className="relative mx-auto max-w-3xl px-4 pt-6 pb-16 sm:px-6">
-          <div className="flex flex-wrap gap-2">
-            <Badge className="bg-surface shadow-sm">{scenario.category}</Badge>
-            <Badge className="bg-surface shadow-sm">{t("{n} min", { n: scenario.minutes })}</Badge>
-            <Badge className="bg-surface shadow-sm">{t("Level {level}", { level: scenario.level })}</Badge>
-            {(test || session.role !== "learner") && <Badge tone="warn">{t("Play-test")}</Badge>}
+          <div className="absolute inset-x-0 bottom-0 mx-auto max-w-6xl px-4 pb-6 sm:px-8 lg:pr-[440px]">
+            <div className="flex flex-wrap gap-2">
+              {[scenario.category, t("{n} min", { n: scenario.minutes }), t("Level {level}", { level: scenario.level })].map((x) => (
+                <span key={x} className="rounded-full border border-white/20 bg-black/30 px-3 py-1 text-[12.5px] font-medium text-white backdrop-blur-md">
+                  {x}
+                </span>
+              ))}
+              {(test || session.role !== "learner") && (
+                <span className="rounded-full bg-amber-400/90 px-3 py-1 text-[12.5px] font-semibold text-black">{t("Play-test")}</span>
+              )}
+            </div>
+            <h1 className="mt-3 max-w-3xl text-[28px] leading-tight font-semibold tracking-tight text-ink sm:text-[40px]">{scenario.title}</h1>
           </div>
-          <h1 className="mt-3 text-[26px] font-semibold tracking-tight sm:text-[32px]">{scenario.title}</h1>
-          <Markdown text={scenario.briefing || scenario.summary} className="mt-3 text-[15.5px] leading-relaxed text-ink-2" />
+        </div>
 
-          <h2 className="mt-8 text-[13px] font-semibold uppercase tracking-wide text-muted">
-            {t.n(scenario.cast.length, "You'll talk to {n} AI character", "You'll talk to {n} AI characters")}
-          </h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {scenario.cast.map((c) => {
-              const a = agentOf(c.agentId);
-              if (!a) return null;
-              return (
-                <div key={c.agentId} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3.5">
-                  <Avatar agent={a} size={42} />
-                  <div className="min-w-0">
-                    <div className="text-[14px] font-medium">{a.name}</div>
-                    <div className="truncate text-[12.5px] text-muted">
-                      {a.title}
-                      {c.roleInScenario && ` · ${c.roleInScenario}`}
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-16 sm:px-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+          {/* Right column first on small screens: start card and cast */}
+          <aside className="relative z-10 space-y-5 lg:sticky lg:top-6 lg:order-2 lg:-mt-[264px] lg:self-start">
+            <div className="relative overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-lg">
+              <span aria-hidden className="pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-brand/25 blur-3xl" />
+              <span aria-hidden className="pointer-events-none absolute -bottom-20 -left-10 h-40 w-40 rounded-full bg-ai/20 blur-3xl" />
+              <div className="relative">
+                <div className="text-[11.5px] font-semibold tracking-[0.08em] text-brand uppercase">{t("Ready when you are")}</div>
+                <div className="mt-3 grid grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-subtle/50 text-center">
+                  {[
+                    [scenario.minutes, t("Minutes")],
+                    [nDecisions, t("Decisions")],
+                    [nQuestions, t("Written answers")],
+                  ].map(([v, l]) => (
+                    <div key={String(l)} className="px-2 py-2.5">
+                      <div className="text-[20px] leading-none font-semibold tabular-nums">{v}</div>
+                      <div className="mt-1 truncate text-[11.5px] text-muted">{l}</div>
                     </div>
+                  ))}
+                </div>
+                <div className="mt-4 space-y-2">
+                  {unfinished ? (
+                    <>
+                      <Button variant="primary" size="lg" className="w-full justify-center rounded-2xl" onClick={() => resume(unfinished)}>
+                        <RotateCcw size={16} /> {t("Resume where you left off")}
+                      </Button>
+                      <Button size="lg" className="w-full justify-center rounded-2xl" onClick={startNow} disabled={scenario.nodes.length < 2}>
+                        {t("Start over")}
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      className="group w-full justify-center rounded-2xl shadow-[0_10px_30px_-10px_var(--brand)]"
+                      onClick={startNow}
+                      disabled={scenario.nodes.length < 2}
+                    >
+                      {t("startSimulation")} <ArrowRight size={17} className="transition-transform group-hover:translate-x-0.5" />
+                    </Button>
+                  )}
+                </div>
+                <p className="mt-3 flex items-start gap-1.5 text-[12px] leading-snug text-muted">
+                  <Sparkles size={13} className="mt-0.5 shrink-0 text-ai" />
+                  {aiLive
+                    ? t("The characters are AI, not real people. Your decisions are scored by fixed rules; written answers are checked by AI and confirmed by your trainer.")
+                    : t("AI is offline: characters use scripted lines.")}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-3xl border border-line bg-surface p-5">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="text-[13px] font-semibold">{t.n(scenario.cast.length, "You'll talk to {n} AI character", "You'll talk to {n} AI characters")}</h2>
+              </div>
+              <p className="mt-0.5 text-[12px] text-muted">{t("Ask any of them for facts before you decide.")}</p>
+              <ol className="relative mt-4 space-y-1">
+                <span aria-hidden className="absolute top-5 bottom-5 left-[21px] w-px bg-gradient-to-b from-line-strong via-line to-transparent" />
+                {scenario.cast.map((c) => {
+                  const a = agentOf(c.agentId);
+                  if (!a) return null;
+                  return (
+                    <li key={c.agentId} className="group relative flex items-center gap-3 rounded-2xl p-1.5 transition-colors hover:bg-subtle/70">
+                      <span className="relative z-10 rounded-full" style={{ boxShadow: `0 0 0 3px var(--surface), 0 0 0 4.5px color-mix(in srgb, ${a.color} 55%, transparent)` }}>
+                        <Avatar agent={a} size={32} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-[13.5px] font-semibold">{a.name}</div>
+                        <div className="truncate text-[12px] text-muted">{a.title}</div>
+                        {c.roleInScenario && (
+                          <div className="mt-0.5 truncate text-[11.5px] font-medium" style={{ color: `color-mix(in srgb, ${a.color} 70%, var(--ink))` }}>
+                            {c.roleInScenario}
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </aside>
+
+          {/* Left: briefing, starting position, assessment */}
+          <div className="min-w-0 space-y-8 lg:order-1">
+            <section className="rounded-3xl border border-line bg-surface p-6 sm:p-7">
+              <div className="text-[11.5px] font-semibold tracking-[0.08em] text-muted uppercase">{t("Briefing")}</div>
+              <Markdown text={scenario.briefing || scenario.summary} className="mt-3 text-[15px] leading-relaxed text-ink-2" />
+            </section>
+
+            <section>
+              <h2 className="text-[11.5px] font-semibold tracking-[0.08em] text-muted uppercase">{t("Starting position")}</h2>
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {KPI_KEYS.map((k) => {
+                  const v = scenario.kpis[k];
+                  const color = `var(--kpi-${k})`;
+                  const C = 2 * Math.PI * 26;
+                  return (
+                    <div key={k} className="flex flex-col items-center rounded-3xl border border-line bg-surface px-3 py-4">
+                      <div className="relative h-[72px] w-[72px]">
+                        <svg viewBox="0 0 64 64" className="h-full w-full -rotate-90">
+                          <circle cx="32" cy="32" r="26" fill="none" stroke="var(--subtle)" strokeWidth="6" />
+                          <circle cx="32" cy="32" r="26" fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${(C * v) / 100} ${C}`} />
+                        </svg>
+                        <span className="absolute inset-0 flex items-center justify-center text-[18px] font-semibold tabular-nums">{v}</span>
+                      </div>
+                      <div className="mt-2 flex items-center gap-1.5 text-[13px] font-medium">
+                        <span className="h-2 w-2 rounded-full" style={{ background: color }} />
+                        {t(k)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section>
+              <h2 className="text-[11.5px] font-semibold tracking-[0.08em] text-muted uppercase">{t("What will be assessed")}</h2>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-3xl border border-line bg-surface p-5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                    <GitBranch size={17} />
+                  </span>
+                  <div className="mt-3 text-[14px] leading-snug text-ink-2">
+                    <Bold text={t("Your **decisions** ({n}) and how they move production, quality, safety and morale.", { n: nDecisions })} />
+                  </div>
+                  <div className="mt-2 flex items-start gap-1.5 text-[12px] text-warn">
+                    <AlertTriangle size={13} className="mt-px shrink-0" /> {t("A choice that breaks a safety-critical rule caps the score at 45.")}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-
-          <h2 className="mt-8 text-[13px] font-semibold uppercase tracking-wide text-muted">{t("Starting position")}</h2>
-          <div className="mt-3 grid grid-cols-2 gap-4 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-4">
-            {KPI_KEYS.map((k) => (
-              <KpiMeter key={k} kpi={k} label={t(k)} value={scenario.kpis[k]} />
-            ))}
-          </div>
-
-          <h2 className="mt-8 text-[13px] font-semibold uppercase tracking-wide text-muted">{t("What will be assessed")}</h2>
-          <ul className="mt-3 space-y-1.5 rounded-2xl border border-line bg-surface p-5 text-[14px] text-ink-2">
-            <li>
-              <Bold text={t("Your **decisions** ({n}) and how they move production, quality, safety and morale.", { n: scenario.nodes.filter((n) => n.type === "decision").length })} />{" "}
-              {t("A choice that breaks a safety-critical rule caps the score at 45.")}
-            </li>
-            {scenario.nodes.some((n) => n.type === "question") && (
-              <li>
-                <Bold text={t("Your **written answers** ({n}), checked against what a strong answer contains.", { n: scenario.nodes.filter((n) => n.type === "question").length })} />
-              </li>
-            )}
-            <li>{t("A trainer reviews every result before it counts.")}</li>
-          </ul>
-
-          <div className="mt-8 flex flex-wrap items-center gap-4">
-            {unfinished ? (
-              <>
-                <Button variant="primary" size="lg" onClick={() => resume(unfinished)}>
-                  <RotateCcw size={16} /> {t("Resume where you left off")}
-                </Button>
-                <Button size="lg" onClick={() => (askPre ? setPreTest(true) : start())} disabled={scenario.nodes.length < 2}>
-                  {t("Start over")}
-                </Button>
-              </>
-            ) : (
-              <Button variant="primary" size="lg" onClick={() => (askPre ? setPreTest(true) : start())} disabled={scenario.nodes.length < 2}>
-                {t("startSimulation")} <ArrowRight size={17} />
-              </Button>
-            )}
-            <span className="flex items-center gap-1.5 text-[13px] text-muted">
-              <Sparkles size={14} className="text-ai" />
-              {aiLive
-                ? t("The characters are AI, not real people. Your decisions are scored by fixed rules; written answers are checked by AI and confirmed by your trainer.")
-                : t("AI is offline: characters use scripted lines.")}
-            </span>
+                {nQuestions > 0 && (
+                  <div className="rounded-3xl border border-line bg-surface p-5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ai-soft text-ai">
+                      <PenLine size={17} />
+                    </span>
+                    <div className="mt-3 text-[14px] leading-snug text-ink-2">
+                      <Bold text={t("Your **written answers** ({n}), checked against what a strong answer contains.", { n: nQuestions })} />
+                    </div>
+                  </div>
+                )}
+                <div className="rounded-3xl border border-line bg-surface p-5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ok-soft text-ok">
+                    <ShieldCheck size={17} />
+                  </span>
+                  <div className="mt-3 text-[14px] leading-snug font-semibold">{t("Trainer review")}</div>
+                  <div className="mt-1 text-[13px] text-ink-2">{t("A trainer reviews every result before it counts.")}</div>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
       </div>

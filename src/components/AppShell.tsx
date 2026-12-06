@@ -384,7 +384,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
             </button>
             <div className="ml-0.5 flex items-center gap-1.5 border-l border-line pl-2 sm:ml-1.5 sm:gap-2.5 sm:pl-3">
-              <span className="relative hidden h-8 w-8 items-center sm:flex justify-center rounded-full text-[11.5px] font-semibold text-white" style={{ background: meta.color }}>
+              <span className="relative hidden h-8 w-8 items-center sm:flex justify-center rounded-full text-[11.5px] font-semibold text-white" style={{ background: meta.solid }}>
                 {initials}
                 <span className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-bg" />
               </span>

@@ -169,6 +169,58 @@ body {
   scrollbar-color: var(--line-strong) transparent;
 }
 
+/* Role colours for text and tints: deep in light mode, bright in dark mode (contrast). */
+:root {
+  --role-educator: #4a4ad6;
+  --role-learner: #047857;
+  --role-researcher: #7c3aed;
+  --role-admin: #b45309;
+}
+.dark {
+  --role-educator: #9d9dfb;
+  --role-learner: #34d399;
+  --role-researcher: #b79cfb;
+  --role-admin: #fbbf24;
+}
+
+/* Dropdowns: our own chevron on a soft rounded chip instead of the browser's arrow.
+   The chip lights up in the brand colour on hover and focus. */
+:root {
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1' y='1' width='22' height='22' rx='7' fill='%23f0f0f4'/%3E%3Cpath d='M8 10.25l4 4 4-4' fill='none' stroke='%2352525b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --select-arrow-hot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1' y='1' width='22' height='22' rx='7' fill='%23ececfe'/%3E%3Cpath d='M8 10.25l4 4 4-4' fill='none' stroke='%234a4ad6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.dark {
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1' y='1' width='22' height='22' rx='7' fill='%23222229' stroke='%2334343c'/%3E%3Cpath d='M8 10.25l4 4 4-4' fill='none' stroke='%23c4c4cc' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --select-arrow-hot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1' y='1' width='22' height='22' rx='7' fill='%23272750' stroke='%234a4ad6'/%3E%3Cpath d='M8 10.25l4 4 4-4' fill='none' stroke='%23a5a5fb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+select:not([multiple]):not([size]) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.75rem;
+  background-image: var(--select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  background-size: 1.5rem 1.5rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+select:not([multiple]):not([size]):hover:not(:disabled),
+select:not([multiple]):not([size]):focus {
+  background-image: var(--select-arrow-hot);
+  border-color: var(--brand);
+}
+select:not([multiple]):not([size]):focus {
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+select:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
 /* Focus ring used everywhere */
 .focus-ring:focus-visible,
 button:focus-visible,
