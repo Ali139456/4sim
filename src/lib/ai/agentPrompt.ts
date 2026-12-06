@@ -147,11 +147,19 @@ ${relevant}
 - Never encourage anything unsafe beyond what your character would plausibly say; never give medical advice.`;
 }
 
+/** Agent blocks (round 5 task 20): a question the author put in the intent must reach the learner. */
+export const INTENT_QUESTION_RULE =
+  "If the intent asks you to ask the learner something, end your line with that question.";
+
 /** The user turn: the conversation so far, the indicators and what to say now. */
 export function agentUserPrompt(i: AgentReplyInput) {
   const instruction = i.learnerMessage
     ? `The learner (shift team leader) says to you: "${i.learnerMessage}"\nRespond as ${i.agent.name}.${i.intent ? `\n${i.intent}` : ""}`
-    : `Say your next line. What you want to get across: ${i.intent || "react to what just happened"}.`;
+    : `Say your next line. What you want to get across: ${i.intent || "react to what just happened"}.${
+        i.intent
+          ? `\n${INTENT_QUESTION_RULE} (Unless you are told not to ask the learner a question here.)`
+          : ""
+      }`;
 
   const transcript = i.transcript.length
     ? i.transcript.slice(-14).join("\n")

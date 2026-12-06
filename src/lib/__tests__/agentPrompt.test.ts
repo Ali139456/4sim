@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   agentSystemPrompt,
+  agentUserPrompt,
+  INTENT_QUESTION_RULE,
   SECRET_INSTRUCTION,
   type AgentReplyInput,
 } from "../ai/agentPrompt";
@@ -69,5 +71,26 @@ describe("secret reveals are paraphrased (round 5 task 6)", () => {
     });
     expect(prompt).not.toContain(SECRET_INSTRUCTION);
     expect(prompt).not.toContain(castMember.hidden!.trim());
+  });
+});
+
+describe("agent intent keeps its question (round 5 task 20)", () => {
+  const intent =
+    "Point out that nobody has taken charge of the isolation valve. End with: Who owns that?";
+
+  it("tells the character to end with the intent's question on agent blocks", () => {
+    const prompt = agentUserPrompt(input({ intent }));
+    expect(prompt).toContain(
+      "If the intent asks you to ask the learner something, end your line with that question.",
+    );
+    expect(prompt).toContain(INTENT_QUESTION_RULE);
+    expect(prompt).toContain(intent);
+  });
+
+  it("leaves replies to the learner and lines without an intent unchanged", () => {
+    expect(
+      agentUserPrompt(input({ intent, learnerMessage: "Who should do it?" })),
+    ).not.toContain(INTENT_QUESTION_RULE);
+    expect(agentUserPrompt(input())).not.toContain(INTENT_QUESTION_RULE);
   });
 });
