@@ -346,6 +346,7 @@ export const useStore = create<State>()(
           agents: [...get().agents, ...p.agents],
           knowledge: [...get().knowledge, ...p.knowledge],
           competencies: [...get().competencies, ...p.competencies],
+          media: [...(p.media ?? []), ...get().media],
         });
         return p.scenario;
       },

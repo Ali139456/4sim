@@ -44,6 +44,37 @@ export const round5Builder: PhraseGroup = {
     "the start": "alusta",
     '"Available from" releases a document later in the story: until the learner reaches that block it is listed as "Available later" and can\'t be opened.':
       '"Saatavilla alkaen" avaa asiakirjan myöhemmin tarinassa: siihen asti, kunnes oppija pääsee kyseiseen lohkoon, se näkyy merkinnällä "Saatavilla myöhemmin" eikä sitä voi avata.',
+    // Scenario export and import (task 12)
+    "Export scenario": "Vie simulaatio",
+    "Import scenario": "Tuo simulaatio",
+    "Import failed": "Tuonti epäonnistui",
+    "This file could not be read.": "Tiedostoa ei voitu lukea.",
+    "This file isn't valid JSON.": "Tiedosto ei ole kelvollista JSONia.",
+    "This file has no scenario in it.": "Tiedostossa ei ole simulaatiota.",
+    "This file is not a 4SiM scenario export.":
+      "Tiedosto ei ole 4SiM-simulaation vientitiedosto.",
+    "This file has an unknown format version.":
+      "Tiedoston muotoversio on tuntematon.",
+    "This file was made by a newer version of 4SiM (format {version}). Update the app, then import it again.":
+      "Tiedosto on tehty uudemmalla 4SiM-versiolla (muoto {version}). Päivitä sovellus ja tuo tiedosto sitten uudelleen.",
+    "The scenario in this file is incomplete (id, title, nodes, edges or cast missing).":
+      "Tiedoston simulaatio on puutteellinen (tunniste, otsikko, lohkot, linkit tai roolitus puuttuu).",
+    "A block in this file is damaged ({id}).":
+      "Tiedoston lohko on vioittunut ({id}).",
+    "A link in this file points to a block that isn't in it.":
+      "Tiedoston linkki osoittaa lohkoon, jota tiedostossa ei ole.",
+    "A cast member in this file has no character.":
+      "Tiedoston roolituksessa on jäsen ilman hahmoa.",
+    "The scenario in this file has no starting KPIs.":
+      "Tiedoston simulaatiolta puuttuvat mittareiden lähtöarvot.",
+    "The characters in this file are damaged.":
+      "Tiedoston hahmot ovat vioittuneet.",
+    "The documents in this file are damaged.":
+      "Tiedoston asiakirjat ovat vioittuneet.",
+    "The competencies in this file are damaged.":
+      "Tiedoston osaamiset ovat vioittuneet.",
+    "The media items in this file are damaged.":
+      "Tiedoston mediatiedostot ovat vioittuneet.",
   },
   el: {
     'Ending "{title}" cannot be reached on any route.':
@@ -85,6 +116,36 @@ export const round5Builder: PhraseGroup = {
     "the start": "την αρχή",
     '"Available from" releases a document later in the story: until the learner reaches that block it is listed as "Available later" and can\'t be opened.':
       'Το "Διαθέσιμο από" αποδεσμεύει ένα έγγραφο αργότερα στην ιστορία: μέχρι ο εκπαιδευόμενος να φτάσει σε εκείνο το μπλοκ, εμφανίζεται ως "Διαθέσιμο αργότερα" και δεν ανοίγει.',
+    "Export scenario": "Εξαγωγή σεναρίου",
+    "Import scenario": "Εισαγωγή σεναρίου",
+    "Import failed": "Η εισαγωγή απέτυχε",
+    "This file could not be read.": "Δεν ήταν δυνατή η ανάγνωση του αρχείου.",
+    "This file isn't valid JSON.": "Το αρχείο δεν είναι έγκυρο JSON.",
+    "This file has no scenario in it.": "Το αρχείο δεν περιέχει σενάριο.",
+    "This file is not a 4SiM scenario export.":
+      "Το αρχείο δεν είναι εξαγωγή σεναρίου του 4SiM.",
+    "This file has an unknown format version.":
+      "Το αρχείο έχει άγνωστη έκδοση μορφής.",
+    "This file was made by a newer version of 4SiM (format {version}). Update the app, then import it again.":
+      "Το αρχείο δημιουργήθηκε με νεότερη έκδοση του 4SiM (μορφή {version}). Ενημερώστε την εφαρμογή και εισαγάγετέ το ξανά.",
+    "The scenario in this file is incomplete (id, title, nodes, edges or cast missing).":
+      "Το σενάριο στο αρχείο είναι ελλιπές (λείπει αναγνωριστικό, τίτλος, μπλοκ, σύνδεσμοι ή διανομή ρόλων).",
+    "A block in this file is damaged ({id}).":
+      "Ένα μπλοκ στο αρχείο είναι κατεστραμμένο ({id}).",
+    "A link in this file points to a block that isn't in it.":
+      "Ένας σύνδεσμος στο αρχείο οδηγεί σε μπλοκ που δεν υπάρχει σε αυτό.",
+    "A cast member in this file has no character.":
+      "Ένα μέλος της διανομής στο αρχείο δεν έχει χαρακτήρα.",
+    "The scenario in this file has no starting KPIs.":
+      "Το σενάριο στο αρχείο δεν έχει αρχικές τιμές δεικτών.",
+    "The characters in this file are damaged.":
+      "Οι χαρακτήρες στο αρχείο είναι κατεστραμμένοι.",
+    "The documents in this file are damaged.":
+      "Τα έγγραφα στο αρχείο είναι κατεστραμμένα.",
+    "The competencies in this file are damaged.":
+      "Οι ικανότητες στο αρχείο είναι κατεστραμμένες.",
+    "The media items in this file are damaged.":
+      "Τα πολυμέσα στο αρχείο είναι κατεστραμμένα.",
   },
   it: {
     'Ending "{title}" cannot be reached on any route.':
@@ -126,6 +187,37 @@ export const round5Builder: PhraseGroup = {
     "the start": "l'inizio",
     '"Available from" releases a document later in the story: until the learner reaches that block it is listed as "Available later" and can\'t be opened.':
       '"Disponibile da" rende disponibile un documento più avanti nella storia: finché chi impara non raggiunge quel blocco, appare come "Disponibile più avanti" e non si può aprire.',
+    "Export scenario": "Esporta scenario",
+    "Import scenario": "Importa scenario",
+    "Import failed": "Importazione non riuscita",
+    "This file could not be read.": "Non è stato possibile leggere il file.",
+    "This file isn't valid JSON.": "Questo file non è un JSON valido.",
+    "This file has no scenario in it.":
+      "Questo file non contiene uno scenario.",
+    "This file is not a 4SiM scenario export.":
+      "Questo file non è un'esportazione di scenario 4SiM.",
+    "This file has an unknown format version.":
+      "Questo file ha una versione di formato sconosciuta.",
+    "This file was made by a newer version of 4SiM (format {version}). Update the app, then import it again.":
+      "Questo file è stato creato con una versione più recente di 4SiM (formato {version}). Aggiorna l'app e poi importalo di nuovo.",
+    "The scenario in this file is incomplete (id, title, nodes, edges or cast missing).":
+      "Lo scenario in questo file è incompleto (mancano id, titolo, blocchi, collegamenti o personaggi).",
+    "A block in this file is damaged ({id}).":
+      "Un blocco in questo file è danneggiato ({id}).",
+    "A link in this file points to a block that isn't in it.":
+      "Un collegamento in questo file punta a un blocco che non c'è.",
+    "A cast member in this file has no character.":
+      "Un membro del cast in questo file non ha un personaggio.",
+    "The scenario in this file has no starting KPIs.":
+      "Lo scenario in questo file non ha i valori iniziali dei KPI.",
+    "The characters in this file are damaged.":
+      "I personaggi in questo file sono danneggiati.",
+    "The documents in this file are damaged.":
+      "I documenti in questo file sono danneggiati.",
+    "The competencies in this file are damaged.":
+      "Le competenze in questo file sono danneggiate.",
+    "The media items in this file are damaged.":
+      "I contenuti multimediali in questo file sono danneggiati.",
   },
   sr: {
     'Ending "{title}" cannot be reached on any route.':
@@ -167,6 +259,36 @@ export const round5Builder: PhraseGroup = {
     "the start": "početka",
     '"Available from" releases a document later in the story: until the learner reaches that block it is listed as "Available later" and can\'t be opened.':
       '"Dostupno od" otvara dokument kasnije u priči: dok polaznik ne stigne do tog bloka, dokument je naveden kao "Dostupno kasnije" i ne može se otvoriti.',
+    "Export scenario": "Izvezi scenario",
+    "Import scenario": "Uvezi scenario",
+    "Import failed": "Uvoz nije uspeo",
+    "This file could not be read.": "Datoteka nije mogla da se pročita.",
+    "This file isn't valid JSON.": "Ova datoteka nije ispravan JSON.",
+    "This file has no scenario in it.": "Ova datoteka ne sadrži scenario.",
+    "This file is not a 4SiM scenario export.":
+      "Ova datoteka nije izvoz 4SiM scenarija.",
+    "This file has an unknown format version.":
+      "Ova datoteka ima nepoznatu verziju formata.",
+    "This file was made by a newer version of 4SiM (format {version}). Update the app, then import it again.":
+      "Ova datoteka je napravljena novijom verzijom 4SiM-a (format {version}). Ažurirajte aplikaciju, pa je ponovo uvezite.",
+    "The scenario in this file is incomplete (id, title, nodes, edges or cast missing).":
+      "Scenario u ovoj datoteci je nepotpun (nedostaje oznaka, naslov, blokovi, veze ili podela uloga).",
+    "A block in this file is damaged ({id}).":
+      "Blok u ovoj datoteci je oštećen ({id}).",
+    "A link in this file points to a block that isn't in it.":
+      "Veza u ovoj datoteci vodi do bloka koji u njoj ne postoji.",
+    "A cast member in this file has no character.":
+      "Član podele uloga u ovoj datoteci nema lik.",
+    "The scenario in this file has no starting KPIs.":
+      "Scenario u ovoj datoteci nema početne vrednosti pokazatelja.",
+    "The characters in this file are damaged.":
+      "Likovi u ovoj datoteci su oštećeni.",
+    "The documents in this file are damaged.":
+      "Dokumenti u ovoj datoteci su oštećeni.",
+    "The competencies in this file are damaged.":
+      "Kompetencije u ovoj datoteci su oštećene.",
+    "The media items in this file are damaged.":
+      "Medijske stavke u ovoj datoteci su oštećene.",
   },
   pt: {
     'Ending "{title}" cannot be reached on any route.':
@@ -209,5 +331,36 @@ export const round5Builder: PhraseGroup = {
     "the start": "o início",
     '"Available from" releases a document later in the story: until the learner reaches that block it is listed as "Available later" and can\'t be opened.':
       '"Disponível a partir de" liberta um documento mais tarde na história: até o formando chegar a esse bloco, aparece como "Disponível mais tarde" e não pode ser aberto.',
+    "Export scenario": "Exportar cenário",
+    "Import scenario": "Importar cenário",
+    "Import failed": "A importação falhou",
+    "This file could not be read.": "Não foi possível ler o ficheiro.",
+    "This file isn't valid JSON.": "Este ficheiro não é JSON válido.",
+    "This file has no scenario in it.":
+      "Este ficheiro não contém nenhum cenário.",
+    "This file is not a 4SiM scenario export.":
+      "Este ficheiro não é uma exportação de cenário do 4SiM.",
+    "This file has an unknown format version.":
+      "Este ficheiro tem uma versão de formato desconhecida.",
+    "This file was made by a newer version of 4SiM (format {version}). Update the app, then import it again.":
+      "Este ficheiro foi criado com uma versão mais recente do 4SiM (formato {version}). Atualize a aplicação e importe-o novamente.",
+    "The scenario in this file is incomplete (id, title, nodes, edges or cast missing).":
+      "O cenário neste ficheiro está incompleto (falta o identificador, o título, os blocos, as ligações ou o elenco).",
+    "A block in this file is damaged ({id}).":
+      "Um bloco neste ficheiro está danificado ({id}).",
+    "A link in this file points to a block that isn't in it.":
+      "Uma ligação neste ficheiro aponta para um bloco que não está nele.",
+    "A cast member in this file has no character.":
+      "Um membro do elenco neste ficheiro não tem personagem.",
+    "The scenario in this file has no starting KPIs.":
+      "O cenário neste ficheiro não tem valores iniciais dos indicadores.",
+    "The characters in this file are damaged.":
+      "As personagens neste ficheiro estão danificadas.",
+    "The documents in this file are damaged.":
+      "Os documentos neste ficheiro estão danificados.",
+    "The competencies in this file are damaged.":
+      "As competências neste ficheiro estão danificadas.",
+    "The media items in this file are damaged.":
+      "Os itens multimédia neste ficheiro estão danificados.",
   },
 };
