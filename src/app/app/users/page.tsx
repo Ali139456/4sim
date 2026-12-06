@@ -166,11 +166,6 @@ export default function UsersPage() {
               )}
               style={on ? { borderColor: color, boxShadow: `0 0 0 3px color-mix(in srgb, ${color} 18%, transparent)` } : undefined}
             >
-              <span
-                aria-hidden
-                className="pointer-events-none absolute -top-10 -right-10 h-28 w-28 rounded-full opacity-60 blur-2xl transition-opacity group-hover:opacity-90"
-                style={{ background: `color-mix(in srgb, ${color} 22%, transparent)` }}
-              />
               <div className="relative flex items-start justify-between">
                 <span
                   className="flex h-9 w-9 items-center justify-center rounded-xl"
