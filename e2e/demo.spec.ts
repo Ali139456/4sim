@@ -37,9 +37,18 @@ test("a new browser sees the four demo simulations, with a Health filter", async
     await expect(page.getByText(d.title).first()).toBeVisible();
 
   await page.goto("/app/library");
-  for (const d of DEMOS)
-    await expect(page.getByText(d.title).first()).toBeVisible();
+  // Six per page: the seventh published simulation (Lean) is on page 2.
+  const main0 = page.getByRole("main");
+  await expect(main0.getByText("Showing 1–6 of 7")).toBeVisible();
+  for (const d of DEMOS.slice(0, 3))
+    await expect(main0.getByText(d.title)).toBeVisible();
+  await expect(main0.getByText(DEMOS[3].title)).toBeHidden();
+  await page.getByRole("button", { name: "Page 2" }).click();
+  await expect(main0.getByText(DEMOS[3].title)).toBeVisible();
+  await expect(main0.getByText("Showing 7–7 of 7")).toBeVisible();
   await page.getByRole("button", { name: "Health", exact: true }).click();
+  // A filter goes back to page 1.
+  await expect(page.getByRole("button", { name: "Page 2" })).toBeHidden();
   const main = page.getByRole("main");
   await expect(main.getByText(DEMOS[0].title)).toBeVisible();
   await expect(main.getByText(DEMOS[1].title)).toBeHidden();
@@ -75,9 +84,16 @@ test("a browser that visited before gets the new versions and keeps its own work
   });
   await page.reload();
   await page.goto("/app/library");
-  for (const d of DEMOS)
+  const search = page
+    .getByRole("main")
+    .getByRole("textbox", { name: "Search…" });
+  for (const d of DEMOS) {
+    await search.fill(d.title.slice(0, 20));
     await expect(page.getByText(d.title).first()).toBeVisible();
+  }
+  await search.fill("Old ammonia");
   await expect(page.getByText("Old ammonia test copy")).toBeHidden();
+  await search.fill("My own");
   await expect(page.getByText("My own simulation")).toBeVisible();
   const agents = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("4sim-store-v1")!).state.agents.map(
@@ -100,8 +116,14 @@ test("educator: all four open as published and ready, Health survives a Details 
     ).toBeVisible();
   }
   await page.goto("/app/agents");
-  for (const n of ["Tiina", "Sari", "Kaisa", "Petteri"])
-    await expect(page.getByText(new RegExp(n)).first()).toBeVisible();
+  // Twelve characters per page: find each by searching.
+  const find = page.getByRole("main").getByRole("textbox").first();
+  for (const n of ["Tiina", "Sari", "Kaisa", "Petteri"]) {
+    await find.fill(n);
+    await expect(
+      page.getByRole("main").getByText(new RegExp(n)).first(),
+    ).toBeVisible();
+  }
 
   await page.goto(`/app/builder/${DEMOS[0].id}`);
   await page

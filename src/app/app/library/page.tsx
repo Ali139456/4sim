@@ -44,6 +44,7 @@ import {
 import { Cover } from "@/components/Cover";
 import { plural } from "@/lib/format";
 import { confirmDialog } from "@/components/Dialogs";
+import { Pager, usePaged } from "@/components/Pager";
 
 const CATS: (Category | "All")[] = [
   "All",
@@ -153,6 +154,7 @@ function Library() {
         ),
     [scenarios, staff, cat, status, q, lang],
   );
+  const paged = usePaged(list, 6, `${cat}|${status}|${q}`);
 
   function startNew(withAi: boolean) {
     const s = createScenario();
@@ -319,121 +321,127 @@ function Library() {
           />
         )
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {list.map((s) => (
-            <Card
-              key={s.id}
-              className="group flex flex-col overflow-hidden transition-shadow hover:shadow-lg hover:shadow-black/5"
-            >
-              <div className="relative h-40">
-                <Cover
-                  art={s.art}
-                  image={s.image}
-                  w={800}
-                  className="absolute inset-0 h-full w-full"
-                />
-                <div className="absolute inset-0 bg-black/15" />
-                <div className="absolute top-3 left-3 flex gap-1.5">
-                  <Badge tone="overlay">{s.category}</Badge>
-                  {staff && (
-                    <Badge tone="overlay">
-                      <span
-                        className={cn(
-                          "h-1.5 w-1.5 rounded-full",
-                          s.status === "published"
-                            ? "bg-emerald-400"
-                            : "bg-amber-400",
-                        )}
-                      />
-                      {s.status === "published" ? t("published") : t("draft")}
-                    </Badge>
-                  )}
-                </div>
-                <div className="absolute right-3 bottom-3 rounded-md bg-black/50 px-2 py-0.5 text-[12px] text-white backdrop-blur">
-                  {s.minutes} min · Level {s.level}
-                </div>
-              </div>
-              <div className="flex flex-1 flex-col p-4">
-                <h3 className="font-semibold">{s.title}</h3>
-                <p className="mt-1 line-clamp-2 flex-1 text-[13px] text-muted">
-                  {s.summary || "No summary yet."}
-                </p>
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-3 border-t border-line pt-3">
-                  <div className="flex shrink-0 items-center -space-x-1.5">
-                    {s.cast.slice(0, 4).map((c) => (
-                      <Avatar
-                        key={c.agentId}
-                        agent={agents.find((a) => a.id === c.agentId)}
-                        size={30}
-                        ring
-                      />
-                    ))}
-                    {s.cast.length > 4 && (
-                      <span className="relative flex h-[30px] w-[30px] items-center justify-center rounded-full bg-subtle text-[11px] font-semibold text-ink-2 ring-2 ring-surface">
-                        +{s.cast.length - 4}
-                      </span>
-                    )}
-                    {s.cast.length === 0 && (
-                      <span className="text-[12px] text-muted">
-                        No cast yet
-                      </span>
-                    )}
-                  </div>
-                  <div className="ml-auto flex shrink-0 items-center gap-1">
+        <>
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {paged.items.map((s) => (
+              <Card
+                key={s.id}
+                className="group flex flex-col overflow-hidden transition-shadow hover:shadow-lg hover:shadow-black/5"
+              >
+                <div className="relative h-40">
+                  <Cover
+                    art={s.art}
+                    image={s.image}
+                    w={800}
+                    className="absolute inset-0 h-full w-full"
+                  />
+                  <div className="absolute inset-0 bg-black/15" />
+                  <div className="absolute top-3 left-3 flex gap-1.5">
+                    <Badge tone="overlay">{s.category}</Badge>
                     {staff && (
-                      <>
-                        <IconButton label="Export" onClick={() => exportOne(s)}>
-                          <Download size={15} />
-                        </IconButton>
-                        <IconButton
-                          label="SCORM 1.2 package for an LMS"
-                          onClick={() => downloadScorm(s, passMark)}
-                        >
-                          <Package size={15} />
-                        </IconButton>
-                        <IconButton
-                          label="Duplicate"
-                          onClick={() => duplicateScenario(s.id)}
-                        >
-                          <Copy size={15} />
-                        </IconButton>
-                        <IconButton
-                          label="Delete"
-                          onClick={async () =>
-                            (await confirmDialog({
-                              title: `Delete "${s.title}"?`,
-                              message:
-                                "The simulation and its drafts are removed. Results already played are kept.",
-                              tone: "danger",
-                              confirmLabel: "Delete",
-                            })) && deleteScenario(s.id)
-                          }
-                          className="hover:text-danger"
-                        >
-                          <Trash2 size={15} />
-                        </IconButton>
-                        <Link href={`/app/builder/${s.id}`}>
-                          <Button size="sm">
-                            <Pencil size={14} /> {t("edit")}
-                          </Button>
-                        </Link>
-                      </>
+                      <Badge tone="overlay">
+                        <span
+                          className={cn(
+                            "h-1.5 w-1.5 rounded-full",
+                            s.status === "published"
+                              ? "bg-emerald-400"
+                              : "bg-amber-400",
+                          )}
+                        />
+                        {s.status === "published" ? t("published") : t("draft")}
+                      </Badge>
                     )}
-                    <Link href={`/app/play/${s.id}`}>
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        disabled={s.nodes.length < 2}
-                      >
-                        <Play size={14} /> {t("play")}
-                      </Button>
-                    </Link>
+                  </div>
+                  <div className="absolute right-3 bottom-3 rounded-md bg-black/50 px-2 py-0.5 text-[12px] text-white backdrop-blur">
+                    {s.minutes} min · Level {s.level}
                   </div>
                 </div>
-              </div>
-            </Card>
-          ))}
-        </div>
+                <div className="flex flex-1 flex-col p-4">
+                  <h3 className="font-semibold">{s.title}</h3>
+                  <p className="mt-1 line-clamp-2 flex-1 text-[13px] text-muted">
+                    {s.summary || "No summary yet."}
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-3 border-t border-line pt-3">
+                    <div className="flex shrink-0 items-center -space-x-1.5">
+                      {s.cast.slice(0, 4).map((c) => (
+                        <Avatar
+                          key={c.agentId}
+                          agent={agents.find((a) => a.id === c.agentId)}
+                          size={30}
+                          ring
+                        />
+                      ))}
+                      {s.cast.length > 4 && (
+                        <span className="relative flex h-[30px] w-[30px] items-center justify-center rounded-full bg-subtle text-[11px] font-semibold text-ink-2 ring-2 ring-surface">
+                          +{s.cast.length - 4}
+                        </span>
+                      )}
+                      {s.cast.length === 0 && (
+                        <span className="text-[12px] text-muted">
+                          No cast yet
+                        </span>
+                      )}
+                    </div>
+                    <div className="ml-auto flex shrink-0 items-center gap-1">
+                      {staff && (
+                        <>
+                          <IconButton
+                            label="Export"
+                            onClick={() => exportOne(s)}
+                          >
+                            <Download size={15} />
+                          </IconButton>
+                          <IconButton
+                            label="SCORM 1.2 package for an LMS"
+                            onClick={() => downloadScorm(s, passMark)}
+                          >
+                            <Package size={15} />
+                          </IconButton>
+                          <IconButton
+                            label="Duplicate"
+                            onClick={() => duplicateScenario(s.id)}
+                          >
+                            <Copy size={15} />
+                          </IconButton>
+                          <IconButton
+                            label="Delete"
+                            onClick={async () =>
+                              (await confirmDialog({
+                                title: `Delete "${s.title}"?`,
+                                message:
+                                  "The simulation and its drafts are removed. Results already played are kept.",
+                                tone: "danger",
+                                confirmLabel: "Delete",
+                              })) && deleteScenario(s.id)
+                            }
+                            className="hover:text-danger"
+                          >
+                            <Trash2 size={15} />
+                          </IconButton>
+                          <Link href={`/app/builder/${s.id}`}>
+                            <Button size="sm">
+                              <Pencil size={14} /> {t("edit")}
+                            </Button>
+                          </Link>
+                        </>
+                      )}
+                      <Link href={`/app/play/${s.id}`}>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={s.nodes.length < 2}
+                        >
+                          <Play size={14} /> {t("play")}
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+          <Pager {...paged} onPage={paged.setPage} />
+        </>
       )}
 
       {showNew && (

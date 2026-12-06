@@ -1,5 +1,6 @@
 "use client";
 
+import { Pager, usePaged } from "@/components/Pager";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -82,6 +83,7 @@ export default function ResultsPage() {
           ? isTestRun(r)
           : r.review === filter,
     );
+  const paged = usePaged(list, 15, filter);
 
   // Researchers see pseudonymised learners, numbered the same way as on their dashboard.
   const codes = pseudonyms(
@@ -428,7 +430,7 @@ export default function ResultsPage() {
               </tr>
             </thead>
             <tbody>
-              {list.map((r) => {
+              {paged.items.map((r) => {
                 const s = scenarios.find((x) => x.id === r.scenarioId);
                 const v = s
                   ? verdictFor(
@@ -572,6 +574,7 @@ export default function ResultsPage() {
           </table>
         </Card>
       )}
+      <Pager {...paged} onPage={paged.setPage} />
     </div>
   );
 }

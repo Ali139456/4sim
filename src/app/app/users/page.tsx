@@ -1,5 +1,6 @@
 "use client";
 
+import { Pager, usePaged } from "@/components/Pager";
 import { useMemo, useState } from "react";
 import {
   BarChart3,
@@ -190,6 +191,7 @@ export default function UsersPage() {
       (role === "all" || r.role === role) &&
       `${r.name} ${r.email}`.toLowerCase().includes(q.toLowerCase()),
   );
+  const paged = usePaged(list, 10, `${role}|${q}`);
 
   return (
     <div className="space-y-6">
@@ -391,7 +393,7 @@ export default function UsersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {list.map((r) => {
+              {paged.items.map((r) => {
                 const color = ROLE_META[r.role].color;
                 const me = r.name === session.name;
                 const editable = r.email !== "—" && !me;
@@ -614,6 +616,7 @@ export default function UsersPage() {
           </table>
         </div>
       </Card>
+      <Pager {...paged} onPage={paged.setPage} className="" />
 
       <div className="flex items-start gap-3 rounded-2xl border border-line bg-subtle/50 p-4 text-[12.5px] leading-relaxed text-muted">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">

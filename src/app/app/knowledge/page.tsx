@@ -1,5 +1,6 @@
 "use client";
 
+import { Pager, usePaged } from "@/components/Pager";
 import { useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -80,6 +81,7 @@ export default function KnowledgePage() {
       (!q || `${d.title} ${d.content}`.toLowerCase().includes(q)),
   );
   const doc = shown.find((d) => d.id === sel) ?? shown[0];
+  const paged = usePaged(shown, 8, `${kind}|${q}`);
   const linkedTo = (id: string) =>
     agents.filter((a) => a.knowledgeIds.includes(id));
   const approvedCount = knowledge.filter((d) => d.approved).length;
@@ -228,7 +230,7 @@ export default function KnowledgePage() {
                 </div>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-                  {shown.map((d) => {
+                  {paged.items.map((d) => {
                     const linked = linkedTo(d.id);
                     const active = doc?.id === d.id;
                     const Icon = KIND_ICON[d.kind] ?? FileText;
@@ -324,6 +326,7 @@ export default function KnowledgePage() {
                   })}
                 </div>
               )}
+              <Pager {...paged} onPage={paged.setPage} className="mt-4" />
             </div>
 
             {/* Reader */}

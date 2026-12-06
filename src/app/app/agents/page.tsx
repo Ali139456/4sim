@@ -1,5 +1,6 @@
 "use client";
 
+import { Pager, usePaged } from "@/components/Pager";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -176,6 +177,7 @@ function Agents() {
           ? (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "")
           : a.name.localeCompare(b.name),
     );
+  const paged = usePaged(list, 12, `${filter}|${needle}|${sort}`);
   const agent = agents.find((a) => a.id === open);
 
   function duplicate(a: Agent) {
@@ -343,7 +345,7 @@ function Agents() {
         </div>
       ) : view === "grid" ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
-          {list.map((a) => {
+          {paged.items.map((a) => {
             const used = usedBy(a.id);
             const docs = docsOf(a);
             return (
@@ -457,7 +459,7 @@ function Agents() {
             <span className="text-right">Actions</span>
           </div>
           <div className="divide-y divide-line">
-            {list.map((a) => (
+            {paged.items.map((a) => (
               <div
                 key={a.id}
                 className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-2.5 transition-colors hover:bg-subtle/60 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_60px_60px_112px]"
@@ -515,6 +517,7 @@ function Agents() {
           </div>
         </Card>
       )}
+      <Pager {...paged} onPage={paged.setPage} />
 
       {agent && (
         <div className="fixed inset-0 z-50 flex justify-end">
