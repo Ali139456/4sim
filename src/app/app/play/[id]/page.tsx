@@ -120,6 +120,7 @@ import {
 } from "@/components/play/Reflection";
 import { learnerDocs } from "@/lib/docs";
 import { eventLine, eventMessage } from "@/lib/storyEvents";
+import { levelSupportLines } from "@/lib/levelText";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
@@ -1242,6 +1243,14 @@ function Room({ scenario }: { scenario: Scenario }) {
                         );
                       })}
                     </div>
+                    <p className="mt-1.5 text-[11.5px] text-muted">
+                      {levelSupportLines(
+                        levelSetting(scenario, level),
+                        scenario,
+                      )
+                        .map((x) => t(x))
+                        .join(" ")}
+                    </p>
                     {suggested.level > 1 && !levelPicked && (
                       <p className="mt-1.5 text-[11.5px] text-muted">
                         {t("Suggested start: level {n}.", {
