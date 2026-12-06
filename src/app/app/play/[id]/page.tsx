@@ -1,7 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
@@ -30,6 +38,7 @@ import { useStore } from "@/lib/store";
 import { playable } from "@/lib/scenarioIo";
 import { useT, type T } from "@/lib/i18n";
 import { aiStatus, getAgentLine, mapFreeText } from "@/lib/ai/client";
+import { aiBanner, getAiHealth, subscribeAiHealth } from "@/lib/ai/health";
 import {
   applyOption,
   applyStoryEvent,
@@ -198,7 +207,11 @@ function Room({ scenario }: { scenario: Scenario }) {
   const [typing, setTyping] = useState<string | null>(null);
   const [delta, setDelta] = useState<KpiDelta | null>(null);
   const [voice, setVoice] = useState(false);
-  const [aiLive, setAiLive] = useState(false);
+  // Follows real AI calls, not only the configuration check (round 5, task 17).
+  const aiMode = aiBanner(
+    useSyncExternalStore(subscribeAiHealth, getAiHealth, getAiHealth),
+  );
+  const aiLive = aiMode === "live";
   const [talkTo, setTalkTo] = useState<string>(scenario.cast[0]?.agentId ?? "");
   const [input, setInput] = useState("");
   const [preTest, setPreTest] = useState(false);
@@ -236,7 +249,7 @@ function Room({ scenario }: { scenario: Scenario }) {
   );
 
   useEffect(() => {
-    aiStatus().then((s) => setAiLive(s.configured));
+    aiStatus();
     return () => stopSpeaking();
   }, []);
   useEffect(() => {
@@ -1349,7 +1362,7 @@ function Room({ scenario }: { scenario: Scenario }) {
                 </div>
                 <p className="mt-3 flex items-start gap-1.5 text-[12px] leading-snug text-muted">
                   <Sparkles size={13} className="mt-0.5 shrink-0 text-ai" />
-                  {aiLive
+                  {aiMode !== "offline"
                     ? t(
                         "The characters are AI, not real people. Your decisions are scored by fixed rules; written answers are checked by AI and confirmed by your trainer.",
                       )
@@ -2164,10 +2177,12 @@ function Room({ scenario }: { scenario: Scenario }) {
             <span
               className={cn(
                 "h-2 w-2 rounded-full",
-                aiLive ? "bg-ok" : "bg-warn",
+                aiMode === "offline" ? "bg-warn" : "bg-ok",
               )}
             />
-            {aiLive ? t("AI characters live") : t("Scripted mode")}
+            {aiMode === "offline"
+              ? t("Scripted mode")
+              : t("AI characters live")}
           </div>
         </section>
       </aside>
