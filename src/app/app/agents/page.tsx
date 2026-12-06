@@ -365,13 +365,6 @@ function Agents() {
                     : undefined
                 }
               >
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute inset-x-0 top-0 h-16 opacity-60 transition-opacity group-hover:opacity-100"
-                  style={{
-                    background: `linear-gradient(180deg, color-mix(in srgb, ${a.color} 28%, transparent), transparent)`,
-                  }}
-                />
                 {/* Quick actions */}
                 <div className="absolute top-2 right-2 z-10 flex gap-0.5 rounded-lg border border-line bg-surface/90 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                   <QuickAction
