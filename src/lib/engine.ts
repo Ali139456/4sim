@@ -105,6 +105,7 @@ export function newRun(s: Scenario, learner: string): Run {
     currentBlockId: start ? nextId(s, start.id) : null,
     status: "in_progress",
     review: "pending",
+    ...(s.advisor ? { advisorSeed: nanoid(10) } : {}),
   };
 }
 
