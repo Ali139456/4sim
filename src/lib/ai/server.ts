@@ -2,11 +2,13 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod/v4";
-import { retrieve, terms } from "../docs";
+import { retrieve } from "../docs";
 import { gateSecret, parseVerdict, REVEAL_SYSTEM } from "./secrets";
 import {
   agentSystemPrompt,
   agentUserPrompt,
+  docIdOf,
+  replySources,
   LANG_NAME,
   type AgentReplyInput,
   type PromptExtra,
@@ -404,15 +406,6 @@ async function classifyReveal(q: {
   );
 }
 
-/** Passages a reply actually draws on: they share a number, or three or more content words, with it. */
-function usedSources(reply: string, passages: SourceRef[]): SourceRef[] {
-  const r = new Set(terms(reply));
-  return passages.filter((p) => {
-    const shared = new Set(terms(p.excerpt).filter((w) => r.has(w)));
-    return [...shared].some((w) => /\d/.test(w)) || shared.size >= 3;
-  });
-}
-
 export interface AgentReplyOutput {
   text: string;
   sources: SourceRef[];
@@ -447,7 +440,7 @@ export async function agentReplyFull(
 
   const recent = input.transcript.slice(-6).join("\n");
   const docs = input.knowledge.map((k, n) => ({
-    id: k.id ?? `doc-${n}`,
+    id: docIdOf(k, n),
     title: k.title,
     content: k.content,
     kind: "Note" as const,
@@ -500,12 +493,8 @@ export async function agentReplyFull(
       }
     : undefined;
 
-  const raw = await agentReply(
-    input,
-    { passages, secret: gate.secret },
-    meta,
-    onPiece,
-  );
+  const extra: PromptExtra = { passages, secret: gate.secret };
+  const raw = await agentReply(input, extra, meta, onPiece);
   const check = checkReply(raw, {
     redLines: i.agent.redLines,
     known: names,
@@ -546,10 +535,7 @@ export async function agentReplyFull(
     sources:
       check.verdict === "blocked"
         ? []
-        : usedSources(text, passages).map((p) => ({
-            ...p,
-            excerpt: p.excerpt.slice(0, 400),
-          })),
+        : replySources(text, input, extra, gate.reveal),
     revealed: gate.reveal && check.verdict !== "blocked",
     trace,
   };

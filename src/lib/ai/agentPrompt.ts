@@ -1,6 +1,7 @@
 // The character prompt (system and user text) for one agent reply. Pure and provider-free, so the
 // server sends exactly what tests check, whichever AI provider is configured.
 
+import { terms } from "../docs";
 import type { SourceRef } from "../types";
 
 export const LANG_NAME: Record<string, string> = {
@@ -50,14 +51,56 @@ export interface PromptExtra {
 export const SECRET_INSTRUCTION =
   "Say this in your own words, in character, in at most 2 sentences; don't copy the wording.";
 
+/** The ID a linked document is retrieved under (documents without one get a stable stand-in). */
+export const docIdOf = (k: { id?: string }, n: number) => k.id ?? `doc-${n}`;
+
+/**
+ * The document passages that go into the prompt's "most relevant" section: retrieved passages of
+ * documents linked to this character, with text. Source chips are chosen only from this list.
+ */
+export function promptPassages(
+  i: Pick<AgentReplyInput, "knowledge">,
+  extra: PromptExtra,
+): SourceRef[] {
+  const linked = new Set(i.knowledge.map((k, n) => docIdOf(k, n)));
+  return extra.passages.filter((p) => p.excerpt.trim() && linked.has(p.docId));
+}
+
+/** Passages a reply actually draws on: they share a number, or three or more content words, with it. */
+function quoted(reply: string, passages: SourceRef[]): SourceRef[] {
+  const r = new Set(terms(reply));
+  return passages.filter((p) => {
+    const shared = new Set(terms(p.excerpt).filter((w) => r.has(w)));
+    return [...shared].some((w) => /\d/.test(w)) || shared.size >= 3;
+  });
+}
+
+/**
+ * Source chips for a reply (round 5 task 7): only documents whose passages were in the prompt and
+ * that the reply quotes; none when the reply shares a secret, which comes from no document.
+ */
+export function replySources(
+  reply: string,
+  i: Pick<AgentReplyInput, "knowledge">,
+  extra: PromptExtra,
+  revealed: boolean,
+): SourceRef[] {
+  if (revealed || extra.secret) return [];
+  return quoted(reply, promptPassages(i, extra)).map((p) => ({
+    ...p,
+    excerpt: p.excerpt.slice(0, 400),
+  }));
+}
+
 export function agentSystemPrompt(i: AgentReplyInput, extra: PromptExtra) {
   const a = i.agent;
   const c = i.cast;
   const knowledge = i.knowledge.length
     ? i.knowledge.map((k) => `### ${k.title}\n${k.content}`).join("\n\n")
     : "(no documents linked)";
-  const relevant = extra.passages.length
-    ? extra.passages.map((p) => `From "${p.title}":\n${p.excerpt}`).join("\n\n")
+  const passages = promptPassages(i, extra);
+  const relevant = passages.length
+    ? passages.map((p) => `From "${p.title}":\n${p.excerpt}`).join("\n\n")
     : "(nothing in your documents matches this exactly)";
   // The secret goes in as background facts, never as a line to read out.
   const secretLine = extra.secret
