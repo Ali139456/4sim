@@ -63,6 +63,7 @@ import {
 import type { AiMark, Grade, Rating, Run, Scenario } from "@/lib/types";
 import { confirmDialog } from "@/components/Dialogs";
 import { Markdown, MdInline } from "@/components/Markdown";
+import { auditText } from "@/lib/auditText";
 
 export default function DebriefPage({
   params,
@@ -633,7 +634,7 @@ export default function DebriefPage({
               <ul className="mt-2 space-y-1">
                 {run.audit!.map((a, k) => (
                   <li key={k}>
-                    {fmtDateTime(a.at, lang)} · {a.by}: {a.action}
+                    {fmtDateTime(a.at, lang)} · {a.by}: {auditText(t, a.action)}
                   </li>
                 ))}
               </ul>

@@ -27,6 +27,28 @@ export const round5Results: PhraseGroup = {
     "There are {n} learners so far.": "Toistaiseksi on {n} oppijaa.",
     "Fewer than {n} learners: preview only, not for research use":
       "Alle {n} oppijaa: vain esikatselu, ei tutkimuskäyttöön",
+    // Task 15: debrief, review and class strings
+    "Correction by {name}:": "Korjaus, {name}:",
+    "approved, in the character's knowledge": "hyväksytty, hahmon tiedoissa",
+    "waiting for approval in the Knowledge base":
+      "odottaa hyväksyntää tietopankissa",
+    "Correct this answer": "Korjaa tämä vastaus",
+    "What should {name} have said?": "Mikä olisi ollut oikea vastaus ({name})?",
+    "Save correction": "Tallenna korjaus",
+    "Added to the character's knowledge after approval in the Knowledge base.":
+      "Lisätään hahmon tietoihin, kun se on hyväksytty tietopankissa.",
+    "Record the answers of {name} (1 = not at all, 5 = fully):":
+      "Kirjaa vastaukset, {name} (1 = ei lainkaan, 5 = täysin):",
+    "Supervisor's comment (optional)": "Esihenkilön kommentti (valinnainen)",
+    "Save the supervisor's answers": "Tallenna esihenkilön vastaukset",
+    "retention test after {n} day": "muistitesti {n} päivän kuluttua",
+    "Approved, score {n}": "Hyväksytty, pisteet {n}",
+    "Bulk approved, score {n}": "Hyväksytty joukolla, pisteet {n}",
+    "Score {from} → {to}: {reason}": "Pisteet {from} → {to}: {reason}",
+    "Score {n}": "Pisteet {n}",
+    "Accepted {n} AI mark": "Hyväksytty {n} tekoälyn arvio",
+    "Accepted {n} AI marks": "Hyväksytty {n} tekoälyn arviota",
+    "Reopened: {reason}": "Avattu uudelleen: {reason}",
   },
   el: {
     "1 run · confirmed": "1 εκτέλεση · επιβεβαιωμένη",
@@ -50,6 +72,30 @@ export const round5Results: PhraseGroup = {
     "There are {n} learners so far.": "Μέχρι τώρα υπάρχουν {n} εκπαιδευόμενοι.",
     "Fewer than {n} learners: preview only, not for research use":
       "Λιγότεροι από {n} εκπαιδευόμενοι: μόνο προεπισκόπηση, όχι για ερευνητική χρήση",
+    // Task 15: debrief, review and class strings
+    "Correction by {name}:": "Διόρθωση από {name}:",
+    "approved, in the character's knowledge":
+      "εγκρίθηκε, στη γνώση του χαρακτήρα",
+    "waiting for approval in the Knowledge base":
+      "αναμένει έγκριση στη Βάση γνώσης",
+    "Correct this answer": "Διόρθωση αυτής της απάντησης",
+    "What should {name} have said?": "Τι θα έπρεπε να είχε πει ο/η {name};",
+    "Save correction": "Αποθήκευση διόρθωσης",
+    "Added to the character's knowledge after approval in the Knowledge base.":
+      "Προστίθεται στη γνώση του χαρακτήρα μετά την έγκριση στη Βάση γνώσης.",
+    "Record the answers of {name} (1 = not at all, 5 = fully):":
+      "Καταγράψτε τις απαντήσεις του/της {name} (1 = καθόλου, 5 = πλήρως):",
+    "Supervisor's comment (optional)": "Σχόλιο προϊσταμένου (προαιρετικό)",
+    "Save the supervisor's answers":
+      "Αποθήκευση των απαντήσεων του προϊσταμένου",
+    "retention test after {n} day": "τεστ διατήρησης μετά από {n} ημέρα",
+    "Approved, score {n}": "Εγκρίθηκε, βαθμολογία {n}",
+    "Bulk approved, score {n}": "Μαζική έγκριση, βαθμολογία {n}",
+    "Score {from} → {to}: {reason}": "Βαθμολογία {from} → {to}: {reason}",
+    "Score {n}": "Βαθμολογία {n}",
+    "Accepted {n} AI mark": "Έγινε αποδοχή {n} βαθμολόγησης ΤΝ",
+    "Accepted {n} AI marks": "Έγινε αποδοχή {n} βαθμολογήσεων ΤΝ",
+    "Reopened: {reason}": "Επανάνοιγμα: {reason}",
   },
   it: {
     "1 run · confirmed": "1 sessione · confermata",
@@ -72,6 +118,30 @@ export const round5Results: PhraseGroup = {
     "There are {n} learners so far.": "Finora ci sono {n} discenti.",
     "Fewer than {n} learners: preview only, not for research use":
       "Meno di {n} discenti: solo anteprima, non per uso di ricerca",
+    // Task 15: debrief, review and class strings
+    "Correction by {name}:": "Correzione di {name}:",
+    "approved, in the character's knowledge":
+      "approvata, nelle conoscenze del personaggio",
+    "waiting for approval in the Knowledge base":
+      "in attesa di approvazione nella Base di conoscenza",
+    "Correct this answer": "Correggi questa risposta",
+    "What should {name} have said?": "Cosa avrebbe dovuto dire {name}?",
+    "Save correction": "Salva la correzione",
+    "Added to the character's knowledge after approval in the Knowledge base.":
+      "Viene aggiunta alle conoscenze del personaggio dopo l'approvazione nella Base di conoscenza.",
+    "Record the answers of {name} (1 = not at all, 5 = fully):":
+      "Registra le risposte di {name} (1 = per niente, 5 = pienamente):",
+    "Supervisor's comment (optional)":
+      "Commento del responsabile (facoltativo)",
+    "Save the supervisor's answers": "Salva le risposte del responsabile",
+    "retention test after {n} day": "test di ritenzione dopo {n} giorno",
+    "Approved, score {n}": "Approvata, punteggio {n}",
+    "Bulk approved, score {n}": "Approvata in blocco, punteggio {n}",
+    "Score {from} → {to}: {reason}": "Punteggio {from} → {to}: {reason}",
+    "Score {n}": "Punteggio {n}",
+    "Accepted {n} AI mark": "Accettata {n} valutazione dell'IA",
+    "Accepted {n} AI marks": "Accettate {n} valutazioni dell'IA",
+    "Reopened: {reason}": "Riaperta: {reason}",
   },
   sr: {
     "1 run · confirmed": "1 pokušaj · potvrđen",
@@ -95,6 +165,28 @@ export const round5Results: PhraseGroup = {
     "There are {n} learners so far.": "Broj polaznika do sada: {n}.",
     "Fewer than {n} learners: preview only, not for research use":
       "Manje od {n} polaznika: samo pregled, nije za istraživačku upotrebu",
+    // Task 15: debrief, review and class strings
+    "Correction by {name}:": "Ispravka ({name}):",
+    "approved, in the character's knowledge": "odobreno, u znanju lika",
+    "waiting for approval in the Knowledge base":
+      "čeka odobrenje u Bazi znanja",
+    "Correct this answer": "Ispravite ovaj odgovor",
+    "What should {name} have said?": "Šta je trebalo da kaže ({name})?",
+    "Save correction": "Sačuvajte ispravku",
+    "Added to the character's knowledge after approval in the Knowledge base.":
+      "Dodaje se znanju lika nakon odobrenja u Bazi znanja.",
+    "Record the answers of {name} (1 = not at all, 5 = fully):":
+      "Unesite odgovore ({name}) (1 = nimalo, 5 = potpuno):",
+    "Supervisor's comment (optional)": "Komentar nadređenog (opciono)",
+    "Save the supervisor's answers": "Sačuvajte odgovore nadređenog",
+    "retention test after {n} day": "test zadržavanja znanja posle {n} dana",
+    "Approved, score {n}": "Odobreno, rezultat {n}",
+    "Bulk approved, score {n}": "Grupno odobreno, rezultat {n}",
+    "Score {from} → {to}: {reason}": "Rezultat {from} → {to}: {reason}",
+    "Score {n}": "Rezultat {n}",
+    "Accepted {n} AI mark": "Prihvaćena AI ocena: {n}",
+    "Accepted {n} AI marks": "Prihvaćenih AI ocena: {n}",
+    "Reopened: {reason}": "Ponovo otvoreno: {reason}",
   },
   pt: {
     "1 run · confirmed": "1 execução · confirmada",
@@ -117,5 +209,28 @@ export const round5Results: PhraseGroup = {
     "There are {n} learners so far.": "Até agora há {n} formandos.",
     "Fewer than {n} learners: preview only, not for research use":
       "Menos de {n} formandos: apenas pré-visualização, não destinado a investigação",
+    // Task 15: debrief, review and class strings
+    "Correction by {name}:": "Correção de {name}:",
+    "approved, in the character's knowledge":
+      "aprovada, no conhecimento da personagem",
+    "waiting for approval in the Knowledge base":
+      "a aguardar aprovação na Base de conhecimento",
+    "Correct this answer": "Corrigir esta resposta",
+    "What should {name} have said?": "O que deveria {name} ter dito?",
+    "Save correction": "Guardar correção",
+    "Added to the character's knowledge after approval in the Knowledge base.":
+      "É adicionada ao conhecimento da personagem após aprovação na Base de conhecimento.",
+    "Record the answers of {name} (1 = not at all, 5 = fully):":
+      "Registe as respostas de {name} (1 = nada, 5 = totalmente):",
+    "Supervisor's comment (optional)": "Comentário da chefia (opcional)",
+    "Save the supervisor's answers": "Guardar as respostas da chefia",
+    "retention test after {n} day": "teste de retenção após {n} dia",
+    "Approved, score {n}": "Aprovada, pontuação {n}",
+    "Bulk approved, score {n}": "Aprovada em lote, pontuação {n}",
+    "Score {from} → {to}: {reason}": "Pontuação {from} → {to}: {reason}",
+    "Score {n}": "Pontuação {n}",
+    "Accepted {n} AI mark": "Aceite {n} avaliação da IA",
+    "Accepted {n} AI marks": "Aceites {n} avaliações da IA",
+    "Reopened: {reason}": "Reaberta: {reason}",
   },
 };

@@ -163,6 +163,7 @@ export function CorrectReply({
   agentId: string;
   text: string;
 }) {
+  const t = useT();
   const session = useStore((s) => s.session)!;
   const agents = useStore((s) => s.agents);
   const knowledge = useStore((s) => s.knowledge);
@@ -179,12 +180,13 @@ export function CorrectReply({
   if (existing && !open)
     return (
       <div className="mt-1 rounded-lg border border-ok/30 bg-ok-soft/40 px-2.5 py-1.5 text-[12.5px]">
-        <b>Correction</b> by {existing.by}: {existing.text}
+        <b>{t("Correction by {name}:", { name: existing.by })}</b>{" "}
+        {existing.text}
         <span className="ml-1 text-muted">
           ·{" "}
           {doc?.status === "approved" || doc?.approved
-            ? "approved, in the character's knowledge"
-            : "waiting for approval in the Knowledge base"}
+            ? t("approved, in the character's knowledge")
+            : t("waiting for approval in the Knowledge base")}
         </span>
       </div>
     );
@@ -194,7 +196,7 @@ export function CorrectReply({
         onClick={() => setOpen(true)}
         className="mt-0.5 inline-flex items-center gap-1 text-[12px] text-brand hover:underline"
       >
-        <PencilLine size={12} /> Correct this answer
+        <PencilLine size={12} /> {t("Correct this answer")}
       </button>
     );
   const save = () => {
@@ -225,7 +227,9 @@ export function CorrectReply({
   return (
     <div className="mt-1 space-y-1.5 rounded-lg border border-line p-2.5">
       <label className="text-[12px] font-medium" htmlFor={`fix-${index}`}>
-        What should {agent?.name ?? "the character"} have said?
+        {t("What should {name} have said?", {
+          name: agent?.name ?? t("the character"),
+        })}
       </label>
       <Textarea
         id={`fix-${index}`}
@@ -240,14 +244,15 @@ export function CorrectReply({
           disabled={value.trim().length < 5}
           onClick={save}
         >
-          Save correction
+          {t("Save correction")}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <span className="self-center text-[11.5px] text-muted">
-          Added to the character&rsquo;s knowledge after approval in the
-          Knowledge base.
+          {t(
+            "Added to the character's knowledge after approval in the Knowledge base.",
+          )}
         </span>
       </div>
     </div>
@@ -376,13 +381,21 @@ export function TransferCard({
           {staff && (
             <div className="mt-4 space-y-3">
               <p className="text-[12.5px] text-muted">
-                Record {tr.supervisor}&rsquo;s answers (1 = not at all, 5 =
-                fully):
+                {t(
+                  "Record the answers of {name} (1 = not at all, 5 = fully):",
+                  {
+                    name: tr.supervisor,
+                  },
+                )}
               </p>
               {TRANSFER_QUESTIONS.map((q, i) => (
                 <div key={q} className="flex flex-wrap items-center gap-3">
-                  <span className="min-w-[260px] flex-1">{q}</span>
-                  <div className="flex gap-1" role="radiogroup" aria-label={q}>
+                  <span className="min-w-[260px] flex-1">{t(q)}</span>
+                  <div
+                    className="flex gap-1"
+                    role="radiogroup"
+                    aria-label={t(q)}
+                  >
                     {[1, 2, 3, 4, 5].map((v) => (
                       <button
                         key={v}
@@ -408,7 +421,8 @@ export function TransferCard({
                 rows={2}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="Supervisor's comment (optional)"
+                placeholder={t("Supervisor's comment (optional)")}
+                aria-label={t("Supervisor's comment (optional)")}
               />
               <Button
                 variant="primary"
@@ -425,7 +439,7 @@ export function TransferCard({
                   })
                 }
               >
-                Save the supervisor&rsquo;s answers
+                {t("Save the supervisor's answers")}
               </Button>
             </div>
           )}
@@ -444,7 +458,7 @@ export function TransferCard({
           </p>
           {TRANSFER_QUESTIONS.map((q, i) => (
             <div key={q} className="flex items-center justify-between gap-3">
-              <span>{staff ? q : t(q)}</span>
+              <span>{t(q)}</span>
               <span className="font-mono">{tr.answers![i]}/5</span>
             </div>
           ))}
