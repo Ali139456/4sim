@@ -3,6 +3,9 @@ import type { PhraseGroup } from "./types";
 
 export const round5Player: PhraseGroup = {
   fi: {
+    // Small fixes (task 15)
+    "Send my decision": "Lähetä päätökseni",
+    Minute: "Minuutti",
     // Level support (task 3)
     "Support removed: no Coach, no Advisor, no adaptation.":
       "Tuki poistettu: ei valmentajaa, ei neuvonantajaa, ei mukautusta.",
@@ -16,6 +19,9 @@ export const round5Player: PhraseGroup = {
       "Tuki mukautuu siihen, miten sinulla menee.",
   },
   el: {
+    // Small fixes (task 15)
+    "Send my decision": "Αποστολή της απόφασής μου",
+    Minute: "Λεπτό",
     "Support removed: no Coach, no Advisor, no adaptation.":
       "Χωρίς υποστήριξη: χωρίς Coach, χωρίς Σύμβουλο, χωρίς προσαρμογή.",
     "No Coach hints.": "Χωρίς υποδείξεις από τον Coach.",
@@ -27,6 +33,9 @@ export const round5Player: PhraseGroup = {
       "Η υποστήριξη προσαρμόζεται στην πρόοδό σας.",
   },
   it: {
+    // Small fixes (task 15)
+    "Send my decision": "Invia la mia decisione",
+    Minute: "Minuto",
     "Support removed: no Coach, no Advisor, no adaptation.":
       "Supporto rimosso: niente Coach, niente Consulente, nessun adattamento.",
     "No Coach hints.": "Nessun suggerimento del Coach.",
@@ -39,6 +48,9 @@ export const round5Player: PhraseGroup = {
       "Il supporto si adatta a come stai andando.",
   },
   sr: {
+    // Small fixes (task 15)
+    "Send my decision": "Pošalji moju odluku",
+    Minute: "Minut",
     "Support removed: no Coach, no Advisor, no adaptation.":
       "Podrška je uklonjena: nema trenera, nema savetnika, nema prilagođavanja.",
     "No Coach hints.": "Nema saveta trenera.",
@@ -49,6 +61,9 @@ export const round5Player: PhraseGroup = {
       "Podrška se prilagođava tome kako Vam ide.",
   },
   pt: {
+    // Small fixes (task 15)
+    "Send my decision": "Enviar a minha decisão",
+    Minute: "Minuto",
     "Support removed: no Coach, no Advisor, no adaptation.":
       "Apoio removido: sem Coach, sem Consultor, sem adaptação.",
     "No Coach hints.": "Sem pistas do Coach.",

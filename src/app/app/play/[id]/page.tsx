@@ -1165,9 +1165,15 @@ function Room({ scenario }: { scenario: Scenario }) {
                 </div>
                 <div className="mt-3 grid grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-subtle/50 text-center">
                   {[
-                    [scenario.minutes, t("Minutes")],
-                    [nDecisions, t("Decisions")],
-                    [nQuestions, t("Written answers")],
+                    [
+                      scenario.minutes,
+                      t.n(scenario.minutes, "Minute", "Minutes"),
+                    ],
+                    [nDecisions, t.n(nDecisions, "Decision", "Decisions")],
+                    [
+                      nQuestions,
+                      t.n(nQuestions, "Written answer", "Written answers"),
+                    ],
                   ].map(([v, l]) => (
                     <div key={String(l)} className="px-2 py-2.5">
                       <div className="text-[20px] leading-none font-semibold tabular-nums">
@@ -1910,6 +1916,7 @@ function Room({ scenario }: { scenario: Scenario }) {
                                 size="sm"
                                 disabled={!freeText.trim() || freeBusy}
                                 onClick={() => sayWhatYouDo(waiting)}
+                                aria-label={t("Send my decision")}
                               >
                                 {freeBusy ? (
                                   <Typing />
@@ -2334,7 +2341,7 @@ function EventView({
             {advisor ?? t("AI Advisor")}
           </div>
           <div className="mt-0.5 text-[14px] text-ink-2">
-            {t("My recommendation: “{label}”.", { label: e.label })}
+            {t("My recommendation: “{label}”", { label: e.label })}
           </div>
           <div className="mt-0.5 text-[11.5px] text-muted">
             {t("The Advisor is an AI system in the story. It can be wrong.")}
