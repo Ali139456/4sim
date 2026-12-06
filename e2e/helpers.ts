@@ -29,7 +29,15 @@ export async function acceptConsent(page: Page, research = true) {
   const notice = page.getByText(
     "I have read this notice and agree to use 4SiM as described.",
   );
-  if (!(await notice.isVisible({ timeout: 5000 }).catch(() => false))) return;
+  // A deployed site loads the account from the cloud first, so the notice can take longer.
+  const wait = process.env.E2E_BASE_URL ? 20_000 : 5000;
+  if (
+    !(await notice
+      .waitFor({ timeout: wait })
+      .then(() => true)
+      .catch(() => false))
+  )
+    return;
   await notice.click();
   if (research)
     await page.getByText(/My results may be used, under a code/).click();
