@@ -18,8 +18,9 @@ import {
   X,
 } from "lucide-react";
 import { Modal } from "@/components/Modal";
-import { pickForLanguage } from "@/lib/translateScenario";
+import { needsNativeReview, pickForLanguage } from "@/lib/translateScenario";
 import {
+  BundleError,
   bundleFileName,
   exportBundle,
   parseBundle,
@@ -43,7 +44,7 @@ import {
 } from "@/components/ui";
 import { Cover } from "@/components/Cover";
 import { plural } from "@/lib/format";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { Pager, usePaged } from "@/components/Pager";
 
 const CATS: (Category | "All")[] = [
@@ -74,15 +75,15 @@ function Library() {
   const deleteScenario = useStore((s) => s.deleteScenario);
   const knowledge = useStore((s) => s.knowledge);
   const competencies = useStore((s) => s.competencies);
+  const media = useStore((s) => s.media);
   const importScenario = useStore((s) => s.importScenario);
   const logAccess = useStore((s) => s.logAccess);
   const fileRef = useRef<HTMLInputElement>(null);
   const [plan, setPlan] = useState<ImportPlan | null>(null);
-  const [importError, setImportError] = useState("");
 
   const exportOne = (s: Scenario) => {
     const body = JSON.stringify(
-      exportBundle(s, agents, knowledge, competencies),
+      exportBundle(s, agents, knowledge, competencies, media),
       null,
       2,
     );
@@ -95,8 +96,8 @@ function Library() {
     a.click();
     URL.revokeObjectURL(url);
   };
+  // Validates the file and plans the import; problems are shown in a dialog (round 5 task 12).
   const readImport = async (f: File) => {
-    setImportError("");
     try {
       const b = parseBundle(await f.text());
       const st = useStore.getState();
@@ -106,12 +107,18 @@ function Library() {
           agents: st.agents,
           knowledge: st.knowledge,
           competencies: st.competencies,
+          media: st.media,
         }),
       );
     } catch (e) {
-      setImportError(
-        e instanceof Error ? e.message : "This file could not be read.",
-      );
+      await alertDialog({
+        title: t("Import failed"),
+        message:
+          e instanceof BundleError
+            ? t(e.key, e.vars)
+            : t("This file could not be read."),
+        tone: "danger",
+      });
     }
   };
   const confirmImport = () => {
@@ -189,7 +196,7 @@ function Library() {
                 }}
               />
               <Button onClick={() => fileRef.current?.click()}>
-                <Upload size={15} /> Import
+                <Upload size={15} /> {t("Import scenario")}
               </Button>
               <Button
                 variant="ai"
@@ -202,14 +209,6 @@ function Library() {
         }
       />
 
-      {importError && (
-        <p
-          role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-2.5 text-[13px] text-danger"
-        >
-          Import failed: {importError}
-        </p>
-      )}
       <Modal
         open={!!plan}
         title="Import simulation"
@@ -351,6 +350,12 @@ function Library() {
                         {s.status === "published" ? t("published") : t("draft")}
                       </Badge>
                     )}
+                    {staff && needsNativeReview(s) && (
+                      <Badge tone="overlay">
+                        <span className="h-1.5 w-1.5 rounded-full bg-orange-400" />
+                        {t("Needs native review")}
+                      </Badge>
+                    )}
                   </div>
                   <div className="absolute right-3 bottom-3 rounded-md bg-black/50 px-2 py-0.5 text-[12px] text-white backdrop-blur">
                     {s.minutes} min · Level {s.level}
@@ -386,7 +391,7 @@ function Library() {
                       {staff && (
                         <>
                           <IconButton
-                            label="Export"
+                            label={t("Export scenario")}
                             onClick={() => exportOne(s)}
                           >
                             <Download size={15} />

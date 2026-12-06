@@ -1,7 +1,7 @@
 // Knowledge documents in play: which ones a scenario uses, which a learner may open,
 // and keyword retrieval of the passages a character's reply should be based on (T3, T7).
 
-import type { Agent, KnowledgeDoc, Scenario, SourceRef } from "./types";
+import type { Agent, KnowledgeDoc, Run, Scenario, SourceRef } from "./types";
 
 /** Every document linked to the scenario: its own list, the cast's, and the cast agents' base documents. */
 export function scenarioDocIds(s: Scenario, agents: Agent[]): string[] {
@@ -92,4 +92,20 @@ export function wordOverlap(secret: string, reply: string): number {
   if (!s.length) return 0;
   const r = new Set(terms(reply));
   return s.filter((w) => r.has(w)).length / s.length;
+}
+
+/**
+ * Is a case document open to the learner yet (round 5 task 10)? A document released at a block
+ * opens once the run reaches that block; with no release block, or one that no longer exists, it is
+ * open from the start. Everything is open once the run has ended.
+ */
+export function docReleased(
+  s: Scenario,
+  run: Pick<Run, "events" | "currentBlockId" | "status">,
+  docId: string,
+): boolean {
+  const from = s.docRelease?.[docId];
+  if (!from || !s.nodes.some((n) => n.id === from)) return true;
+  if (run.status === "completed" || run.currentBlockId === from) return true;
+  return run.events.some((e) => "blockId" in e && e.blockId === from);
 }

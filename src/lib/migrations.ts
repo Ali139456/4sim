@@ -1,6 +1,7 @@
 // Data upgrades that keep old stored scenarios working (round 4). Pure functions, unit-tested.
 
-import type { CastMember, Scenario, StoryEvent } from "./types";
+import type { CastMember, Factor, Scenario, StoryEvent } from "./types";
+import { seedFactors } from "./seed";
 
 const MARK = /\s*\(\s*Reveal only when:\s*/i;
 
@@ -52,13 +53,40 @@ export function migrateScenario(s: Scenario): Scenario {
     const live = migrateScenario(s.live as Scenario);
     if (live !== s.live) out = { ...out, live };
   }
-  return out;
+  return migrateFactors(out);
 }
 
 /** The hidden fact as one line for places that show it as text. */
 export const hiddenLine = (c: Pick<CastMember, "hidden" | "revealWhen">) =>
-  c.hidden
-    ? c.revealWhen
-      ? `${c.hidden} (Reveal only when: ${c.revealWhen})`
-      : c.hidden
-    : "";
+  c.hidden ? (c.revealWhen ? `${c.hidden} (Reveal only when: ${c.revealWhen})` : c.hidden) : "";
+
+// ------------------------------------------------------------ factor codes (round 5 task 11)
+/** A stored factor value: the code only, e.g. "I-07". Names come from the factor library. */
+export const FACTOR_CODE = /^[IST]-\d{2}$/;
+
+/**
+ * The factor code for a stored entry: "I-01 Situational awareness" → "I-01", "i-1" → "I-01",
+ * "Situational awareness" → its code in the library. An entry that matches nothing is returned as
+ * it is (shown as "not in the library" in the builder), so nothing is lost.
+ */
+export function factorCode(entry: string, library: Pick<Factor, "code" | "name">[] = seedFactors): string {
+  const e = entry.trim();
+  const m = /^([IST])\s*-\s*(\d{1,2})(?!\d)/i.exec(e);
+  if (m) return `${m[1].toUpperCase()}-${m[2].padStart(2, "0")}`;
+  const name = e.toLowerCase();
+  return library.find((f) => f.name.trim().toLowerCase() === name)?.code ?? e;
+}
+
+/** Factor codes for a list of entries, without duplicates; the same array when nothing changes. */
+export function factorCodes(list: string[], library?: Pick<Factor, "code" | "name">[]): string[] {
+  const out = [...new Set(list.map((x) => factorCode(x, library)))];
+  return out.length === list.length && out.every((x, i) => x === list[i]) ? list : out;
+}
+
+/** Store factor codes only, on the scenario and its published copy. */
+export function migrateFactors(s: Scenario): Scenario {
+  const factors = factorCodes(s.factors ?? []);
+  const liveFactors = s.live ? factorCodes(s.live.factors ?? []) : undefined;
+  if (factors === s.factors && liveFactors === s.live?.factors) return s;
+  return { ...s, factors, ...(s.live ? { live: { ...s.live, factors: liveFactors! } } : {}) };
+}

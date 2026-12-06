@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dueEvents, applyStoryEvent, evaluateIndicators, routeBudget, validateScenario } from "../engine";
+import { dueEvents, applyStoryEvent, evaluateIndicators, validateScenario } from "../engine";
+import { analyzeRoutes } from "../routeAnalysis";
 import { redact } from "../pii";
 import { capWords, checkReply, SAFE_LINE } from "../ai/safety";
 import { matchIntent } from "../intent";
@@ -63,7 +64,7 @@ describe("behaviour indicators (AS04)", () => {
 describe("score budget per route (B38)", () => {
   it("finds every ending and a score range for each", () => {
     const s = scenario();
-    const budget = routeBudget(s);
+    const budget = analyzeRoutes(s).endings;
     expect(budget.length).toBe(s.nodes.filter((n) => n.type === "end").length);
     for (const r of budget.filter((x) => x.routes)) expect(r.max).toBeGreaterThanOrEqual(r.min);
   });

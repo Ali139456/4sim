@@ -1,13 +1,17 @@
-// Scenario export and import (T15): one JSON file with the scenario, its cast agents,
-// linked knowledge documents and competencies. Import resolves ID conflicts without
-// overwriting anything already in the workspace. Pure functions; the library page saves.
+// Scenario export and import (T15, round 5 task 12): one JSON file with the live scenario, its cast
+// agents, linked knowledge documents, competencies and the media it uses. Import validates the
+// file, upgrades older formats and resolves ID conflicts by making copies, without overwriting
+// anything already in the workspace. Pure functions; the library page saves.
 
 import { nanoid } from "nanoid";
-import type { Agent, Competency, KnowledgeDoc, Scenario } from "./types";
+import type { Agent, BlockType, Competency, KnowledgeDoc, MediaItem, Scenario } from "./types";
+import { KPI_KEYS } from "./types";
 import { scenarioDocIds } from "./docs";
 import { migrateScenario } from "./migrations";
 
 export const BUNDLE_FORMAT = "4sim-scenario";
+/** Current file format. 1: scenario, agents, knowledge, competencies. 2: + media, live version exported. */
+export const BUNDLE_VERSION = 2;
 
 export interface ScenarioBundle {
   format?: string;
@@ -17,39 +21,99 @@ export interface ScenarioBundle {
   agents: Agent[];
   knowledge: KnowledgeDoc[];
   competencies?: Competency[];
+  /** Media library items the scenario uses (pictures, video, audio), by URL. */
+  media?: MediaItem[];
 }
 
-/** Everything needed to play the scenario somewhere else. */
-export function exportBundle(s: Scenario, agents: Agent[], knowledge: KnowledgeDoc[], competencies: Competency[]): ScenarioBundle {
-  const { live: _live, ...scenario } = s;
-  void _live;
-  const castIds = new Set(s.cast.map((c) => c.agentId));
-  const docIds = new Set(scenarioDocIds(s, agents));
-  const compIds = new Set(s.competencies ?? []);
+/**
+ * A file that can't be imported. `key` and `vars` are the English message and its values, so the
+ * screen can translate it with t(key, vars).
+ */
+export class BundleError extends Error {
+  constructor(
+    public key: string,
+    public vars?: Record<string, string | number>,
+  ) {
+    super(key.replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m)));
+    this.name = "BundleError";
+  }
+}
+
+/** Everything needed to play the scenario somewhere else: the version learners play, not a pending draft. */
+export function exportBundle(
+  s: Scenario,
+  agents: Agent[],
+  knowledge: KnowledgeDoc[],
+  competencies: Competency[],
+  media: MediaItem[] = [],
+): ScenarioBundle {
+  const { live, ...draft } = s;
+  const scenario: Scenario = live ? { ...live, id: s.id } : draft;
+  const castIds = new Set(scenario.cast.map((c) => c.agentId));
+  const docIds = new Set(scenarioDocIds(scenario, agents));
+  const compIds = new Set(scenario.competencies ?? []);
+  const text = JSON.stringify(scenario);
   return {
     format: BUNDLE_FORMAT,
-    formatVersion: 1,
+    formatVersion: BUNDLE_VERSION,
     exportedAt: new Date().toISOString(),
     scenario,
     agents: agents.filter((a) => castIds.has(a.id)),
     knowledge: knowledge.filter((d) => docIds.has(d.id)),
     competencies: competencies.filter((c) => compIds.has(c.id)),
+    media: media.filter((m) => m.url && text.includes(m.url)),
   };
 }
 
-/** Throws a plain-language error when the file isn't a scenario export. */
+const BLOCK_TYPES: BlockType[] = ["start", "message", "agent", "decision", "question", "condition", "scene", "end"];
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+const isStr = (x: unknown): x is string => typeof x === "string" && x.length > 0;
+
+/**
+ * Read an export file: checks it is a 4SiM scenario, that its format is one this app knows, and that
+ * the scenario and its records are complete; older formats are upgraded. Throws a BundleError with a
+ * plain-language message otherwise.
+ */
 export function parseBundle(text: string): ScenarioBundle {
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error("This file isn't valid JSON.");
+    throw new BundleError("This file isn't valid JSON.");
   }
-  const b = data as Partial<ScenarioBundle>;
-  if (!b || typeof b !== "object" || !b.scenario || typeof b.scenario !== "object") throw new Error("This file has no scenario in it.");
-  const s = b.scenario as Partial<Scenario>;
-  if (!s.id || !s.title || !Array.isArray(s.nodes) || !Array.isArray(s.edges) || !Array.isArray(s.cast)) throw new Error("The scenario in this file is incomplete (id, title, nodes, edges or cast missing).");
-  return { ...b, scenario: b.scenario, agents: Array.isArray(b.agents) ? b.agents : [], knowledge: Array.isArray(b.knowledge) ? b.knowledge : [], competencies: Array.isArray(b.competencies) ? b.competencies : [] } as ScenarioBundle;
+  if (!isObj(data) || !isObj(data.scenario)) throw new BundleError("This file has no scenario in it.");
+  if (data.format !== undefined && data.format !== BUNDLE_FORMAT) throw new BundleError("This file is not a 4SiM scenario export.");
+  const version = data.formatVersion ?? 1;
+  if (typeof version !== "number" || version < 1) throw new BundleError("This file has an unknown format version.");
+  if (version > BUNDLE_VERSION)
+    throw new BundleError("This file was made by a newer version of 4SiM (format {version}). Update the app, then import it again.", { version });
+  const s = data.scenario;
+  if (!isStr(s.id) || !isStr(s.title) || !Array.isArray(s.nodes) || !Array.isArray(s.edges) || !Array.isArray(s.cast))
+    throw new BundleError("The scenario in this file is incomplete (id, title, nodes, edges or cast missing).");
+  const bad = s.nodes.find((n) => !isObj(n) || !isStr(n.id) || !BLOCK_TYPES.includes(n.type as BlockType) || !isObj(n.data));
+  if (bad !== undefined) throw new BundleError("A block in this file is damaged ({id}).", { id: isObj(bad) && isStr(bad.id) ? bad.id : "?" });
+  const ids = new Set(s.nodes.map((n) => (n as { id: string }).id));
+  if (s.edges.some((e) => !isObj(e) || !ids.has(e.source as string) || !ids.has(e.target as string)))
+    throw new BundleError("A link in this file points to a block that isn't in it.");
+  if (s.cast.some((c) => !isObj(c) || !isStr(c.agentId))) throw new BundleError("A cast member in this file has no character.");
+  if (!isObj(s.kpis) || KPI_KEYS.some((k) => typeof (s.kpis as Record<string, unknown>)[k] !== "number"))
+    throw new BundleError("The scenario in this file has no starting KPIs.");
+  const list = <T>(x: unknown, ok: (y: Record<string, unknown>) => boolean, damaged: string): T[] => {
+    if (x === undefined) return [];
+    if (!Array.isArray(x) || x.some((y) => !isObj(y) || !ok(y))) throw new BundleError(damaged);
+    return x as T[];
+  };
+  return {
+    format: BUNDLE_FORMAT,
+    // Older files are read as the current format: version 1 had no media.
+    formatVersion: BUNDLE_VERSION,
+    exportedAt: typeof data.exportedAt === "string" ? data.exportedAt : undefined,
+    scenario: s as unknown as Scenario,
+    agents: list<Agent>(data.agents, (a) => isStr(a.id) && isStr(a.name), "The characters in this file are damaged."),
+    knowledge: list<KnowledgeDoc>(data.knowledge, (d) => isStr(d.id) && isStr(d.title) && typeof d.content === "string", "The documents in this file are damaged."),
+    competencies: list<Competency>(data.competencies, (c) => isStr(c.id) && Array.isArray(c.levels), "The competencies in this file are damaged."),
+    media: list<MediaItem>(data.media, (m) => isStr(m.id) && isStr(m.url), "The media items in this file are damaged."),
+  };
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -61,14 +125,22 @@ export interface ImportPlan {
   agents: Agent[];
   knowledge: KnowledgeDoc[];
   competencies: Competency[];
+  media: MediaItem[];
   notes: string[];
 }
+
+/** Rename the keys of a record (agent IDs in stress changes, document IDs in releases). */
+const rekey = <V>(r: Record<string, V> | undefined, f: (k: string) => string): Record<string, V> | undefined =>
+  r && Object.fromEntries(Object.entries(r).map(([k, v]) => [f(k), v]));
 
 /**
  * Work out what to add. An ID already in use by identical content is reused;
  * an ID in use by different content gets a new ID and every reference is remapped.
  */
-export function planImport(b: ScenarioBundle, have: { scenarios: Scenario[]; agents: Agent[]; knowledge: KnowledgeDoc[]; competencies: Competency[] }): ImportPlan {
+export function planImport(
+  b: ScenarioBundle,
+  have: { scenarios: Scenario[]; agents: Agent[]; knowledge: KnowledgeDoc[]; competencies: Competency[]; media?: MediaItem[] },
+): ImportPlan {
   const notes: string[] = [];
   const docMap = new Map<string, string>();
   const knowledge: KnowledgeDoc[] = [];
@@ -100,6 +172,7 @@ export function planImport(b: ScenarioBundle, have: { scenarios: Scenario[]; age
     if (old) notes.push(`Character "${a.name}" already existed with different settings, so the imported one was added as a new character.`);
   }
   const agent = (id?: string) => (id ? agentMap.get(id) ?? id : id);
+  const agentKey = (id: string) => agentMap.get(id) ?? id;
 
   const competencies: Competency[] = [];
   for (const c of b.competencies ?? []) if (!have.competencies.some((x) => x.id === c.id)) competencies.push(c);
@@ -107,6 +180,14 @@ export function planImport(b: ScenarioBundle, have: { scenarios: Scenario[]; age
   if (missingComp.length) notes.push(`Competencies not found in this workspace: ${missingComp.join(", ")}.`);
   const missingAgents = b.scenario.cast.filter((c) => !b.agents.some((a) => a.id === c.agentId) && !have.agents.some((a) => a.id === c.agentId));
   if (missingAgents.length) notes.push(`Characters missing from the file: ${missingAgents.map((c) => c.agentId).join(", ")}.`);
+
+  // Media: add items whose link isn't in the library yet; a clashing ID gets a new one.
+  const media: MediaItem[] = [];
+  for (const m of b.media ?? []) {
+    if ((have.media ?? []).some((x) => x.url === m.url)) continue;
+    const id = (have.media ?? []).some((x) => x.id === m.id) ? `md-${nanoid(8)}` : m.id;
+    media.push({ ...m, id });
+  }
 
   const src = b.scenario;
   const taken = have.scenarios.some((s) => s.id === src.id);
@@ -116,17 +197,43 @@ export function planImport(b: ScenarioBundle, have: { scenarios: Scenario[]; age
     id: taken ? `sc-${nanoid(8)}` : src.id,
     title: taken ? `${src.title} (imported)` : src.title,
     sourceId: src.sourceId ?? src.id,
+    // A copy is not the shipped demo, whatever the file says.
+    demoRev: taken ? undefined : src.demoRev,
     // Imports start as drafts so an educator checks them before learners see them.
     status: "draft",
     live: undefined,
     cast: src.cast.map((c) => ({ ...c, agentId: agent(c.agentId)!, knowledgeIds: (c.knowledgeIds ?? []).map(doc) })),
-    nodes: src.nodes.map((n) => (n.data.agentId ? { ...n, data: { ...n.data, agentId: agent(n.data.agentId) } } : n)),
+    nodes: src.nodes.map((n) => ({
+      ...n,
+      data: {
+        ...n.data,
+        ...(n.data.agentId ? { agentId: agent(n.data.agentId) } : {}),
+        ...(n.data.options
+          ? { options: n.data.options.map((o) => (o.moods ? { ...o, moods: rekey(o.moods, agentKey) } : o)) }
+          : {}),
+      },
+    })),
     documents: src.documents?.map(doc),
+    ...(src.docRelease ? { docRelease: rekey(src.docRelease, doc) } : {}),
+    ...(src.agentVersions ? { agentVersions: rekey(src.agentVersions, agentKey) } : {}),
+    events: src.events?.map((e) => ({
+      ...e,
+      ...(e.agentId ? { agentId: agent(e.agentId) } : {}),
+      ...(e.moods ? { moods: rekey(e.moods, agentKey) } : {}),
+      trigger: e.trigger.agentId ? { ...e.trigger, agentId: agentKey(e.trigger.agentId) } : e.trigger,
+    })),
+    indicators: src.indicators?.map((i) =>
+      i.rule.kind === "asked"
+        ? { ...i, rule: { ...i.rule, agentId: agentKey(i.rule.agentId) } }
+        : i.rule.kind === "opened"
+          ? { ...i, rule: { ...i.rule, docId: doc(i.rule.docId) } }
+          : i,
+    ),
     createdAt: at,
     updatedAt: at,
   });
   if (taken) notes.push(`A simulation with ID ${src.id} already exists, so this one got a new ID.`);
-  return { scenario, agents, knowledge, competencies, notes };
+  return { scenario, agents, knowledge, competencies, media, notes };
 }
 
 /** File name for an export: a slug of the title and the version. */

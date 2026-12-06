@@ -13,7 +13,11 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { LANGS, useT } from "@/lib/i18n";
-import { applyTranslations, collectTexts } from "@/lib/translateScenario";
+import {
+  applyTranslations,
+  collectTexts,
+  needsNativeReview,
+} from "@/lib/translateScenario";
 import { translateScenarioTexts } from "@/lib/ai/client";
 import {
   KPI_KEYS,
@@ -41,6 +45,7 @@ import { Cover, PHOTOS, fileToCover } from "../Cover";
 import { MdTextarea } from "../MdTextarea";
 import { DEFAULT_REFLECTION } from "../play/Reflection";
 import { scenarioDocIds } from "@/lib/docs";
+import { storyOrder } from "@/lib/outline";
 import {
   EventsCard,
   HintsSetting,
@@ -803,7 +808,8 @@ function TranslateCard({ scenario }: { scenario: Scenario }) {
                 {c.title}
               </Link>{" "}
               <span className="text-muted">
-                ({c.status === "published" ? t("published") : t("draft")})
+                ({c.status === "published" ? t("published") : t("draft")}
+                {needsNativeReview(c) && ` · ${t("Needs native review")}`})
               </span>
             </li>
           ))}
@@ -818,9 +824,22 @@ function ScenarioDocsCard({ scenario }: { scenario: Scenario }) {
   const updateDoc = useStore((s) => s.updateDoc);
   const knowledge = useStore((s) => s.knowledge);
   const agents = useStore((s) => s.agents);
+  const t = useT();
   const linked = new Set(scenarioDocIds(scenario, agents));
   const docs = knowledge.filter((d) => linked.has(d.id));
   const others = knowledge.filter((d) => !linked.has(d.id));
+  // Blocks a document can be released at, in the order learners meet them (round 5 task 10).
+  const steps = storyOrder(scenario)
+    .map((x) => x.block)
+    .filter((b) => b.type !== "start");
+  const release = (docId: string, blockId: string) => {
+    const next = { ...scenario.docRelease };
+    if (blockId) next[docId] = blockId;
+    else delete next[docId];
+    updateScenario(scenario.id, {
+      docRelease: Object.keys(next).length ? next : undefined,
+    });
+  };
   return (
     <Card className="space-y-3 p-6 lg:col-span-2">
       <div>
@@ -831,6 +850,11 @@ function ScenarioDocsCard({ scenario }: { scenario: Scenario }) {
           Linked through the cast or added here. Ticked documents appear under
           &quot;Case documents&quot; in the player, and opening them is logged.
           Only approved documents are shown to learners.
+        </p>
+        <p className="mt-1 text-[12.5px] text-muted">
+          {t(
+            '"Available from" releases a document later in the story: until the learner reaches that block it is listed as "Available later" and can\'t be opened.',
+          )}
         </p>
       </div>
       {docs.length === 0 && (
@@ -858,6 +882,30 @@ function ScenarioDocsCard({ scenario }: { scenario: Scenario }) {
                 {d.approved ? "approved" : "draft: not shown until approved"}
               </span>
             </label>
+            {d.learnerVisible && (
+              <label className="flex shrink-0 items-center gap-1.5 text-[12px] text-muted">
+                {t("Available from")}
+                <select
+                  aria-label={t("Available from block, for {doc}", {
+                    doc: d.title,
+                  })}
+                  value={
+                    steps.some((b) => b.id === scenario.docRelease?.[d.id])
+                      ? scenario.docRelease![d.id]
+                      : ""
+                  }
+                  onChange={(e) => release(d.id, e.target.value)}
+                  className="h-8 max-w-[200px] rounded-lg border border-line-strong/70 bg-surface px-2 text-[12px] text-ink"
+                >
+                  <option value="">{t("the start")}</option>
+                  {steps.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.id} · {(b.data.title ?? b.type).slice(0, 40)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {(scenario.documents ?? []).includes(d.id) && (
               <IconButton
                 label="Remove from this scenario"
@@ -1094,7 +1142,7 @@ function FrameworkPicker({ scenario }: { scenario: Scenario }) {
                   key={f.id}
                   onClick={() => {
                     updateScenario(scenario.id, {
-                      factors: [...scenario.factors, `${f.code} ${f.name}`],
+                      factors: [...scenario.factors, f.code],
                     });
                     setQ("");
                   }}

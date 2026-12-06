@@ -328,6 +328,25 @@ export const passed = (
   g: GradingConfig = grading,
 ) => score != null && score >= (passScore ?? g.passMark);
 
+/** A decision's effects summed for scoring: safety counts double. */
+export const effectWeight = (effects: KpiDelta) =>
+  KPI_KEYS.reduce(
+    (t, k) => t + (effects[k] ?? 0) * (k === "safety" ? 2 : 1),
+    0,
+  );
+
+/** Decision score before clamping: end KPIs, summed effect weight and the ending reached. */
+export function rawDecisionPoints(
+  kpis: Kpis,
+  delta: number,
+  outcome?: Run["outcome"],
+): number {
+  const avgEnd = KPI_KEYS.reduce((a, k) => a + kpis[k], 0) / 4;
+  const outcomeBonus =
+    outcome === "success" ? 12 : outcome === "partial" ? 0 : -12;
+  return avgEnd * 0.7 + 15 + delta * 0.4 + outcomeBonus;
+}
+
 export function scoreRun(
   s: Scenario,
   run: Run,
@@ -346,15 +365,9 @@ export function scoreRun(
 
   // Decision quality: how much the learner's choices moved KPIs, safety weighted double.
   let delta = 0;
-  for (const d of decisions) {
-    if (d.kind !== "decision") continue;
-    for (const k of KPI_KEYS)
-      delta += (d.effects[k] ?? 0) * (k === "safety" ? 2 : 1);
-  }
-  const avgEnd = KPI_KEYS.reduce((a, k) => a + run.kpis[k], 0) / 4;
-  const outcomeBonus =
-    run.outcome === "success" ? 12 : run.outcome === "partial" ? 0 : -12;
-  const decisionScore = clamp(avgEnd * 0.7 + 15 + delta * 0.4 + outcomeBonus);
+  for (const d of decisions)
+    if (d.kind === "decision") delta += effectWeight(d.effects);
+  const decisionScore = clamp(rawDecisionPoints(run.kpis, delta, run.outcome));
 
   // Open answers count for 40% once marked (by the trainer, or provisionally by the AI assessor).
   const answers = openAnswers(s, run);
@@ -570,19 +583,7 @@ export function validateScenario(s: Scenario): Issue[] {
       text: `The highest-scoring option is option ${String.fromCharCode(65 + bias.position)} in ${Math.round(bias.share * 100)}% of decisions. Mix up the order${shuffleOn(s) ? " (learners see the options shuffled, but the debrief and exports use your order)" : ', or turn on "Shuffle answer options"'}.`,
     });
 
-  // Uneven routes (PRD B38): one successful route is worth far more than another.
-  const budget = routeBudget(s);
-  const wins = budget.filter((r) => r.outcome === "success" && r.routes > 0);
-  if (wins.length > 1) {
-    const best = Math.max(...wins.map((r) => r.max));
-    const low = wins.filter((r) => best - r.max > UNEVEN_POINTS);
-    for (const r of low)
-      issues.push({
-        level: "warning",
-        text: `Uneven routes: the best way to "${r.title}" scores at most ${r.max}, ${best - r.max} points below another successful ending.`,
-        blockId: r.endId,
-      });
-  }
+  // Route checks (uneven routes, endings no route reaches) are in routeAnalysis.ts.
   return issues;
 }
 
@@ -853,127 +854,4 @@ export function describeIndicator(
     case "hints_max":
       return `Used at most ${r.value} hint${r.value === 1 ? "" : "s"}`;
   }
-}
-
-// ------------------------------------------------------------ score budget
-/** Points between the best routes to two successful endings before they count as uneven (PRD B38). */
-export const UNEVEN_POINTS = 15;
-
-export interface RouteBudget {
-  endId: string;
-  title: string;
-  outcome: "success" | "partial" | "fail";
-  /** Number of distinct routes from Start to this ending (capped). */
-  routes: number;
-  /** Highest and lowest decision score a route to this ending can earn. */
-  max: number;
-  min: number;
-  /** KPIs at the end of the best route. */
-  best: Kpis;
-  decisions: { min: number; max: number };
-}
-
-/**
- * Every route from Start to each End, with the decision score it can earn (PRD B38).
- * Checks follow both branches; loops are cut; at most `cap` routes are walked.
- */
-export function routeBudget(s: Scenario, cap = 3000): RouteBudget[] {
-  const start = startBlock(s);
-  const out = new Map<string, RouteBudget>();
-  for (const n of s.nodes)
-    if (n.type === "end")
-      out.set(n.id, {
-        endId: n.id,
-        title: n.data.title || "End",
-        outcome: n.data.outcome ?? "partial",
-        routes: 0,
-        max: -1,
-        min: 101,
-        best: { ...s.kpis },
-        decisions: { min: Infinity, max: 0 },
-      });
-  if (!start) return [...out.values()];
-  let walked = 0;
-  const curve = s.kpiCurve ?? "diminishing";
-  const walk = (
-    id: string,
-    kpis: Kpis,
-    picks: { o: DecisionOption; block: string }[],
-    seen: Set<string>,
-  ) => {
-    if (walked >= cap) return;
-    const b = blockById(s, id);
-    if (!b || seen.has(id)) return;
-    if (b.type === "end") {
-      walked++;
-      const r = out.get(b.id)!;
-      const events: RunEvent[] = picks.map((p) => ({
-        kind: "decision",
-        blockId: p.block,
-        optionId: p.o.id,
-        label: p.o.label,
-        effects: p.o.effects,
-        safetyCritical: p.o.safetyCritical,
-        at: "",
-      }));
-      const { decisionScore } = scoreRun(s, {
-        ...newRunShell(s),
-        kpis,
-        events,
-        outcome: b.data.outcome ?? "partial",
-      });
-      r.routes++;
-      if (decisionScore > r.max) {
-        r.max = decisionScore;
-        r.best = kpis;
-      }
-      r.min = Math.min(r.min, decisionScore);
-      r.decisions = {
-        min: Math.min(r.decisions.min, picks.length),
-        max: Math.max(r.decisions.max, picks.length),
-      };
-      return;
-    }
-    const next = new Set(seen).add(id);
-    if (b.type === "decision") {
-      for (const o of b.data.options ?? []) {
-        const t = nextId(s, b.id, o.id);
-        if (t)
-          walk(
-            t,
-            applyEffects(kpis, o.effects, curve),
-            [...picks, { o, block: b.id }],
-            next,
-          );
-      }
-      return;
-    }
-    if (b.type === "condition") {
-      for (const h of ["yes", "no"]) {
-        const t = nextId(s, b.id, h);
-        if (t) walk(t, kpis, picks, next);
-      }
-      return;
-    }
-    const t = nextId(s, b.id);
-    if (t) walk(t, kpis, picks, next);
-  };
-  walk(start.id, { ...s.kpis }, [], new Set());
-  return [...out.values()].map((r) =>
-    r.routes ? r : { ...r, max: 0, min: 0, decisions: { min: 0, max: 0 } },
-  );
-}
-
-function newRunShell(s: Scenario): Run {
-  return {
-    id: "",
-    scenarioId: s.id,
-    learner: "",
-    startedAt: "",
-    kpis: { ...s.kpis },
-    events: [],
-    currentBlockId: null,
-    status: "completed",
-    review: "pending",
-  };
 }

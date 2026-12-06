@@ -2,6 +2,8 @@
 // language copy from the translated texts. Pure; the AI call is in /api/ai/translate.
 
 import type { Lang, Scenario } from "./types";
+import type { Issue } from "./engine";
+import { makeT, type T } from "./i18n-core";
 
 export interface TextItem {
   id: string;
@@ -79,6 +81,8 @@ export function applyTranslations(s: Scenario, tr: Record<string, string>, lang:
     lang,
     sourceId: s.sourceId ?? s.id,
     status: "draft",
+    // A machine translation waits for a native speaker before it can be published (round 5 task 13).
+    translationReview: { status: "needed" },
     version: 1,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -96,3 +100,28 @@ export function pickForLanguage(published: Scenario[], lang: Lang): Scenario[] {
     (fam) => fam.find((s) => (s.lang ?? "en") === lang) ?? fam.find((s) => !s.sourceId) ?? fam[0],
   );
 }
+
+// ------------------------------------------------------ native review (round 5 task 13)
+/** A language copy made from another scenario. */
+export const isTranslation = (s: Pick<Scenario, "lang" | "sourceId">) => !!(s.lang && s.sourceId);
+
+/**
+ * Does this copy still need a native speaker's check? New translations are marked "needed"; older
+ * translated drafts without the mark count as needing it too. Published copies made before the mark
+ * existed don't.
+ */
+export function needsNativeReview(s: Pick<Scenario, "lang" | "sourceId" | "status" | "translationReview">): boolean {
+  if (s.translationReview) return s.translationReview.status === "needed";
+  return isTranslation(s) && s.status === "draft";
+}
+
+/** Builder check: an unreviewed translation can't be published. */
+export function reviewIssues(s: Scenario, t: T = makeT("en")): Issue[] {
+  return needsNativeReview(s)
+    ? [{ level: "error", text: t('Translated copy: tick "Reviewed by a native speaker" before you publish it.') }]
+    : [];
+}
+
+/** The mark set by the "Reviewed by a native speaker" tick box. */
+export const nativeReview = (reviewed: boolean, by: string, at = new Date().toISOString()): NonNullable<Scenario["translationReview"]> =>
+  reviewed ? { status: "reviewed", by, at } : { status: "needed" };
