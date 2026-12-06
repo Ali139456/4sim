@@ -20,6 +20,13 @@ export const round5Results: PhraseGroup = {
       "Arvioitu tarkistetuista vastauksistasi ja toiminnastasi suorituksissa, jotka kouluttajasi on vahvistanut; tuoreet suoritukset painavat enemmän.",
     "Your skills appear here once your trainer confirms a run.":
       "Taitosi näkyvät täällä, kun kouluttajasi vahvistaa suorituksen.",
+    // Task 9: analytics preview
+    "Results are shown for groups of at least {n} learners, so no one can be singled out.":
+      "Tulokset näytetään vähintään {n} oppijan ryhmille, jotta ketään ei voi tunnistaa.",
+    "There is {n} learner so far.": "Toistaiseksi on {n} oppija.",
+    "There are {n} learners so far.": "Toistaiseksi on {n} oppijaa.",
+    "Fewer than {n} learners: preview only, not for research use":
+      "Alle {n} oppijaa: vain esikatselu, ei tutkimuskäyttöön",
   },
   el: {
     "1 run · confirmed": "1 εκτέλεση · επιβεβαιωμένη",
@@ -36,6 +43,13 @@ export const round5Results: PhraseGroup = {
       "Εκτιμάται από τις βαθμολογημένες απαντήσεις και τη συμπεριφορά σας στις εκτελέσεις που επιβεβαίωσε ο εκπαιδευτής σας· οι πιο πρόσφατες μετρούν περισσότερο.",
     "Your skills appear here once your trainer confirms a run.":
       "Οι δεξιότητές σας εμφανίζονται εδώ μόλις ο εκπαιδευτής σας επιβεβαιώσει μια εκτέλεση.",
+    // Task 9: analytics preview
+    "Results are shown for groups of at least {n} learners, so no one can be singled out.":
+      "Τα αποτελέσματα εμφανίζονται για ομάδες τουλάχιστον {n} εκπαιδευομένων, ώστε κανείς να μην ξεχωρίζει.",
+    "There is {n} learner so far.": "Μέχρι τώρα υπάρχει {n} εκπαιδευόμενος.",
+    "There are {n} learners so far.": "Μέχρι τώρα υπάρχουν {n} εκπαιδευόμενοι.",
+    "Fewer than {n} learners: preview only, not for research use":
+      "Λιγότεροι από {n} εκπαιδευόμενοι: μόνο προεπισκόπηση, όχι για ερευνητική χρήση",
   },
   it: {
     "1 run · confirmed": "1 sessione · confermata",
@@ -51,6 +65,13 @@ export const round5Results: PhraseGroup = {
       "Stimato dalle tue risposte valutate e dal tuo comportamento nelle sessioni confermate dal tuo formatore; le sessioni recenti contano di più.",
     "Your skills appear here once your trainer confirms a run.":
       "Le tue competenze appaiono qui quando il tuo formatore conferma una sessione.",
+    // Task 9: analytics preview
+    "Results are shown for groups of at least {n} learners, so no one can be singled out.":
+      "I risultati sono mostrati per gruppi di almeno {n} discenti, così nessuno può essere individuato.",
+    "There is {n} learner so far.": "Finora c'è {n} discente.",
+    "There are {n} learners so far.": "Finora ci sono {n} discenti.",
+    "Fewer than {n} learners: preview only, not for research use":
+      "Meno di {n} discenti: solo anteprima, non per uso di ricerca",
   },
   sr: {
     "1 run · confirmed": "1 pokušaj · potvrđen",
@@ -67,6 +88,13 @@ export const round5Results: PhraseGroup = {
       "Procenjeno na osnovu vaših ocenjenih odgovora i ponašanja u pokušajima koje je vaš trener potvrdio; noviji pokušaji se više računaju.",
     "Your skills appear here once your trainer confirms a run.":
       "Vaše veštine se pojavljuju ovde kada vaš trener potvrdi pokušaj.",
+    // Task 9: analytics preview
+    "Results are shown for groups of at least {n} learners, so no one can be singled out.":
+      "Rezultati se prikazuju za grupe od najmanje {n} polaznika, da niko ne bi mogao da se izdvoji.",
+    "There is {n} learner so far.": "Do sada postoji {n} polaznik.",
+    "There are {n} learners so far.": "Broj polaznika do sada: {n}.",
+    "Fewer than {n} learners: preview only, not for research use":
+      "Manje od {n} polaznika: samo pregled, nije za istraživačku upotrebu",
   },
   pt: {
     "1 run · confirmed": "1 execução · confirmada",
@@ -82,5 +110,12 @@ export const round5Results: PhraseGroup = {
       "Estimado a partir das respostas avaliadas e do comportamento nas execuções confirmadas pelo formador; as execuções recentes contam mais.",
     "Your skills appear here once your trainer confirms a run.":
       "As suas competências aparecem aqui quando o formador confirmar uma execução.",
+    // Task 9: analytics preview
+    "Results are shown for groups of at least {n} learners, so no one can be singled out.":
+      "Os resultados são mostrados para grupos de pelo menos {n} formandos, para que ninguém possa ser identificado.",
+    "There is {n} learner so far.": "Até agora há {n} formando.",
+    "There are {n} learners so far.": "Até agora há {n} formandos.",
+    "Fewer than {n} learners: preview only, not for research use":
+      "Menos de {n} formandos: apenas pré-visualização, não destinado a investigação",
   },
 };
