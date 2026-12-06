@@ -41,13 +41,6 @@ export default function SettingsPage() {
   }, []);
 
   const staff = session.role === "admin" || session.role === "educator";
-  const nav: { id: string; label: string; icon: LucideIcon }[] = [
-    { id: "language", label: "Language", icon: Globe },
-    ...(staff ? [{ id: "grading", label: "Grading", icon: Medal }] : []),
-    { id: "ai", label: session.role === "admin" ? "AI" : "About the AI", icon: Sparkles },
-    ...(staff ? [{ id: "data", label: "Data", icon: Database }] : []),
-  ];
-
   const synced = sync === "synced";
   const syncText =
     sync === "synced"
@@ -61,23 +54,8 @@ export default function SettingsPage() {
             : "Data is saved in this browser only. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to share data across users.";
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="space-y-6">
       <PageHeader eyebrow="Workspace" title={t("settings")} subtitle="Language, AI connection and demo data." />
-
-      <div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
-        {/* Section index */}
-        <nav aria-label="Settings sections" className="hidden lg:block">
-          <ul className="sticky top-6 space-y-1">
-            {nav.map((n) => (
-              <li key={n.id}>
-                <a href={`#${n.id}`} className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] text-ink-2 transition-colors hover:bg-subtle hover:text-ink">
-                  <n.icon size={16} className="text-muted" />
-                  {n.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
 
         <div className="min-w-0 space-y-6">
           <Section id="language" icon={Globe} tone="var(--brand)" title="Language" text="Interface language, AI character language and voice input/output.">
@@ -197,7 +175,6 @@ export default function SettingsPage() {
             </Section>
           )}
         </div>
-      </div>
     </div>
   );
 }
