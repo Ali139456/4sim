@@ -22,7 +22,12 @@ import {
 import { logRuns } from "@/lib/audit";
 import { ExportMenu } from "@/components/ExportMenu";
 import { DecisionShares } from "@/components/DecisionShares";
-import { MIN_GROUP, decisionShares, learnerCount } from "@/lib/analytics";
+import {
+  MIN_GROUP,
+  analyticsAccess,
+  decisionShares,
+  learnerCount,
+} from "@/lib/analytics";
 import { Badge, Button, Card, KPI_COLOR, Progress } from "@/components/ui";
 import { CATEGORY_DOT } from "@/components/AppShell";
 import { BarChart, StatCard, mean, pct, slot, today } from "./charts";
@@ -32,6 +37,7 @@ export function ResearcherHome() {
   const runs = useStore((s) => s.runs);
   const competencies = useStore((s) => s.competencies);
   const consents = useStore((s) => s.consents);
+  const role = useStore((s) => s.session)?.role;
   const t = useT();
 
   // Only learners who allowed research use (PRD G11).
@@ -84,13 +90,21 @@ export function ResearcherHome() {
     .sort((a, b) => b.n - a.n);
 
   // Shares per decision block: % of runs choosing each option at that decision (T8).
-  // Groups of fewer than MIN_GROUP learners are not shown (PRD G04).
+  // Groups of fewer than MIN_GROUP learners are not shown to researchers (PRD G04); educators
+  // and admins see them as a preview (round 5, task 9).
+  const hidden = (learners: number) =>
+    analyticsAccess(role, learners) === "hidden";
   const shares = decisionShares(data, scenarios).filter(
     (b) =>
-      learnerCount(data.filter((r) => r.scenarioId === b.scenarioId)) >=
-      MIN_GROUP,
+      !hidden(learnerCount(data.filter((r) => r.scenarioId === b.scenarioId))),
   );
-  const small = participants < MIN_GROUP;
+  const access = analyticsAccess(role, participants);
+  const small = access === "hidden";
+  const soFar = t.n(
+    participants,
+    "There is {n} learner so far.",
+    "There are {n} learners so far.",
+  );
 
   return (
     <div className="space-y-6">
@@ -145,9 +159,26 @@ export function ResearcherHome() {
         <Card className="flex items-center gap-3 p-4 text-[13.5px] text-ink-2">
           <ShieldAlert size={17} className="shrink-0 text-warn" />
           {t(
-            "Results are shown for groups of at least {n} learners, so no one can be singled out. There are {m} so far.",
-            { n: MIN_GROUP, m: participants },
-          )}
+            "Results are shown for groups of at least {n} learners, so no one can be singled out.",
+            { n: MIN_GROUP },
+          )}{" "}
+          {soFar}
+        </Card>
+      )}
+      {access === "preview" && (
+        <Card className="flex items-center gap-3 border-warn/40 bg-warn-soft p-4 text-[13.5px] text-ink-2">
+          <ShieldAlert size={17} className="shrink-0 text-warn" />
+          <span role="status">
+            <b>
+              {t(
+                "Fewer than {n} learners: preview only, not for research use",
+                {
+                  n: MIN_GROUP,
+                },
+              )}
+            </b>{" "}
+            {soFar}
+          </span>
         </Card>
       )}
       {!small && (
@@ -375,7 +406,7 @@ export function ResearcherHome() {
                         <td className="px-3 py-2.5 text-right font-mono">
                           {n}
                         </td>
-                        {n && learners < MIN_GROUP ? (
+                        {n && hidden(learners) ? (
                           <td
                             colSpan={3}
                             className="px-5 py-2.5 text-right text-[12px] text-muted"

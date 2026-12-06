@@ -1,6 +1,6 @@
 // Research and class analytics (T8, T16). Pure functions over runs, unit-tested.
 
-import type { KpiKey, Run, Scenario } from "./types";
+import type { KpiKey, Role, Run, Scenario } from "./types";
 import { KPI_KEYS } from "./types";
 import { mean } from "./surveys";
 
@@ -33,6 +33,16 @@ export interface BlockShare {
  * who did what. Exports for approved research are not affected.
  */
 export const MIN_GROUP = 5;
+/**
+ * What a role sees of an aggregate over `learners` people (round 5, task 9). Researchers keep
+ * k-anonymity (k = MIN_GROUP); educators and admins get a preview of small groups during setup
+ * and pilots, shown with a "not for research use" banner.
+ */
+export function analyticsAccess(role: Role | undefined, learners: number): "full" | "preview" | "hidden" {
+  if (learners >= MIN_GROUP) return "full";
+  return role === "educator" || role === "admin" ? "preview" : "hidden";
+}
+
 export const learnerCount = (runs: Pick<Run, "learner">[]) => new Set(runs.map((r) => r.learner)).size;
 
 export function decisionShares(runs: Run[], scenarios: Scenario[]): BlockShare[] {

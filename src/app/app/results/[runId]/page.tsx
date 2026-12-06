@@ -63,6 +63,8 @@ import {
 } from "@/components/ui";
 import type { AiMark, Grade, Rating, Run, Scenario } from "@/lib/types";
 import { confirmDialog } from "@/components/Dialogs";
+import { Markdown, MdInline } from "@/components/Markdown";
+import { auditText } from "@/lib/auditText";
 
 export default function DebriefPage({
   params,
@@ -633,7 +635,7 @@ export default function DebriefPage({
               <ul className="mt-2 space-y-1">
                 {run.audit!.map((a, k) => (
                   <li key={k}>
-                    {fmtDateTime(a.at, lang)} · {a.by}: {a.action}
+                    {fmtDateTime(a.at, lang)} · {a.by}: {auditText(t, a.action)}
                   </li>
                 ))}
               </ul>
@@ -677,7 +679,7 @@ export default function DebriefPage({
                 )}
               >
                 <div className="text-[12px] font-medium text-muted">
-                  {block?.data.title}
+                  <MdInline text={block?.data.title} />
                 </div>
                 <div className="mt-1 flex items-start gap-2 font-medium">
                   {e.safetyCritical ? (
@@ -697,7 +699,7 @@ export default function DebriefPage({
                         {optionLetter(block, run, e.optionId)}.
                       </span>
                     )}
-                    {e.label}
+                    <MdInline text={e.label} />
                   </span>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1">
@@ -718,13 +720,13 @@ export default function DebriefPage({
                 </div>
                 {opt?.feedback && (
                   <p className="mt-2 text-[13.5px] leading-relaxed text-ink-2">
-                    {opt.feedback}
+                    <MdInline text={opt.feedback} />
                   </p>
                 )}
                 {best && best.id !== e.optionId && (
                   <p className="mt-2 text-[12.5px] text-muted">
                     {t("Stronger option:")}{" "}
-                    <span className="text-ink-2">{best.label}</span>
+                    <MdInline className="text-ink-2" text={best.label} />
                   </p>
                 )}
                 <ItemComment
@@ -787,7 +789,7 @@ export default function DebriefPage({
                         </span>
                       </span>
                     )}
-                    <span className="min-w-0">{block?.data.text}</span>
+                    <MdInline className="min-w-0" text={block?.data.text} />
                   </div>
                   <p className="mt-2 flex gap-2 text-[14px]">
                     <MessageSquareQuote
@@ -798,7 +800,8 @@ export default function DebriefPage({
                   </p>
                   {block?.data.rubric && (
                     <p className="mt-2 text-[12.5px] text-muted">
-                      {t("A strong answer:")} {block.data.rubric}
+                      {t("A strong answer:")}{" "}
+                      <MdInline text={block.data.rubric} />
                     </p>
                   )}
                   {must.length > 0 && (
@@ -911,7 +914,7 @@ export default function DebriefPage({
             {run.reflection.map((r, i) => (
               <div key={i}>
                 <div className="text-[12.5px] font-medium text-muted">
-                  {r.prompt}
+                  <MdInline text={r.prompt} />
                 </div>
                 <p className="mt-0.5 whitespace-pre-wrap text-[14px]">
                   {r.text}
@@ -933,14 +936,17 @@ export default function DebriefPage({
                     {t("Scene")} ·{" "}
                   </span>
                   <span className="font-medium">{e.scene}</span>
-                  {e.text && <span className="text-muted"> — {e.text}</span>}
+                  {e.text && (
+                    <span className="text-muted">
+                      {" "}
+                      — <MdInline text={e.text} />
+                    </span>
+                  )}
                 </p>
               );
             if (e.kind === "narration")
               return (
-                <p key={i} className="text-muted italic">
-                  {e.text}
-                </p>
+                <Markdown key={i} text={e.text} className="text-muted italic" />
               );
             if (e.kind === "agent") {
               const a = agents.find((x) => x.id === e.agentId);
@@ -950,7 +956,7 @@ export default function DebriefPage({
                     <span className="font-semibold" style={{ color: a?.color }}>
                       {a?.name}:
                     </span>{" "}
-                    {e.text}{" "}
+                    <MdInline text={e.text} />{" "}
                     {e.ai && (
                       <span className="text-[11px] text-ai">({t("AI")})</span>
                     )}
@@ -997,13 +1003,14 @@ export default function DebriefPage({
               return (
                 <p key={i} className="font-medium text-brand">
                   → {e.by ? `${e.by}: ` : ""}
-                  {e.label}
+                  <MdInline text={e.label} />
                 </p>
               );
             if (e.kind === "advice")
               return (
                 <p key={i} className="text-[12.5px] text-ai">
-                  🤖 {scenario.advisor?.name ?? t("AI Advisor")}: “{e.label}” (
+                  🤖 {scenario.advisor?.name ?? t("AI Advisor")}: “
+                  <MdInline text={e.label} />” (
                   {e.right
                     ? t("the advice was right")
                     : t("the advice was wrong")}
@@ -1021,14 +1028,20 @@ export default function DebriefPage({
             if (e.kind === "hint")
               return (
                 <p key={i} className="text-[12.5px] text-warn">
-                  💡 {t("Coach · hint {n}", { n: e.level })}: {e.text}
+                  💡 {t("Coach · hint {n}", { n: e.level })}:{" "}
+                  <MdInline text={e.text} />
                 </p>
               );
             if (e.kind === "event")
               return (
                 <p key={i} className="text-[12.5px] font-medium text-ink-2">
                   ⚡ {e.title}
-                  {e.text ? ` — ${e.text}` : ""}
+                  {e.text ? (
+                    <>
+                      {" "}
+                      — <MdInline text={e.text} />
+                    </>
+                  ) : null}
                 </p>
               );
             if (e.kind === "intent")

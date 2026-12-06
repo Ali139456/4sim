@@ -374,9 +374,12 @@ export function skillEstimates(
   scenarios: Scenario[],
   competencies: Competency[],
   learner: string,
+  opts: { confirmedOnly?: boolean } = {},
 ): SkillEstimate[] {
   const mine = runs
     .filter((r) => r.learner === learner && r.status === "completed")
+    // "My skills" counts only runs the trainer confirmed (round 5, task 5).
+    .filter((r) => !opts.confirmedOnly || r.review === "approved")
     .sort((a, b) =>
       (a.finishedAt ?? a.startedAt).localeCompare(b.finishedAt ?? b.startedAt),
     );

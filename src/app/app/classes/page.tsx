@@ -329,9 +329,11 @@ function ClassDetail({
                     {(a.retentionDays ?? 21) > 0 && (
                       <span>
                         ·{" "}
-                        {t("retention test after {n} days", {
-                          n: a.retentionDays ?? 21,
-                        })}
+                        {t.n(
+                          a.retentionDays ?? 21,
+                          "retention test after {n} day",
+                          "retention test after {n} days",
+                        )}
                       </span>
                     )}
                   </div>

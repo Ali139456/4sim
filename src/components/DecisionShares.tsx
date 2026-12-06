@@ -3,6 +3,8 @@
 import type { BlockShare } from "@/lib/analytics";
 import { useT } from "@/lib/i18n";
 import { Badge, cn } from "@/components/ui";
+import { MdInline } from "@/components/Markdown";
+import { stripMarkdown } from "@/lib/markdown";
 
 /** Per-decision table: n runs, % per option, how many chose the safety-critical option (T8). `empty` is English, translated here. */
 export function DecisionShares({
@@ -47,7 +49,9 @@ export function DecisionShares({
               className="border-b border-line/70 align-top"
             >
               <td className="py-2.5 pr-3">
-                <div className="font-medium">{b.title}</div>
+                <div className="font-medium">
+                  <MdInline text={b.title} />
+                </div>
                 {showScenario && (
                   <div className="text-[11.5px] text-muted">{b.scenario}</div>
                 )}
@@ -77,9 +81,9 @@ export function DecisionShares({
                       </span>
                       <span
                         className="min-w-0 truncate text-[12.5px]"
-                        title={o.label}
+                        title={stripMarkdown(o.label)}
                       >
-                        {o.label}
+                        {stripMarkdown(o.label)}
                       </span>
                       {o.safetyCritical && (
                         <Badge tone="danger">{t("safety-critical")}</Badge>

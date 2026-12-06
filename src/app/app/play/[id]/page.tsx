@@ -2533,7 +2533,7 @@ function EventView({
             )}
           </div>
           <div className="mt-1 inline-block rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-2.5 text-[14.5px] leading-relaxed">
-            {e.text}
+            <Markdown text={e.text} />
           </div>
           {e.sources?.length ? (
             <SourceChips

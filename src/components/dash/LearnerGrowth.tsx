@@ -61,7 +61,9 @@ export function SkillEstimates() {
   const runs = useStore((s) => s.runs);
   const scenarios = useStore((s) => s.scenarios);
   const competencies = useStore((s) => s.competencies);
-  const skills = skillEstimates(runs, scenarios, competencies, session.name);
+  const skills = skillEstimates(runs, scenarios, competencies, session.name, {
+    confirmedOnly: true,
+  });
   return (
     <Card className="p-5">
       <h3 className="flex items-center gap-1.5 text-[14px] font-semibold">
@@ -69,7 +71,7 @@ export function SkillEstimates() {
       </h3>
       <p className="text-[12.5px] text-muted">
         {t(
-          "Estimated from your marked answers and behaviour across all runs; recent runs count more.",
+          "Estimated from your marked answers and behaviour in the runs your trainer confirmed; recent runs count more.",
         )}
       </p>
       {skills.length ? (
@@ -130,7 +132,7 @@ export function SkillEstimates() {
         </ul>
       ) : (
         <p className="mt-3 rounded-lg bg-subtle px-4 py-5 text-center text-[13px] text-muted">
-          {t("Your skills appear here once your answers are marked.")}
+          {t("Your skills appear here once your trainer confirms a run.")}
         </p>
       )}
     </Card>
