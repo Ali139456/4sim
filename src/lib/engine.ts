@@ -21,6 +21,7 @@ import type {
   StoryEvent,
 } from "./types";
 import { DEFAULT_GRADING, KPI_KEYS } from "./types";
+import { eventHasMessage } from "./storyEvents";
 
 export const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 
@@ -533,6 +534,11 @@ export function validateScenario(s: Scenario): Issue[] {
       issues.push({
         level: "error",
         text: `Event "${ev.title}" waits for a choice that no longer exists.`,
+      });
+    if (!eventHasMessage(ev))
+      issues.push({
+        level: "error",
+        text: `Event "${ev.title}" has no message for the learner. Write a message, or a line a character says.`,
       });
     if (ev.agentId && ev.line && !castIds.has(ev.agentId))
       issues.push({

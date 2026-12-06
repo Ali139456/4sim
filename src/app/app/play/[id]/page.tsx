@@ -119,6 +119,7 @@ import {
   ReflectionStep,
 } from "@/components/play/Reflection";
 import { learnerDocs } from "@/lib/docs";
+import { eventLine, eventMessage } from "@/lib/storyEvents";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
@@ -417,7 +418,8 @@ function Room({ scenario }: { scenario: Scenario }) {
             kind: "event",
             eventId: ev.id,
             title: ev.title,
-            text: ev.text,
+            // The message card; older data kept it in the speaker-less character line (round 5, task 1).
+            text: eventMessage(ev),
             effects: ev.effects,
             ...(ev.audio ? { audio: ev.audio, caption: ev.audioCaption } : {}),
             at: now(),
@@ -426,8 +428,9 @@ function Room({ scenario }: { scenario: Scenario }) {
         );
         if (ev.effects && Object.values(ev.effects).some(Boolean))
           setDelta(kpiChange(cur.kpis, applied.kpis));
-        if (ev.agentId && ev.line)
-          await voiceLine(ev.agentId, { intent: ev.line, fallback: ev.line });
+        const line = eventLine(ev);
+        if (ev.agentId && line)
+          await voiceLine(ev.agentId, { intent: line, fallback: line });
         if (ev.insertBlockId) await playInserted(ev.insertBlockId);
       }
     } finally {
