@@ -44,6 +44,7 @@ import { scenarioDocIds } from "@/lib/docs";
 import {
   EventsCard,
   HintsSetting,
+  ShuffleSetting,
   IndicatorsCard,
   RouteBudgetCard,
 } from "./RulesCards";
@@ -368,6 +369,7 @@ export function ScoringTab({ scenario }: { scenario: Scenario }) {
       <EventsCard scenario={scenario} />
       <IndicatorsCard scenario={scenario} />
       <HintsSetting scenario={scenario} />
+      <ShuffleSetting scenario={scenario} />
 
       <Card className="overflow-hidden">
         <div className="border-b border-line px-6 py-4">

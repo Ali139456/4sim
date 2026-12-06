@@ -131,6 +131,7 @@ import { learnerDocs } from "@/lib/docs";
 import { eventLine, eventMessage } from "@/lib/storyEvents";
 import { levelSupportLines } from "@/lib/levelText";
 import { playFeedback } from "@/lib/decisionFeedback";
+import { optionOrders, orderedOptions, shuffleOn } from "@/lib/optionOrder";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
@@ -870,6 +871,10 @@ function Room({ scenario }: { scenario: Scenario }) {
       events: [...order, ...sys],
       agentVersions,
       ...(levels.length > 1 || retention ? { level: lv } : {}),
+      // Seeded per run and stored, so a reload shows the same order (round 5, task 19).
+      ...(shuffleOn(scenario)
+        ? { optionOrder: optionOrders(scenario, r.id) }
+        : {}),
       ...(retention ? { mode: "retention" as const } : {}),
       ...(members.length >= 2 ? { team: members } : {}),
       ...(pre ? { surveys: { pre } } : {}),
@@ -1874,7 +1879,7 @@ function Room({ scenario }: { scenario: Scenario }) {
                       disabled={busy}
                     />
                   ) : (
-                    (waiting.data.options ?? []).map((o, i) => (
+                    orderedOptions(waiting, run).map((o, i) => (
                       <button
                         key={o.id}
                         onClick={() => choose(waiting, o)}

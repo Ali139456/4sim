@@ -11,6 +11,7 @@ import {
   routeBudget,
 } from "@/lib/engine";
 import { scenarioDocIds } from "@/lib/docs";
+import { shuffleOn } from "@/lib/optionOrder";
 import {
   KPI_KEYS,
   type EventTrigger,
@@ -882,6 +883,36 @@ export function IndicatorsCard({ scenario }: { scenario: Scenario }) {
           );
         })}
       </div>
+    </Card>
+  );
+}
+
+/** Shuffle decision options per run (round 5, task 19). */
+export function ShuffleSetting({ scenario }: { scenario: Scenario }) {
+  const updateScenario = useStore((s) => s.updateScenario);
+  return (
+    <Card className="flex items-start justify-between gap-4 p-6">
+      <div>
+        <h3 className="font-medium">Shuffle answer options</h3>
+        <p className="mt-1 max-w-2xl text-[13px] text-muted">
+          Each run shows the options of every decision in its own order, so
+          learners can&apos;t learn that the best answer is always A. Links and
+          scores don&apos;t change. The debrief shows the letters the learner
+          saw.
+        </p>
+      </div>
+      <label className="flex shrink-0 items-center gap-2 text-[13px] font-medium">
+        <input
+          type="checkbox"
+          checked={shuffleOn(scenario)}
+          onChange={(e) =>
+            updateScenario(scenario.id, {
+              shuffleOptions: e.target.checked ? undefined : false,
+            })
+          }
+        />
+        On
+      </label>
     </Card>
   );
 }

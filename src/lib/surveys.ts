@@ -141,7 +141,7 @@ export function surveyColumns(run: Run) {
 }
 
 /** Seeded pseudo-random numbers (mulberry32), so a learner's shuffle can be reproduced. */
-function rng(seed: string) {
+export function rng(seed: string) {
   let h = 1779033703 ^ seed.length;
   for (let i = 0; i < seed.length; i++) {
     h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
