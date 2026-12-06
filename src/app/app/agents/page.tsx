@@ -1,6 +1,6 @@
 "use client";
 
-import { Pager, usePaged } from "@/components/Pager";
+import { Pager, useGridPageSize, usePaged } from "@/components/Pager";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -177,7 +177,8 @@ function Agents() {
           ? (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "")
           : a.name.localeCompare(b.name),
     );
-  const paged = usePaged(list, 12, `${filter}|${needle}|${sort}`);
+  const grid = useGridPageSize(3);
+  const paged = usePaged(list, grid.perPage, `${filter}|${needle}|${sort}`);
   const agent = agents.find((a) => a.id === open);
 
   function duplicate(a: Agent) {
@@ -344,7 +345,10 @@ function Agents() {
           No characters match. Try another search or filter.
         </div>
       ) : view === "grid" ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
+        <div
+          ref={grid.ref}
+          className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3"
+        >
           {paged.items.map((a) => {
             const used = usedBy(a.id);
             const docs = docsOf(a);

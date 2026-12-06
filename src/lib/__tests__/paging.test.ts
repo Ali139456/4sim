@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageButtons, pageSlice } from "../paging";
+import { columnCount, pageButtons, pageSlice, perPageForGrid } from "../paging";
 
 const list = Array.from({ length: 14 }, (_, i) => i + 1);
 
@@ -40,5 +40,17 @@ describe("pageButtons", () => {
   it("collapses long ranges around the current page", () => {
     expect(pageButtons(6, 12)).toEqual([1, null, 5, 6, 7, null, 12]);
     expect(pageButtons(1, 12)).toEqual([1, 2, null, 12]);
+  });
+});
+
+describe("whole rows per page", () => {
+  it("reads the column count of a grid", () => {
+    expect(columnCount("200px 200px 200px 200px 200px")).toBe(5);
+    expect(columnCount("none")).toBe(0);
+  });
+  it("fills every row: 5 columns × 3 rows = 15, so 27 characters end on full rows", () => {
+    expect(perPageForGrid(5, 3)).toBe(15);
+    const first = pageSlice(Array.from({ length: 27 }), 1, 15);
+    expect(first.items.length % 5).toBe(0);
   });
 });

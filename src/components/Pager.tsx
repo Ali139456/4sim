@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { pageButtons, pageSlice } from "@/lib/paging";
+import {
+  columnCount,
+  pageButtons,
+  pageSlice,
+  perPageForGrid,
+} from "@/lib/paging";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/components/ui";
 
@@ -15,6 +20,29 @@ export function usePaged<T>(list: T[], perPage: number, resetKey = "") {
   useEffect(() => setPage(1), [resetKey]);
   const slice = pageSlice(list, page, perPage);
   return { ...slice, setPage };
+}
+
+/**
+ * Page size for a card grid that fills whole rows: `rows` rows of however many columns the grid
+ * shows at the current width. Attach `ref` to the grid element; until it is measured `fallback`
+ * columns are assumed.
+ */
+export function useGridPageSize(rows: number, fallback = 4) {
+  const [cols, setCols] = useState(fallback);
+  const observer = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((el: HTMLElement | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
+    if (!el) return;
+    const read = () => {
+      const n = columnCount(getComputedStyle(el).gridTemplateColumns);
+      if (n) setCols(n);
+    };
+    read();
+    observer.current = new ResizeObserver(read);
+    observer.current.observe(el);
+  }, []);
+  return { ref, perPage: perPageForGrid(cols, rows) };
 }
 
 export function Pager({

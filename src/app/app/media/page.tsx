@@ -1,6 +1,6 @@
 "use client";
 
-import { Pager, usePaged } from "@/components/Pager";
+import { Pager, useGridPageSize, usePaged } from "@/components/Pager";
 import { useMemo, useState } from "react";
 import { nanoid } from "nanoid";
 import { AlertTriangle, Link2, Plus, Trash2, Upload } from "lucide-react";
@@ -68,7 +68,8 @@ export default function MediaPage() {
   const list = searchMedia(media, q, kind || undefined).filter(
     (m) => !tag || m.tags.includes(tag),
   );
-  const paged = usePaged(list, 12, `${q}|${kind}|${tag}`);
+  const grid = useGridPageSize(3);
+  const paged = usePaged(list, grid.perPage, `${q}|${kind}|${tag}`);
   const missing = media.filter((m) => m.consent === "missing").length;
   const session = useStore((s) => s.session)!;
 
@@ -149,7 +150,10 @@ export default function MediaPage() {
             : "No media yet. Add pictures and videos once, then use them in any simulation."}
         </Card>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+        <div
+          ref={grid.ref}
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5"
+        >
           {paged.items.map((m) => {
             const Icon = KIND_ICON[m.kind];
             const uses = usedIn(m.url);

@@ -41,3 +41,13 @@ export function pageButtons(page: number, pages: number): (number | null)[] {
   }
   return out;
 }
+
+/** Number of columns in a CSS grid, from its computed grid-template-columns ("200px 200px 200px" → 3). */
+export function columnCount(template: string): number {
+  if (!template || template === "none") return 0;
+  return template.trim().split(/\s+/).length;
+}
+
+/** Items per page for a card grid: whole rows only, so the last row on a page is never half empty. */
+export const perPageForGrid = (columns: number, rows: number) =>
+  Math.max(1, columns) * Math.max(1, rows);
