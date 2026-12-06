@@ -9,7 +9,7 @@ import { useHydrated, useStore } from "@/lib/store";
 import { supabase, supabaseEnabled } from "@/lib/supabase/client";
 import { useTheme } from "@/lib/theme";
 import type { Role } from "@/lib/types";
-import { Button, Field, IconTile, Input, cn } from "@/components/ui";
+import { Button, Field, IconTile, Input, PasswordInput, cn } from "@/components/ui";
 import { Cover } from "@/components/Cover";
 
 /** Built-in demo accounts. They sign in locally and never touch Supabase. */
@@ -140,7 +140,7 @@ export default function LoginPage() {
               <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@university.fi" autoComplete="username" />
             </Field>
             <Field label="Password">
-              <Input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+              <PasswordInput required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
             </Field>
             {mode === "signup" && (
               <p className="rounded-lg bg-subtle px-3 py-2 text-[12.5px] text-muted">New accounts start as learners. An admin gives educator, researcher or admin access.</p>

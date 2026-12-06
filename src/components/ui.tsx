@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -167,6 +168,36 @@ export function Textarea({
       )}
       {...rest}
     />
+  );
+}
+
+/** Password field with a button to show or hide what was typed. */
+export function PasswordInput({
+  className,
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const [shown, setShown] = useState(false);
+  return (
+    <span className="relative block">
+      <input
+        type={shown ? "text" : "password"}
+        className={cn(
+          "h-10 w-full rounded-lg border border-line bg-surface pr-11 pl-3 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none",
+          className,
+        )}
+        {...rest}
+      />
+      <button
+        type="button"
+        onClick={() => setShown((v) => !v)}
+        aria-label={shown ? "Hide password" : "Show password"}
+        aria-pressed={shown}
+        title={shown ? "Hide password" : "Show password"}
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-muted transition hover:text-ink focus-visible:text-ink"
+      >
+        {shown ? <EyeOff size={17} /> : <Eye size={17} />}
+      </button>
+    </span>
   );
 }
 
