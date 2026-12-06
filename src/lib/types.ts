@@ -542,6 +542,14 @@ export type RunEvent =
     }
   /** Support changed during the run (PRD AD02). */
   | { kind: "adapt"; rule: string; support: HintMode; at: string }
+  /** The chosen option's feedback was shown during play (round 5, task 18). */
+  | {
+      kind: "feedback_shown";
+      blockId: string;
+      optionId: string;
+      text: string;
+      at: string;
+    }
   /** The order the options of a test were shown in (per learner shuffle). */
   | {
       kind: "test_order";

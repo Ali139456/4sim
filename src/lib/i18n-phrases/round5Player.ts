@@ -19,6 +19,8 @@ export const round5Player: PhraseGroup = {
       "Tuki mukautuu siihen, miten sinulla menee.",
     // Questionnaire (task 16)
     "Skip the rest": "Ohita loput",
+    // Decision feedback (task 18)
+    "Feedback on your decision": "Palaute päätöksestäsi",
   },
   el: {
     // Small fixes (task 15)
@@ -35,6 +37,8 @@ export const round5Player: PhraseGroup = {
       "Η υποστήριξη προσαρμόζεται στην πρόοδό σας.",
     // Questionnaire (task 16)
     "Skip the rest": "Παράλειψη των υπολοίπων",
+    // Decision feedback (task 18)
+    "Feedback on your decision": "Ανατροφοδότηση για την απόφασή σας",
   },
   it: {
     // Small fixes (task 15)
@@ -52,6 +56,8 @@ export const round5Player: PhraseGroup = {
       "Il supporto si adatta a come stai andando.",
     // Questionnaire (task 16)
     "Skip the rest": "Salta il resto",
+    // Decision feedback (task 18)
+    "Feedback on your decision": "Feedback sulla tua decisione",
   },
   sr: {
     // Small fixes (task 15)
@@ -67,6 +73,8 @@ export const round5Player: PhraseGroup = {
       "Podrška se prilagođava tome kako Vam ide.",
     // Questionnaire (task 16)
     "Skip the rest": "Preskoči ostatak",
+    // Decision feedback (task 18)
+    "Feedback on your decision": "Povratna informacija o Vašoj odluci",
   },
   pt: {
     // Small fixes (task 15)
@@ -83,5 +91,7 @@ export const round5Player: PhraseGroup = {
       "O apoio adapta-se ao seu desempenho.",
     // Questionnaire (task 16)
     "Skip the rest": "Saltar o resto",
+    // Decision feedback (task 18)
+    "Feedback on your decision": "Feedback sobre a sua decisão",
   },
 };

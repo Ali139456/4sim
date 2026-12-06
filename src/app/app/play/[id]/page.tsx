@@ -130,6 +130,7 @@ import {
 import { learnerDocs } from "@/lib/docs";
 import { eventLine, eventMessage } from "@/lib/storyEvents";
 import { levelSupportLines } from "@/lib/levelText";
+import { playFeedback } from "@/lib/decisionFeedback";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
@@ -893,6 +894,16 @@ function Room({ scenario }: { scenario: Scenario }) {
       },
       applied,
     );
+    // The option's feedback, shown now or only in the debrief, by level (round 5, task 18).
+    const fb = playFeedback(scenario, r, o);
+    if (fb)
+      push({
+        kind: "feedback_shown",
+        blockId: b.id,
+        optionId: o.id,
+        text: fb,
+        at: now(),
+      });
     setDelta(kpiChange(r.kpis, applied.kpis));
     advanceFrom(nextId(scenario, b.id, o.id));
   }
@@ -2560,6 +2571,21 @@ function EventView({
       </div>
     );
   }
+  if (e.kind === "feedback_shown")
+    return (
+      <div className="animate-rise ml-auto flex max-w-[85%] items-start gap-2.5 rounded-2xl border border-brand/25 bg-brand-soft/50 px-4 py-3">
+        <Lightbulb size={16} className="mt-0.5 shrink-0 text-brand" />
+        <div className="min-w-0">
+          <div className="text-[11.5px] font-semibold tracking-wide text-brand uppercase">
+            {t("Feedback on your decision")}
+          </div>
+          <Markdown
+            text={e.text}
+            className="mt-0.5 text-[14px] leading-relaxed text-ink-2"
+          />
+        </div>
+      </div>
+    );
   if (e.kind === "decision")
     return (
       <div className="animate-rise flex flex-col items-end">
