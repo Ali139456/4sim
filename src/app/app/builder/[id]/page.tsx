@@ -43,7 +43,8 @@ import {
 import { useStore } from "@/lib/store";
 import { useScenarioHistory } from "@/lib/history";
 import { useT } from "@/lib/i18n";
-import { autoLayout, validateScenario } from "@/lib/engine";
+import { autoLayout } from "@/lib/engine";
+import { analyzeRoutesCached, scenarioIssues } from "@/lib/routeAnalysis";
 import { ACCURACY_TARGET, testAccuracy } from "@/lib/agentVersions";
 import type { Block, BlockType, Scenario } from "@/lib/types";
 import { Avatar, Badge, Button, Tabs, cn } from "@/components/ui";
@@ -96,9 +97,13 @@ function Builder({ id }: { id: string }) {
   const [showIssues, setShowIssues] = useState(false);
   const coEditors = useCoEditing(id, session?.name ?? "Educator", selected);
 
+  // Scenario rules plus the route walk: unreachable endings, near-impossible success (round 5 task 8).
   const issues = useMemo(
-    () => (scenario ? validateScenario(scenario) : []),
-    [scenario],
+    () =>
+      scenario
+        ? scenarioIssues(scenario, analyzeRoutesCached(scenario), t)
+        : [],
+    [scenario, t],
   );
   const history = useScenarioHistory(
     scenario,

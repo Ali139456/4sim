@@ -1,15 +1,15 @@
 "use client";
 
 import { nanoid } from "nanoid";
-import { useMemo } from "react";
 import { AlertTriangle, Plus, Trash2, Zap } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { INSERTABLE, describeTrigger } from "@/lib/engine";
 import {
-  INSERTABLE,
   UNEVEN_POINTS,
-  describeTrigger,
-  routeBudget,
-} from "@/lib/engine";
+  analyzeRoutesCached,
+  tightRequirements,
+} from "@/lib/routeAnalysis";
+import { useT } from "@/lib/i18n";
 import { scenarioDocIds } from "@/lib/docs";
 import {
   KPI_KEYS,
@@ -17,6 +17,7 @@ import {
   type Indicator,
   type IndicatorRule,
   type KpiKey,
+  type Kpis,
   type Scenario,
   type StoryEvent,
 } from "@/lib/types";
@@ -35,111 +36,171 @@ import {
 const sel = "h-9 text-[13px]";
 
 // ----------------------------------------------------------- score budget
-/** Every route to every ending, with the most and least it can score (PRD B38). Recomputed on each edit. */
+/**
+ * Every route to every ending, played through with the scenario's KPI curve so checks take the
+ * branch the learner would get (PRD B38, round 5 task 8). Recomputed when the story changes.
+ */
 export function RouteBudgetCard({ scenario }: { scenario: Scenario }) {
-  const budget = useMemo(() => routeBudget(scenario), [scenario]);
-  const wins = budget.filter((r) => r.outcome === "success" && r.routes);
+  const t = useT();
+  const a = analyzeRoutesCached(scenario);
+  const tight = tightRequirements(a);
+  const wins = a.endings.filter((r) => r.outcome === "success" && r.routes);
   const best = wins.length ? Math.max(...wins.map((r) => r.max)) : 0;
-  const total = budget.reduce((n, r) => n + r.routes, 0);
+  const range = (lo: number, hi: number) =>
+    lo === hi ? `${lo}` : `${lo}–${hi}`;
+  const kpiLine = (k: Kpis) =>
+    KPI_KEYS.map((x) => `${t(x)} ${k[x]}`).join(" · ");
   return (
     <Card className="overflow-hidden">
       <div className="border-b border-line px-6 py-4">
-        <h3 className="font-medium">Score budget per route</h3>
+        <h3 className="font-medium">{t("Score budget per route")}</h3>
         <p className="mt-1 max-w-2xl text-[13px] text-muted">
-          The highest and lowest decision score a learner can reach on the way
-          to each ending, updated as you edit. Successful endings more than{" "}
-          {UNEVEN_POINTS} points apart are flagged as uneven.{" "}
-          {total >= 3000
-            ? "Only the first 3,000 routes are counted."
-            : `${total} route${total === 1 ? "" : "s"} in total.`}
+          {t(
+            "Every route a learner can take to each ending, played through with the {curve} KPI curve, so each check takes the branch the KPIs lead to. Shows the highest and lowest decision score and the range of each KPI on arrival. Successful endings more than {n} points apart are flagged as uneven.",
+            {
+              curve: a.curve === "linear" ? t("linear") : t("diminishing"),
+              n: UNEVEN_POINTS,
+            },
+          )}{" "}
+          {a.truncated
+            ? t(
+                "The story is too large to walk every route: counts are a lower bound.",
+              )
+            : t.n(a.routes, "{n} route in total.", "{n} routes in total.")}
         </p>
       </div>
-      <table className="w-full text-[13px]">
-        <thead className="bg-subtle text-left text-[12px] text-muted">
-          <tr>
-            <th className="px-6 py-2 font-medium">Ending</th>
-            <th className="px-2 py-2 font-medium">Routes</th>
-            <th className="px-2 py-2 font-medium">Decisions</th>
-            <th className="px-2 py-2 font-medium">Max points</th>
-            <th className="px-2 py-2 font-medium">Min points</th>
-            <th className="px-6 py-2 font-medium">KPIs at the best end</th>
-          </tr>
-        </thead>
-        <tbody>
-          {budget.map((r) => {
-            const uneven =
-              r.outcome === "success" &&
-              r.routes > 0 &&
-              best - r.max > UNEVEN_POINTS;
-            return (
-              <tr key={r.endId} className="border-t border-line">
-                <td className="px-6 py-2.5">
-                  <span className="flex items-center gap-2">
-                    <Badge
-                      tone={
-                        r.outcome === "success"
-                          ? "ok"
-                          : r.outcome === "fail"
-                            ? "danger"
-                            : "warn"
-                      }
-                    >
-                      {r.outcome}
-                    </Badge>
-                    <span className="font-medium">{r.title}</span>
-                    {uneven && (
-                      <span
-                        className="flex items-center gap-1 text-[12px] text-warn"
-                        title={`${best - r.max} points below the best successful ending`}
+      <div className="overflow-x-auto">
+        <table className="w-full text-[13px]">
+          <thead className="bg-subtle text-left text-[12px] text-muted">
+            <tr>
+              <th className="px-6 py-2 font-medium">{t("Ending")}</th>
+              <th className="px-2 py-2 font-medium">{t("Routes")}</th>
+              <th className="px-2 py-2 font-medium">{t("Decisions")}</th>
+              <th className="px-2 py-2 font-medium">{t("Max points")}</th>
+              <th className="px-2 py-2 font-medium">{t("Min points")}</th>
+              <th className="px-6 py-2 font-medium">
+                {t("KPIs at this ending (lowest–highest)")}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {a.endings.map((r) => {
+              const uneven =
+                r.outcome === "success" &&
+                r.routes > 0 &&
+                best - r.max > UNEVEN_POINTS;
+              const unreachable = !r.routes && !a.truncated;
+              const needs = tight.filter((x) => x.endId === r.endId);
+              return (
+                <tr key={r.endId} className="border-t border-line">
+                  <td className="px-6 py-2.5">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        tone={
+                          r.outcome === "success"
+                            ? "ok"
+                            : r.outcome === "fail"
+                              ? "danger"
+                              : "warn"
+                        }
                       >
-                        <AlertTriangle size={13} /> uneven
-                      </span>
+                        {r.outcome}
+                      </Badge>
+                      <span className="font-medium">{r.title}</span>
+                      {unreachable && (
+                        <span className="flex items-center gap-1 text-[12px] text-danger">
+                          <AlertTriangle size={13} /> {t("cannot be reached")}
+                        </span>
+                      )}
+                      {uneven && (
+                        <span
+                          className="flex items-center gap-1 text-[12px] text-warn"
+                          title={t(
+                            "{n} points below the best successful ending",
+                            { n: best - r.max },
+                          )}
+                        >
+                          <AlertTriangle size={13} /> {t("uneven")}
+                        </span>
+                      )}
+                      {needs.length > 0 && (
+                        <span
+                          className="flex items-center gap-1 text-[12px] text-warn"
+                          title={needs
+                            .map((x) =>
+                              t(
+                                'Needs {kpi} ≥ {value} at "{check}"; routes reach {low}–{high} there.',
+                                {
+                                  kpi: t(x.kpi),
+                                  value: x.value,
+                                  check: x.conditionTitle,
+                                  low: x.reachLow,
+                                  high: x.reach,
+                                },
+                              ),
+                            )
+                            .join("\n")}
+                        >
+                          <AlertTriangle size={13} />{" "}
+                          {t("near-perfect run needed")}
+                        </span>
+                      )}
+                    </span>
+                  </td>
+                  <td
+                    className={cn(
+                      "px-2 font-mono",
+                      unreachable && "text-danger",
                     )}
-                  </span>
-                </td>
-                <td className="px-2 font-mono">
-                  {r.routes || <span className="text-danger">unreachable</span>}
-                </td>
-                <td className="px-2 font-mono text-muted">
-                  {r.routes
-                    ? r.decisions.min === r.decisions.max
-                      ? r.decisions.max
-                      : `${r.decisions.min}–${r.decisions.max}`
-                    : "–"}
-                </td>
-                <td
-                  className={cn(
-                    "px-2 font-mono font-semibold",
-                    uneven && "text-warn",
-                  )}
-                >
-                  {r.routes ? r.max : "–"}
-                </td>
-                <td className="px-2 font-mono text-muted">
-                  {r.routes ? r.min : "–"}
-                </td>
-                <td className="px-6 font-mono text-[12px] text-muted">
-                  {r.routes
-                    ? KPI_KEYS.map(
-                        (k) => `${k[0].toUpperCase()}${r.best[k]}`,
-                      ).join(" · ")
-                    : ""}
+                  >
+                    {r.routes}
+                  </td>
+                  <td className="px-2 font-mono text-muted">
+                    {r.routes ? range(r.decisions.min, r.decisions.max) : "–"}
+                  </td>
+                  <td
+                    className={cn(
+                      "px-2 font-mono font-semibold",
+                      uneven && "text-warn",
+                    )}
+                  >
+                    {r.routes ? r.max : "–"}
+                  </td>
+                  <td className="px-2 font-mono text-muted">
+                    {r.routes ? r.min : "–"}
+                  </td>
+                  <td
+                    className="px-6 font-mono text-[12px] text-muted"
+                    title={
+                      r.routes
+                        ? `${t("Best route")}: ${kpiLine(r.best)}\n${t("Worst route")}: ${kpiLine(r.worst)}`
+                        : undefined
+                    }
+                  >
+                    {r.routes
+                      ? KPI_KEYS.map(
+                          (k) =>
+                            `${k[0].toUpperCase()}${range(r.low[k], r.high[k])}`,
+                        ).join(" · ")
+                      : ""}
+                  </td>
+                </tr>
+              );
+            })}
+            {a.endings.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-6 py-8 text-center text-muted">
+                  {t("No End blocks yet.")}
                 </td>
               </tr>
-            );
-          })}
-          {budget.length === 0 && (
-            <tr>
-              <td colSpan={6} className="px-6 py-8 text-center text-muted">
-                No End blocks yet.
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+            )}
+          </tbody>
+        </table>
+      </div>
       <p className="border-t border-line px-6 py-2.5 text-[12px] text-muted">
-        Written answers add up to 40% on top of this once marked; a
-        safety-critical choice caps the total at 45.
+        {t(
+          "Written answers add up to 40% on top of this once marked; a safety-critical choice caps the total at 45. Timed events are not played through.",
+        )}
       </p>
     </Card>
   );
