@@ -204,7 +204,8 @@ export async function getAgentLine(args: {
     return {
       text: args.noQuestion ? dropTrailingQuestions(json.text) : json.text,
       ai: true,
-      sources: json.sources ?? [],
+      // A secret comes from no document, so a reveal never carries source chips (round 5 task 7).
+      sources: json.revealed ? [] : (json.sources ?? []),
       revealed: !!json.revealed,
       trace: json.trace,
     };

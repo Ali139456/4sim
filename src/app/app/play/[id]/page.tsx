@@ -592,7 +592,7 @@ function Room({ scenario }: { scenario: Scenario }) {
     )
       return;
     if (r.events.some((e) => e.kind === "advice" && e.blockId === b.id)) return;
-    const pick = advisorPick(scenario, b, r.id);
+    const pick = advisorPick(scenario, b, r.advisorSeed ?? r.id);
     if (pick)
       push({
         kind: "advice",

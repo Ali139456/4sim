@@ -2,8 +2,17 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod/v4";
-import { retrieve, terms } from "../docs";
+import { retrieve } from "../docs";
 import { gateSecret, parseVerdict, REVEAL_SYSTEM } from "./secrets";
+import {
+  agentSystemPrompt,
+  agentUserPrompt,
+  docIdOf,
+  replySources,
+  LANG_NAME,
+  type AgentReplyInput,
+  type PromptExtra,
+} from "./agentPrompt";
 import {
   euOnly,
   euRegion,
@@ -59,7 +68,7 @@ export function aiRegion(): string {
 }
 
 /** Bumped whenever the character prompt changes, so traces say which prompt produced a reply (PRD 8.3). */
-export const PROMPT_VERSION = "agent-2026-12-06";
+export const PROMPT_VERSION = "agent-2026-12-06c";
 
 /** Estimated cost in US cents, only when prices are configured (AI_PRICE_IN_PER_M / AI_PRICE_OUT_PER_M, USD per million tokens). */
 export function costCents(
@@ -354,97 +363,8 @@ function getClient() {
   return client;
 }
 
-const LANG_NAME: Record<string, string> = {
-  en: "English",
-  fi: "Finnish",
-  el: "Greek",
-  it: "Italian",
-  sr: "Serbian (Latin script)",
-  pt: "Portuguese (European)",
-};
-
 // ------------------------------------------------------------ agent reply
-export interface AgentReplyInput {
-  lang: string;
-  agent: {
-    name: string;
-    title: string;
-    background: string;
-    traits: string[];
-    speakingStyle: string;
-    rules: string[];
-    redLines: string[];
-  };
-  cast?: {
-    roleInScenario: string;
-    goal: string;
-    mood: number;
-    rules: string[];
-    hidden: string;
-    revealWhen?: string;
-  } | null;
-  scenario: { title: string; briefing: string };
-  others: { name: string; title: string }[];
-  knowledge: { id?: string; title: string; content: string }[];
-  transcript: string[]; // already formatted "Name: text" lines, oldest first
-  kpis: Record<string, number>;
-  intent?: string; // the line the author wants (scripted beat)
-  learnerMessage?: string; // free text the learner just said to this agent
-}
-
-function agentSystemPrompt(
-  i: AgentReplyInput,
-  extra: { passages: SourceRef[]; secret?: string },
-) {
-  const a = i.agent;
-  const c = i.cast;
-  const knowledge = i.knowledge.length
-    ? i.knowledge.map((k) => `### ${k.title}\n${k.content}`).join("\n\n")
-    : "(no documents linked)";
-  const relevant = extra.passages.length
-    ? extra.passages.map((p) => `From "${p.title}":\n${p.excerpt}`).join("\n\n")
-    : "(nothing in your documents matches this exactly)";
-  const secretLine = extra.secret
-    ? `The learner has earned this information. Share it now, in your own words and in character; never read it out verbatim: ${extra.secret}`
-    : "Nothing extra to share right now. If asked about things you'd rather keep to yourself, stay vague in character.";
-  return `You are voicing one character in a workplace training simulation for manufacturing. A learner is practising decisions. Stay in character and keep every reply short.
-
-# Your character
-Name: ${a.name}
-Job: ${a.title}
-Background: ${a.background}
-Personality: ${a.traits.join(", ") || "not specified"}
-How you talk: ${a.speakingStyle || "naturally"}
-Rules you always follow: ${a.rules.join(" | ") || "none"}
-Never do or say: ${a.redLines.join(" | ") || "nothing specific"}
-
-# In this simulation: "${i.scenario.title}"
-Situation: ${i.scenario.briefing}
-${
-  c
-    ? `Your role here: ${c.roleInScenario}
-Your goal: ${c.goal}
-Stress level right now: ${c.mood}/100 (0 calm, 100 very stressed)
-Rules in this simulation: ${c.rules.join(" | ") || "none"}
-${secretLine}`
-    : ""
-}
-Other people here: ${i.others.map((o) => `${o.name} (${o.title})`).join(", ") || "none"}
-
-# Approved knowledge you can draw on
-${knowledge}
-
-# Passages most relevant to this moment
-${relevant}
-
-# How to answer
-- Reply in ${LANG_NAME[i.lang] ?? "English"}.
-- Speak only as ${a.name}, in the first person, 1–3 sentences and never more than 60 words, like real speech on a factory floor.
-- No stage directions, no quotation marks, no name prefix.
-- Only state facts that are in the situation or the knowledge above. Quote numbers, dates and limits exactly as in the documents. If it isn't in your documents, say you would need to check.
-- You do not score the learner. Do not bring up being an AI yourself, but if the learner asks whether you are a real person or an AI, say honestly that you are an AI character in a training simulation, then carry on in role. Never claim to be human.
-- Never encourage anything unsafe beyond what your character would plausibly say; never give medical advice.`;
-}
+export type { AgentReplyInput } from "./agentPrompt";
 
 /** Strict yes/no: does the learner's message meet the reveal condition? */
 async function classifyReveal(q: {
@@ -486,15 +406,6 @@ async function classifyReveal(q: {
   );
 }
 
-/** Passages a reply actually draws on: they share a number, or three or more content words, with it. */
-function usedSources(reply: string, passages: SourceRef[]): SourceRef[] {
-  const r = new Set(terms(reply));
-  return passages.filter((p) => {
-    const shared = new Set(terms(p.excerpt).filter((w) => r.has(w)));
-    return [...shared].some((w) => /\d/.test(w)) || shared.size >= 3;
-  });
-}
-
 export interface AgentReplyOutput {
   text: string;
   sources: SourceRef[];
@@ -529,7 +440,7 @@ export async function agentReplyFull(
 
   const recent = input.transcript.slice(-6).join("\n");
   const docs = input.knowledge.map((k, n) => ({
-    id: k.id ?? `doc-${n}`,
+    id: docIdOf(k, n),
     title: k.title,
     content: k.content,
     kind: "Note" as const,
@@ -582,12 +493,8 @@ export async function agentReplyFull(
       }
     : undefined;
 
-  const raw = await agentReply(
-    input,
-    { passages, secret: gate.secret },
-    meta,
-    onPiece,
-  );
+  const extra: PromptExtra = { passages, secret: gate.secret };
+  const raw = await agentReply(input, extra, meta, onPiece);
   const check = checkReply(raw, {
     redLines: i.agent.redLines,
     known: names,
@@ -628,10 +535,7 @@ export async function agentReplyFull(
     sources:
       check.verdict === "blocked"
         ? []
-        : usedSources(text, passages).map((p) => ({
-            ...p,
-            excerpt: p.excerpt.slice(0, 400),
-          })),
+        : replySources(text, input, extra, gate.reveal),
     revealed: gate.reveal && check.verdict !== "blocked",
     trace,
   };
@@ -639,27 +543,11 @@ export async function agentReplyFull(
 
 export async function agentReply(
   i: AgentReplyInput,
-  extra: { passages: SourceRef[]; secret?: string } = { passages: [] },
+  extra: PromptExtra = { passages: [] },
   meta?: CallMeta,
   onText?: (piece: string) => void,
 ): Promise<string> {
-  const instruction = i.learnerMessage
-    ? `The learner (shift team leader) says to you: "${i.learnerMessage}"\nRespond as ${i.agent.name}.${i.intent ? `\n${i.intent}` : ""}`
-    : `Say your next line. What you want to get across: ${i.intent || "react to what just happened"}.`;
-
-  const transcript = i.transcript.length
-    ? i.transcript.slice(-14).join("\n")
-    : "(nothing said yet)";
-  const kpiLine = Object.entries(i.kpis)
-    .map(([k, v]) => `${k} ${v}`)
-    .join(", ");
-
-  const userText = `Conversation so far:
-${transcript}
-
-Current plant indicators (0–100): ${kpiLine}
-
-${instruction}`;
+  const userText = agentUserPrompt(i);
   if (AI_PROVIDER === "gemini") {
     const o = {
       system: agentSystemPrompt(i, extra),

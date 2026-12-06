@@ -588,6 +588,8 @@ export interface Run {
   lang?: Lang;
   /** Level played (PRD S12). */
   level?: 1 | 2 | 3;
+  /** Seed of the AI Advisor's wrong-advice selection for this run (older runs fall back to `id`). */
+  advisorSeed?: string;
   /** A retention run 7-14 days after the last one, with support removed (PRD AD04). */
   mode?: "retention";
   /** Team mode: the learners playing together at one screen (PRD P16). */

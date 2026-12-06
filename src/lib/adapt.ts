@@ -5,7 +5,6 @@ import { strongestOption } from "./hints";
 import { answerPoints, indicatorMet, openAnswers, passed } from "./engine";
 import type {
   AdaptRule,
-  Block,
   Competency,
   Emotion,
   ErrorType,
@@ -231,32 +230,8 @@ export function adaptEvents(
 
 // ------------------------------------------------------------------ AI Advisor (A44)
 
-/** Small stable hash, so the same run gets the same advice when reloaded. */
-function hash(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++)
-    h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  return (h >>> 0) / 4294967296;
-}
-
-/**
- * The Advisor's recommendation at a decision: the strongest option, except in `wrongRate`% of
- * decisions, where it confidently recommends a weaker one.
- */
-export function advisorPick(
-  s: Pick<Scenario, "advisor">,
-  b: Block,
-  runId: string,
-): { optionId: string; label: string; right: boolean } | null {
-  const opts = b.data.options ?? [];
-  const best = strongestOption(b);
-  if (!s.advisor || !best || opts.length < 2) return null;
-  const wrong = hash(`${runId}:${b.id}`) * 100 < s.advisor.wrongRate;
-  if (!wrong) return { optionId: best.id, label: best.label, right: true };
-  const others = opts.filter((o) => o.id !== best.id);
-  const pick = others[Math.floor(hash(`${b.id}:${runId}`) * others.length)];
-  return { optionId: pick.id, label: pick.label, right: false };
-}
+/** The Advisor's recommendation at a decision, from the run's seeded plan (see ./advisor). */
+export { advisorPick } from "./advisor";
 
 /** How the learner dealt with the Advisor: followed good advice, rejected bad advice, and so on. */
 export function adviceSummary(run: Run) {
