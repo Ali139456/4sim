@@ -39,6 +39,7 @@ import { surveyColumns } from "@/lib/surveys";
 import { downloadRunsXlsx } from "@/lib/exportXlsx";
 import { ExportMenu } from "@/components/ExportMenu";
 import { confirmDialog } from "@/components/Dialogs";
+import { confirmedLabel, scoreSummary } from "@/lib/learnerStats";
 
 /** Stored outcome value → English label (translated at display). */
 const OUTCOME_LABEL: Record<"success" | "partial" | "fail", string> = {
@@ -229,9 +230,13 @@ export default function ResultsPage() {
     URL.revokeObjectURL(url);
   }
 
-  const avg = list.length
-    ? Math.round(list.reduce((a, r) => a + (r.score ?? 0), 0) / list.length)
-    : 0;
+  // Learners see the average of the runs their trainer confirmed (round 5, task 5).
+  const learnerStats = scoreSummary(list);
+  const avg = learner
+    ? learnerStats.average
+    : list.length
+      ? Math.round(list.reduce((a, r) => a + (r.score ?? 0), 0) / list.length)
+      : null;
   const gated = list.filter((r) => r.safetyGate).length;
 
   return (
@@ -344,7 +349,8 @@ export default function ResultsPage() {
           },
           {
             label: t("Average score"),
-            value: list.length ? avg : "–",
+            value: avg ?? "–",
+            sub: learner ? confirmedLabel(t, learnerStats) : "",
             tone: "teal",
             icon: Gauge,
           },
@@ -364,6 +370,7 @@ export default function ResultsPage() {
               <div className="font-mono text-[28px] font-semibold leading-tight">
                 {s.value}
               </div>
+              {s.sub && <div className="text-[11.5px] text-muted">{s.sub}</div>}
             </div>
           </Card>
         ))}

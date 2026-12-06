@@ -32,16 +32,9 @@ import { RetentionTest } from "@/components/Surveys";
 import { Avatar, Badge, Button, Card, Progress } from "@/components/ui";
 import { Cover } from "@/components/Cover";
 import { CATEGORY_DOT } from "@/components/AppShell";
-import {
-  ScoreChart,
-  StatCard,
-  greeting,
-  mean,
-  pct,
-  slot,
-  today,
-} from "./charts";
+import { ScoreChart, StatCard, greeting, pct, slot, today } from "./charts";
 import { fmtDate } from "@/lib/format";
+import { confirmedLabel, pendingLabel, scoreSummary } from "@/lib/learnerStats";
 import { ProfileCard, RetentionRuns, SkillEstimates } from "./LearnerGrowth";
 
 export function LearnerHome() {
@@ -80,8 +73,10 @@ export function LearnerHome() {
     .filter((r) => r.learner === session.name)
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   const done = mine.filter((r) => r.status === "completed");
+  // Average and best count only runs the trainer confirmed (round 5, task 5).
+  const summary = scoreSummary(done);
+  const best = summary.best;
   const scores = done.map((r) => r.score ?? 0);
-  const best = scores.length ? Math.max(...scores) : null;
   const gates = done.filter((r) => r.safetyGate).length;
   const minutes = done.reduce(
     (a, r) => a + (scenarios.find((s) => s.id === r.scenarioId)?.minutes ?? 0),
@@ -391,11 +386,11 @@ export function LearnerHome() {
         />
         <StatCard
           label={t("Average score")}
-          value={scores.length ? Math.round(mean(scores)) : "–"}
+          value={summary.average ?? "–"}
           icon={<Gauge size={14} />}
-          delta={t.n(done.length, "{n} run", "{n} runs")}
-          meta={t("confirmed by trainer")}
-          spark={scores}
+          delta={confirmedLabel(t, summary) || t.n(0, "{n} run", "{n} runs")}
+          meta={pendingLabel(t, summary)}
+          spark={summary.scores}
           color="var(--brand)"
         />
         <StatCard
@@ -407,7 +402,7 @@ export function LearnerHome() {
               ? t(verdictFor(best))
               : t("pass at {n}", { n: gradingConfig().passMark })
           }
-          meta={t("your top run")}
+          meta={t("your top confirmed run")}
           bar={best ?? 0}
         />
         <StatCard
