@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Download, FlaskConical, Gauge, ShieldAlert, Target, Users } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useT } from "@/lib/i18n";
 import { KPI_KEYS } from "@/lib/types";
 import { gradingConfig } from "@/lib/engine";
 import { downloadRunsCsv, isTestRun, pseudonyms, withResearchConsent } from "@/lib/roles";
@@ -12,15 +13,14 @@ import { DecisionShares } from "@/components/DecisionShares";
 import { decisionShares } from "@/lib/analytics";
 import { Badge, Button, Card, KPI_COLOR, Progress } from "@/components/ui";
 import { CATEGORY_DOT } from "@/components/AppShell";
-import { BarChart, StatCard, mean, pct, today } from "./charts";
-
-const KPI_LABEL = { production: "Production", quality: "Quality", safety: "Safety", morale: "Morale" } as const;
+import { BarChart, StatCard, mean, pct, slot, today } from "./charts";
 
 export function ResearcherHome() {
   const scenarios = useStore((s) => s.scenarios);
   const runs = useStore((s) => s.runs);
   const competencies = useStore((s) => s.competencies);
   const consents = useStore((s) => s.consents);
+  const t = useT();
 
   // Only learners who allowed research use (PRD G11).
   const data = withResearchConsent(runs.filter((r) => r.status === "completed" && !isTestRun(r)), consents).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
@@ -56,34 +56,38 @@ export function ResearcherHome() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="font-mono text-[12px] text-muted">{today()} · anonymised dataset</p>
-          <h1 className="mt-1 text-[22px] font-semibold tracking-tight sm:text-[28px]">Research analytics</h1>
+          <p className="font-mono text-[12px] text-muted">{today()} · {t("anonymised dataset")}</p>
+          <h1 className="mt-1 text-[22px] font-semibold tracking-tight sm:text-[28px]">{t("Research analytics")}</h1>
           <p className="mt-1 max-w-2xl text-[14px] text-muted">
-            <span className="font-medium text-ok">{data.length} completed {data.length === 1 ? "run" : "runs"}</span> from {participants} participant{participants === 1 ? "" : "s"}. Names are replaced
-            with codes (P-001 …) and educators&apos; test runs are left out.
+            {slot(
+              t.n(participants, "{runs} from {n} participant.", "{runs} from {n} participants."),
+              "{runs}",
+              <span className="font-medium text-ok">{t.n(data.length, "{n} completed run", "{n} completed runs")}</span>,
+            )}{" "}
+            {t("Names are replaced with codes (P-001 …) and educators' test runs are left out.")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/app/results">
-            <Button>Open dataset</Button>
+            <Button>{t("Open dataset")}</Button>
           </Link>
           <Button variant="primary" disabled={!data.length} onClick={() => (logRuns(data, "exported", "Research CSV export"), downloadRunsCsv(data, scenarios, who, competencies))}>
-            <Download size={15} /> Export CSV
+            <Download size={15} /> {t("Export CSV")}
           </Button>
           <ExportMenu runs={data} scenarios={scenarios} opts={{ who, research: true }} />
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Participants" value={participants} icon={<Users size={14} />} delta={`${data.length} ${data.length === 1 ? "run" : "runs"}`} meta="pseudonymised" bar={participants ? 100 : 0} color="var(--ai)" />
-        <StatCard label="Mean score" value={scores.length ? avg.toFixed(1) : "–"} icon={<Gauge size={14} />} delta={`SD ${sd.toFixed(1)}`} meta="0–100 scale" spark={scores} color="var(--brand)" tone="brand" />
-        <StatCard label="Pass rate" value={`${pct(passed, scores.length)}%`} icon={<Target size={14} />} delta={`${passed}/${scores.length}`} meta="score ≥ 70" bar={pct(passed, scores.length)} />
+        <StatCard label={t("Participants")} value={participants} icon={<Users size={14} />} delta={t.n(data.length, "{n} run", "{n} runs")} meta={t("pseudonymised")} bar={participants ? 100 : 0} color="var(--ai)" />
+        <StatCard label={t("Mean score")} value={scores.length ? avg.toFixed(1) : "–"} icon={<Gauge size={14} />} delta={t("SD {n}", { n: sd.toFixed(1) })} meta={t("0–100 scale")} spark={scores} color="var(--brand)" tone="brand" />
+        <StatCard label={t("Pass rate")} value={`${pct(passed, scores.length)}%`} icon={<Target size={14} />} delta={`${passed}/${scores.length}`} meta={t("score ≥ {n}", { n: gradingConfig().passMark })} bar={pct(passed, scores.length)} />
         <StatCard
-          label="Safety-gate rate"
+          label={t("Safety-gate rate")}
           value={`${pct(gated, data.length)}%`}
           icon={<ShieldAlert size={14} />}
-          delta={`${gated} ${gated === 1 ? "run" : "runs"}`}
-          meta="unsafe choice made"
+          delta={t.n(gated, "{n} run", "{n} runs")}
+          meta={t("unsafe choice made")}
           tone={gated ? "danger" : "ok"}
           color="var(--danger)"
           bar={pct(gated, data.length)}
@@ -100,29 +104,29 @@ export function ResearcherHome() {
         const f = (v: number, n: number) => (n ? v.toFixed(1) : "–");
         return (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="Knowledge gain" value={both.length ? `${gain > 0 ? "+" : ""}${gain.toFixed(1)}` : "–"} icon={<Target size={14} />} delta={`${both.length} pre/post pairs`} meta="post − pre, % correct" tone={gain >= 0 ? "ok" : "danger"} color="var(--ok)" />
-            <StatCard label="Usability (SUS)" value={f(mean(sus), sus.length)} icon={<Gauge size={14} />} delta={`${sus.length} answers`} meta="0–100, 68 = average" bar={mean(sus)} color="var(--brand)" />
-            <StatCard label="Workload (NASA-TLX)" value={f(mean(tlx), tlx.length)} icon={<Gauge size={14} />} delta={`${tlx.length} answers`} meta="raw TLX, 0–100" bar={mean(tlx)} color="var(--warn)" />
-            <StatCard label="Motivation" value={f(mean(mot), mot.length)} icon={<Users size={14} />} delta={`${mot.length} answers`} meta="1–7 scale" bar={(mean(mot) / 7) * 100} color="var(--ai)" />
+            <StatCard label={t("Knowledge gain")} value={both.length ? `${gain > 0 ? "+" : ""}${gain.toFixed(1)}` : "–"} icon={<Target size={14} />} delta={t.n(both.length, "{n} pre/post pair", "{n} pre/post pairs")} meta={t("post − pre, % correct")} tone={gain >= 0 ? "ok" : "danger"} color="var(--ok)" />
+            <StatCard label={t("Usability (SUS)")} value={f(mean(sus), sus.length)} icon={<Gauge size={14} />} delta={t.n(sus.length, "{n} answer", "{n} answers")} meta={t("0–100, 68 = average")} bar={mean(sus)} color="var(--brand)" />
+            <StatCard label={t("Workload (NASA-TLX)")} value={f(mean(tlx), tlx.length)} icon={<Gauge size={14} />} delta={t.n(tlx.length, "{n} answer", "{n} answers")} meta={t("raw TLX, 0–100")} bar={mean(tlx)} color="var(--warn)" />
+            <StatCard label={t("Motivation")} value={f(mean(mot), mot.length)} icon={<Users size={14} />} delta={t.n(mot.length, "{n} answer", "{n} answers")} meta={t("1–7 scale")} bar={(mean(mot) / 7) * 100} color="var(--ai)" />
           </div>
         );
       })()}
 
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
         <Card className="p-5">
-          <h3 className="text-[14px] font-semibold">Score distribution</h3>
-          <p className="text-[12.5px] text-muted">Number of runs in each score band</p>
+          <h3 className="text-[14px] font-semibold">{t("Score distribution")}</h3>
+          <p className="text-[12.5px] text-muted">{t("Number of runs in each score band")}</p>
           <div className="mt-4">
             {data.length ? (
               <BarChart bars={bins} />
             ) : (
-              <div className="flex h-[200px] items-center justify-center rounded-lg border border-dashed border-line text-[13px] text-muted">No runs yet.</div>
+              <div className="flex h-[200px] items-center justify-center rounded-lg border border-dashed border-line text-[13px] text-muted">{t("No runs yet.")}</div>
             )}
           </div>
         </Card>
         <Card className="p-5">
-          <h3 className="text-[14px] font-semibold">KPIs at the end of a run</h3>
-          <p className="text-[12.5px] text-muted">Mean final value, and change from the scenario start</p>
+          <h3 className="text-[14px] font-semibold">{t("KPIs at the end of a run")}</h3>
+          <p className="text-[12.5px] text-muted">{t("Mean final value, and change from the scenario start")}</p>
           <div className="mt-4 space-y-4">
             {KPI_KEYS.map((k) => {
               const end = mean(data.map((r) => r.kpis[k]));
@@ -131,7 +135,7 @@ export function ResearcherHome() {
               return (
                 <div key={k}>
                   <div className="flex items-center justify-between text-[13px]">
-                    <span>{KPI_LABEL[k]}</span>
+                    <span>{t(k)}</span>
                     <span className="flex items-center gap-2 font-mono text-[12px]">
                       {data.length > 0 && <span className={d > 0 ? "text-ok" : d < 0 ? "text-danger" : "text-muted"}>{d > 0 ? `+${d}` : d}</span>}
                       <span className="text-ink">{data.length ? Math.round(end) : "–"}</span>
@@ -148,17 +152,17 @@ export function ResearcherHome() {
       <div className="grid gap-4">
         <Card className="overflow-x-auto">
           <div className="px-5 pt-5">
-            <h3 className="text-[14px] font-semibold">By simulation</h3>
-            <p className="text-[12.5px] text-muted">Compare difficulty and safety across scenarios</p>
+            <h3 className="text-[14px] font-semibold">{t("By simulation")}</h3>
+            <p className="text-[12.5px] text-muted">{t("Compare difficulty and safety across scenarios")}</p>
           </div>
           <table className="mt-3 w-full min-w-[560px] text-[13px]">
             <thead className="border-y border-line bg-subtle text-left text-[12px] text-muted">
               <tr>
-                <th className="px-5 py-2 font-medium">Simulation</th>
-                <th className="px-3 py-2 text-right font-medium">Runs</th>
-                <th className="px-3 py-2 text-right font-medium">Mean</th>
-                <th className="px-3 py-2 text-right font-medium">Pass</th>
-                <th className="px-5 py-2 text-right font-medium">Safety gate</th>
+                <th className="px-5 py-2 font-medium">{t("Simulation")}</th>
+                <th className="px-3 py-2 text-right font-medium">{t("Runs")}</th>
+                <th className="px-3 py-2 text-right font-medium">{t("Mean")}</th>
+                <th className="px-3 py-2 text-right font-medium">{t("Pass")}</th>
+                <th className="px-5 py-2 text-right font-medium">{t("Safety gate")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -186,8 +190,8 @@ export function ResearcherHome() {
       <Card className="p-5">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-[14px] font-semibold">Decisions, per decision point</h3>
-            <p className="text-[12.5px] text-muted">For each decision: how many runs reached it and the share choosing each option.</p>
+            <h3 className="text-[14px] font-semibold">{t("Decisions, per decision point")}</h3>
+            <p className="text-[12.5px] text-muted">{t("For each decision: how many runs reached it and the share choosing each option.")}</p>
           </div>
           <FlaskConical size={16} className="text-ai" />
         </div>

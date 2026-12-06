@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CheckCircle2, FileText, Lightbulb, XCircle } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useT } from "@/lib/i18n";
 import { answerPoints, openAnswers } from "@/lib/engine";
 import { learnerDocs, retrieve, scenarioDocIds } from "@/lib/docs";
 import type { KnowledgeDoc, Run, Scenario } from "@/lib/types";
@@ -11,6 +12,7 @@ import { DocViewer } from "@/components/play/CaseDocs";
 
 /** Pre/post knowledge check: scores, gain and what changed per question (T5). */
 export function KnowledgeCheck({ run, scenario }: { run: Run; scenario: Scenario }) {
+  const t = useT();
   const items = scenario.testItems ?? [];
   const pre = run.surveys?.pre;
   const post = run.surveys?.post;
@@ -18,12 +20,12 @@ export function KnowledgeCheck({ run, scenario }: { run: Run; scenario: Scenario
   const gain = pre && post ? post.score - pre.score : null;
   return (
     <Card className="p-7">
-      <h2 className="font-semibold">Your knowledge check</h2>
+      <h2 className="font-semibold">{t("Your knowledge check")}</h2>
       <div className="mt-4 grid grid-cols-3 gap-3 text-center">
         {[
-          { label: "Before", value: pre ? `${pre.score}%` : "–" },
-          { label: "After", value: post ? `${post.score}%` : "–" },
-          { label: "Change", value: gain == null ? "–" : `${gain > 0 ? "+" : ""}${gain}%`, tone: gain == null ? "" : gain > 0 ? "text-ok" : gain < 0 ? "text-danger" : "" },
+          { label: t("Before"), value: pre ? `${pre.score}%` : "–" },
+          { label: t("After"), value: post ? `${post.score}%` : "–" },
+          { label: t("Change"), value: gain == null ? "–" : `${gain > 0 ? "+" : ""}${gain}%`, tone: gain == null ? "" : gain > 0 ? "text-ok" : gain < 0 ? "text-danger" : "" },
         ].map((x) => (
           <div key={x.label} className="rounded-xl border border-line bg-subtle/60 p-3">
             <div className={cn("font-mono text-[22px] font-semibold", x.tone)}>{x.value}</div>
@@ -44,24 +46,24 @@ export function KnowledgeCheck({ run, scenario }: { run: Run; scenario: Scenario
                 </span>
                 {status && (
                   <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-medium", status === "Improved" || status === "Correct" ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn")}>
-                    {status}
+                    {t(status)}
                   </span>
                 )}
               </div>
               <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-muted">
                 {before != null && (
                   <span className="inline-flex items-center gap-1">
-                    {before ? <CheckCircle2 size={13} className="text-ok" /> : <XCircle size={13} className="text-danger" />} Before
+                    {before ? <CheckCircle2 size={13} className="text-ok" /> : <XCircle size={13} className="text-danger" />} {t("Before")}
                   </span>
                 )}
                 {after != null && (
                   <span className="inline-flex items-center gap-1">
-                    {after ? <CheckCircle2 size={13} className="text-ok" /> : <XCircle size={13} className="text-danger" />} After
+                    {after ? <CheckCircle2 size={13} className="text-ok" /> : <XCircle size={13} className="text-danger" />} {t("After")}
                   </span>
                 )}
               </div>
               <p className="mt-1.5 text-[13px]">
-                <span className="text-muted">Correct answer: </span>
+                <span className="text-muted">{t("Correct answer:")} </span>
                 {it.options[it.correct]}
               </p>
               {it.explanation && <p className="mt-0.5 text-[12.5px] text-ink-2">{it.explanation}</p>}
@@ -75,6 +77,7 @@ export function KnowledgeCheck({ run, scenario }: { run: Run; scenario: Scenario
 
 /** "Next steps": the lowest-scoring written answers, with documents to read (T5). */
 export function NextSteps({ run, scenario }: { run: Run; scenario: Scenario }) {
+  const t = useT();
   const agents = useStore((s) => s.agents);
   const knowledge = useStore((s) => s.knowledge);
   const [open, setOpen] = useState<KnowledgeDoc | null>(null);
@@ -90,9 +93,9 @@ export function NextSteps({ run, scenario }: { run: Run; scenario: Scenario }) {
   return (
     <Card className="p-7">
       <h2 className="flex items-center gap-2 font-semibold">
-        <Lightbulb size={17} className="text-warn" /> Next steps
+        <Lightbulb size={17} className="text-warn" /> {t("Next steps")}
       </h2>
-      <p className="mt-0.5 text-[12.5px] text-muted">Where your written answers had the most room to grow.</p>
+      <p className="mt-0.5 text-[12.5px] text-muted">{t("Where your written answers had the most room to grow.")}</p>
       <ul className="mt-4 space-y-3">
         {weak.map(({ a }) => {
           const b = a.block;
@@ -100,9 +103,9 @@ export function NextSteps({ run, scenario }: { run: Run; scenario: Scenario }) {
           const refs = retrieve(`${b?.data.text ?? ""} ${b?.data.rubric ?? ""}`, docs, 2);
           return (
             <li key={a.key} className="rounded-xl border border-line p-3.5">
-              <div className="text-[13.5px] font-medium">{b?.data.title ?? "Written answer"}</div>
-              {b?.data.rubric && <p className="mt-1 text-[13px] text-ink-2">A strong answer: {b.data.rubric}</p>}
-              {missed.length > 0 && <p className="mt-1 text-[12.5px] text-muted">Not yet mentioned: {missed.join(", ")}</p>}
+              <div className="text-[13.5px] font-medium">{b?.data.title ?? t("Written answer")}</div>
+              {b?.data.rubric && <p className="mt-1 text-[13px] text-ink-2">{t("A strong answer:")} {b.data.rubric}</p>}
+              {missed.length > 0 && <p className="mt-1 text-[12.5px] text-muted">{t("Not yet mentioned:")} {missed.join(", ")}</p>}
               {refs.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {refs.map((r) =>
@@ -112,7 +115,7 @@ export function NextSteps({ run, scenario }: { run: Run; scenario: Scenario }) {
                         onClick={() => setOpen(docs.find((d) => d.id === r.docId) ?? null)}
                         className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[11.5px] text-brand hover:border-brand"
                       >
-                        <FileText size={11} /> Read: {r.title}
+                        <FileText size={11} /> {t("Read:")} {r.title}
                       </button>
                     ) : (
                       <span key={r.docId} className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-0.5 text-[11.5px] text-muted">

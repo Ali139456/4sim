@@ -5,8 +5,10 @@ import { Fragment, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ExternalLink, ImageUp, Plus, Trash2, UserPlus } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { useT } from "@/lib/i18n";
-import { KPI_KEYS, type Art, type CastMember, type Category, type Scenario, type ScenarioVar } from "@/lib/types";
+import { LANGS, useT } from "@/lib/i18n";
+import { applyTranslations, collectTexts } from "@/lib/translateScenario";
+import { translateScenarioTexts } from "@/lib/ai/client";
+import { KPI_KEYS, type Art, type CastMember, type Category, type Lang, type Scenario, type ScenarioVar } from "@/lib/types";
 import { Avatar, Badge, Button, Card, Empty, Field, IconButton, Input, KPI_COLOR, Textarea, cn } from "../ui";
 import { Cover, PHOTOS, fileToCover } from "../Cover";
 import { MdTextarea } from "../MdTextarea";
@@ -358,6 +360,7 @@ export function DetailsTab({ scenario }: { scenario: Scenario }) {
         <FrameworkPicker scenario={scenario} />
       </Card>
       <ScenarioDocsCard scenario={scenario} />
+      <TranslateCard scenario={scenario} />
       <Card className="h-fit space-y-3 p-5">
         <div className="text-[13px] font-medium text-ink-2">Cover photo</div>
         <div className="relative overflow-hidden rounded-xl">
@@ -422,6 +425,70 @@ export function DetailsTab({ scenario }: { scenario: Scenario }) {
 }
 
 /** Documents this scenario uses, and which of them learners can open while playing (T3). */
+/** "Translate scenario" (T14): a draft copy in another language, made by the AI. */
+function TranslateCard({ scenario }: { scenario: Scenario }) {
+  const t = useT();
+  const router = useRouter();
+  const scenarios = useStore((s) => s.scenarios);
+  const createScenario = useStore((s) => s.createScenario);
+  const source = scenario.sourceId ?? scenario.id;
+  const own = (scenario.lang ?? "en") as Lang;
+  const copies = scenarios.filter((x) => (x.sourceId ?? x.id) === source && x.id !== scenario.id);
+  const [to, setTo] = useState<Lang>(LANGS.find((l) => l.code !== own)!.code);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const run = async () => {
+    setError("");
+    const items = collectTexts(scenario);
+    setBusy(t("Translating {done} of {total} texts…", { done: 0, total: items.length }));
+    try {
+      const tr = await translateScenarioTexts(items, to, (done, total) => setBusy(t("Translating {done} of {total} texts…", { done, total })));
+      const copy = createScenario(applyTranslations(scenario, tr, to));
+      router.push(`/app/builder/${copy.id}?tab=details`);
+    } catch (e) {
+      setError(e instanceof Error ? t(e.message) : t("Translation failed. Try again in a minute."));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <Card className="space-y-3 p-6 lg:col-start-2">
+      <div>
+        <h3 className="font-semibold">{t("Translate scenario")}</h3>
+        <p className="mt-0.5 text-[12.5px] text-muted">
+          {t("Makes a draft copy in another language: all texts, options, questions and test items. Check it before you publish. Characters always answer in the learner's language.")}
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        <select value={to} onChange={(e) => setTo(e.target.value as Lang)} aria-label={t("Target language")} className="h-9 flex-1 rounded-xl border border-line-strong/70 bg-surface px-2 text-sm">
+          {LANGS.filter((l) => l.code !== own).map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.native}
+            </option>
+          ))}
+        </select>
+        <Button variant="primary" disabled={!!busy} onClick={run}>
+          {t("Translate")}
+        </Button>
+      </div>
+      {busy && <p className="text-[12.5px] text-ai" role="status">{busy}</p>}
+      {error && <p className="text-[12.5px] text-danger" role="alert">{error}</p>}
+      {copies.length > 0 && (
+        <ul className="space-y-1 text-[12.5px]">
+          {copies.map((c) => (
+            <li key={c.id}>
+              <Link href={`/app/builder/${c.id}`} className="text-brand hover:underline">
+                {LANGS.find((l) => l.code === (c.lang ?? "en"))?.native}: {c.title}
+              </Link>{" "}
+              <span className="text-muted">({c.status === "published" ? t("published") : t("draft")})</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 function ScenarioDocsCard({ scenario }: { scenario: Scenario }) {
   const updateScenario = useStore((s) => s.updateScenario);
   const updateDoc = useStore((s) => s.updateDoc);

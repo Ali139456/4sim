@@ -6,6 +6,7 @@ import { ClipboardPaste, Plus, Search, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { Competency, Factor } from "@/lib/types";
 import { Badge, Button, Card, IconButton, Input, PageHeader, Segmented, Textarea, cn } from "@/components/ui";
+import { plural } from "@/lib/format";
 
 const GROUPS: Factor["group"][] = ["Individual", "Social & organisational", "Technology & process"];
 const groupOf = (code: string): Factor["group"] => (code.startsWith("I") ? "Individual" : code.startsWith("T") ? "Technology & process" : "Social & organisational");
@@ -303,7 +304,7 @@ function CompetencyFramework({ canEdit }: { canEdit: boolean }) {
                     <Button
                       variant="ghost"
                       className="text-danger hover:bg-danger-soft"
-                      onClick={() => (!used.length || confirm(`${c.name} is used in ${used.length} simulations. Delete it?`)) && deleteCompetency(c.id)}
+                      onClick={() => (!used.length || confirm(`${c.name} is used in ${plural(used.length, "simulation")}. Delete it?`)) && deleteCompetency(c.id)}
                     >
                       <Trash2 size={15} /> Delete competency
                     </Button>

@@ -7,6 +7,7 @@ import { authHeader } from "@/lib/ai/client";
 import { useT } from "@/lib/i18n";
 import { KNOWLEDGE_KINDS, type Agent, type KnowledgeDoc } from "@/lib/types";
 import { Avatar, Button, Card, Empty, Field, IconButton, Input, PageHeader, Textarea, cn } from "@/components/ui";
+import { fmtDate, fmtNumber, plural } from "@/lib/format";
 
 const KINDS = KNOWLEDGE_KINDS;
 const KIND_ICON: Record<string, typeof FileText> = { SOP: ClipboardList, Standard: ShieldCheck, "Incident report": AlertTriangle, Manual: BookOpen, Note: StickyNote, "Case file": FolderOpen, "Data / records": Table2 };
@@ -166,7 +167,7 @@ export default function KnowledgePage() {
                               <span className="text-[11.5px] text-muted">No agents linked</span>
                             )}
                           </div>
-                          <span className="font-mono text-[11px] text-muted">{new Date(d.createdAt).toLocaleDateString()}</span>
+                          <span className="font-mono text-[11px] text-muted">{fmtDate(d.createdAt)}</span>
                         </div>
                       </div>
                     </button>
@@ -227,8 +228,8 @@ export default function KnowledgePage() {
                     />
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
                       <span>{doc.kind}</span>
-                      <span>Added {new Date(doc.createdAt).toLocaleDateString()}</span>
-                      <span>{doc.content.trim() ? doc.content.trim().split(/\s+/).length.toLocaleString() : 0} words</span>
+                      <span>Added {fmtDate(doc.createdAt)}</span>
+                      <span>{plural(doc.content.trim() ? doc.content.trim().split(/\s+/).length : 0, "word")}</span>
                       <span className={cn("font-medium", doc.approved ? "text-ok" : "text-warn")}>{doc.approved ? "Used by AI characters" : "Not used by AI until approved"}</span>
                       <label className="flex items-center gap-1.5 text-ink-2">
                         <input type="checkbox" checked={!!doc.learnerVisible} onChange={(e) => updateDoc(doc.id, { learnerVisible: e.target.checked })} className="accent-[var(--brand)]" />
@@ -403,7 +404,7 @@ function AddKnowledge({ agents, onClose, onSave }: { agents: Agent[]; onClose: (
       if (/iso|standard|en\s?\d/i.test(f.name)) setKind("Standard");
       else if (/incident|near.?miss/i.test(f.name)) setKind("Incident report");
       else if (/manual/i.test(f.name)) setKind("Manual");
-      setFileInfo(`${f.name} · ${out.pages ? `${out.pages} pages · ` : ""}${out.chars.toLocaleString()} characters${out.truncated ? " (first 100,000 kept)" : ""}`);
+      setFileInfo(`${f.name} · ${out.pages ? `${plural(out.pages, "page")} · ` : ""}${fmtNumber(out.chars)} characters${out.truncated ? " (first 100,000 kept)" : ""}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "This file could not be read.");
     } finally {
@@ -475,7 +476,7 @@ function AddKnowledge({ agents, onClose, onSave }: { agents: Agent[]; onClose: (
             </select>
           </Field>
         </div>
-        <Field label="Content" hint={content ? `${content.length.toLocaleString()} characters. Check it and remove anything private.` : "Filled in from the file, or paste text here."}>
+        <Field label="Content" hint={content ? `${fmtNumber(content.length)} characters. Check it and remove anything private.` : "Filled in from the file, or paste text here."}>
           <Textarea rows={7} value={content} onChange={(e) => setContent(e.target.value)} className="font-mono text-[12.5px]" placeholder="Paste the text of an SOP, standard or incident report…" />
         </Field>
 

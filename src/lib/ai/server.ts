@@ -677,3 +677,43 @@ export async function assessAnswer(i: AssessInput): Promise<AssessResult> {
     .join("");
   return parse(text);
 }
+
+
+// ---------------------------------------------------------------- translate a scenario (T14)
+const TranslateSchema = z.object({
+  items: z.array(z.object({ id: z.string(), text: z.string() })).describe("Every input item, same id, translated text"),
+});
+
+const TRANSLATE_SYSTEM = `You translate the learner-facing text of a manufacturing training simulation.
+- Translate every item into the target language. Keep each id exactly as given and return every item.
+- Keep the meaning, tone and level of formality. Keep it natural for workers in that country.
+- Do not translate: names of people and companies, part numbers, document codes (e.g. WI-PLT-07, QP-8D-01), units, numbers, dates and Markdown formatting.
+- Keep technical terms correct for the industry (quality, safety, lean, 8D, IATF 16949).`;
+
+export async function translateTexts(items: { id: string; text: string }[], lang: string): Promise<Record<string, string>> {
+  const user = `Target language: ${LANG_NAME[lang] ?? lang}\n\nItems (JSON):\n${JSON.stringify(items)}`;
+  const parse = (text: string) => {
+    const r = TranslateSchema.parse(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")));
+    return Object.fromEntries(r.items.map((x) => [x.id, x.text]));
+  };
+  if (AI_PROVIDER === "gemini") {
+    return gemini(
+      { system: TRANSLATE_SYSTEM, user, maxTokens: 16000, thinking: "MINIMAL", jsonSchema: geminiSchema(TranslateSchema) },
+      { models: [AI_MODEL, CHAT_FALLBACK], timeoutMs: 90_000, attempts: 2, budgetMs: 200_000 },
+      parse,
+    );
+  }
+  const stream = getClient().beta.messages.stream({
+    model: AI_MODEL,
+    max_tokens: 16000,
+    output_config: { effort: "low", format: betaZodOutputFormat(TranslateSchema) },
+    system: TRANSLATE_SYSTEM,
+    messages: [{ role: "user", content: user }],
+  });
+  const message = await stream.finalMessage();
+  const text = message.content
+    .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
+    .map((b) => b.text)
+    .join("");
+  return parse(text);
+}

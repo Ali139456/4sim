@@ -5,12 +5,14 @@ import { Suspense, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Copy, Download, LayoutGrid, LibraryBig, Pencil, Play, Search, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { Modal } from "@/components/Modal";
+import { pickForLanguage } from "@/lib/translateScenario";
 import { bundleFileName, exportBundle, parseBundle, planImport, type ImportPlan } from "@/lib/scenarioIo";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import type { Category, Scenario } from "@/lib/types";
 import { Avatar, Badge, Button, Card, Empty, IconButton, Input, PageHeader, cn } from "@/components/ui";
 import { Cover } from "@/components/Cover";
+import { plural } from "@/lib/format";
 
 const CATS: (Category | "All")[] = ["All", "Safety", "Quality", "Lean", "Human factors", "Ergonomics"];
 
@@ -67,6 +69,7 @@ function Library() {
   const router = useRouter();
   const params = useSearchParams();
   const staff = session.role === "educator" || session.role === "admin";
+  const lang = useStore((s) => s.lang);
   const [q, setQ] = useState(params.get("q") ?? "");
   const [cat, setCat] = useState<Category | "All">("All");
   const [status, setStatus] = useState<"all" | "published" | "draft">("all");
@@ -74,12 +77,12 @@ function Library() {
 
   const list = useMemo(
     () =>
-      scenarios
-        .filter((s) => staff || s.status === "published")
+      // Learners see each simulation once, in their language when a published translation exists (T14).
+      (staff ? scenarios : pickForLanguage(scenarios.filter((s) => s.status === "published"), lang))
         .filter((s) => cat === "All" || s.category === cat)
         .filter((s) => status === "all" || s.status === status)
         .filter((s) => `${s.title} ${s.summary}`.toLowerCase().includes(q.toLowerCase())),
-    [scenarios, staff, cat, status, q],
+    [scenarios, staff, cat, status, q, lang],
   );
 
   function startNew(withAi: boolean) {
@@ -142,10 +145,10 @@ function Library() {
         {plan && (
           <div className="space-y-3 text-[13.5px]">
             <p>
-              <span className="font-semibold">{plan.scenario.title}</span> · {plan.scenario.nodes.length} blocks · {plan.scenario.cast.length} characters
+              <span className="font-semibold">{plan.scenario.title}</span> · {plural(plan.scenario.nodes.length, "block")} · {plural(plan.scenario.cast.length, "character")}
             </p>
             <ul className="list-disc space-y-0.5 pl-5 text-ink-2">
-              <li>{plan.agents.length} new characters, {plan.knowledge.length} new documents, {plan.competencies.length} new competencies</li>
+              <li>New: {plural(plan.agents.length, "character")}, {plural(plan.knowledge.length, "document")}, {plural(plan.competencies.length, "competency", "competencies")}</li>
               <li>It is added as a draft, so you can check it before learners see it. Nothing in this workspace is overwritten.</li>
             </ul>
             {plan.notes.length > 0 && (

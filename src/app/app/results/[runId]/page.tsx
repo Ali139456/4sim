@@ -4,13 +4,14 @@ import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Lock, MessageSquareQuote, RotateCcw, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { dropSentence, kpiDrops } from "@/lib/analytics";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { answerPoints, competencyLevels, gradeTone, openAnswers, scoreRun, verdictFor } from "@/lib/engine";
 import { MIN_REASON, acceptAllAi, approvePatch, unmarkedAnswers } from "@/lib/review";
 import { Modal } from "@/components/Modal";
 import { KnowledgeCheck, NextSteps } from "@/components/debrief/Learning";
-import { fmtDate, fmtDateTime, plural } from "@/lib/format";
+import { fmtDate, fmtDateTime } from "@/lib/format";
 import { assessAndSave, rescored } from "@/lib/assess";
 import { isTestRun, pseudonyms, withResearchConsent } from "@/lib/roles";
 import { logRuns } from "@/lib/audit";
@@ -56,10 +57,10 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
     return (
       <div className="mx-auto max-w-md py-16 text-center">
         <Lock size={22} className="mx-auto text-muted" />
-        <p className="mt-3 font-medium">{researcher ? "Not available for research" : "This result belongs to someone else."}</p>
-        <p className="mt-1 text-[13px] text-muted">{researcher ? "This learner has not allowed research use of their results." : "You can only open your own results."}</p>
+        <p className="mt-3 font-medium">{researcher ? t("Not available for research") : t("This result belongs to someone else.")}</p>
+        <p className="mt-1 text-[13px] text-muted">{researcher ? t("This learner has not allowed research use of their results.") : t("You can only open your own results.")}</p>
         <Link href="/app/results" className="mt-3 inline-block text-brand">
-          Back to my results
+          {t("Back to my results")}
         </Link>
       </div>
     );
@@ -67,14 +68,15 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
   if (!run || !scenario)
     return (
       <div>
-        <p className="text-muted">This result was not found.</p>
+        <p className="text-muted">{t("This result was not found.")}</p>
         <Link href="/app/results" className="text-brand">
-          Back to results
+          {t("Back to results")}
         </Link>
       </div>
     );
 
   const { score, safetyGate, ungraded } = scoreRun(scenario, run);
+  const drops = kpiDrops(scenario, run);
   const finalScore = run.scoreChange ? run.scoreChange.to : score;
   const verdict = run.assessment?.grade ?? verdictFor(finalScore, safetyGate && !run.scoreChange);
   const released = run.review === "approved";
@@ -121,15 +123,15 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               <div className="flex items-center gap-6">
                 <ScoreRing value={finalScore} color={verdictColor(verdict)} />
                 <div className="min-w-0">
-                  <div className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">Overall result</div>
+                  <div className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">{t("Overall result")}</div>
                   <span
                     className="mt-1.5 inline-block rounded-full px-3 py-1 text-[14px] font-semibold"
                     style={{ color: verdictColor(verdict), background: `color-mix(in srgb, ${verdictColor(verdict)} 14%, transparent)` }}
                   >
-                    {verdict}
+                    {t(verdict)}
                   </span>
-                  {run.scoreChange && <div className="mt-2 text-[12px] text-muted">Calculated {run.scoreChange.from}, changed by trainer</div>}
-                  {ungraded > 0 && <div className="mt-2 text-[12px] text-warn">{plural(ungraded, "written answer")} not scored yet</div>}
+                  {run.scoreChange && <div className="mt-2 text-[12px] text-muted">{t("Calculated {n}, changed by trainer", { n: run.scoreChange.from })}</div>}
+                  {ungraded > 0 && <div className="mt-2 text-[12px] text-warn">{t.n(ungraded, "{n} written answer not scored yet", "{n} written answers not scored yet")}</div>}
                 </div>
               </div>
               <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3">
@@ -159,12 +161,22 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                   );
                 })}
               </div>
+              {drops.length > 0 && (
+                <ul className="mt-4 space-y-1.5 text-[13px] text-ink-2">
+                  {drops.map((d) => (
+                    <li key={d.kpi} className="flex items-start gap-2">
+                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: KPI_COLOR[d.kpi] }} aria-hidden />
+                      {dropSentence(d, t(d.kpi), t)}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
           {safetyGate && (
             <div className="mt-6 flex items-start gap-3 rounded-xl bg-danger-soft p-4 text-[13.5px] text-danger">
               <AlertTriangle size={18} className="mt-0.5 shrink-0" />
-              A safety-critical rule was broken during this run. The score is capped at 45 regardless of the other KPIs.
+              {t("A safety-critical rule was broken during this run. The score is capped at 45 regardless of the other KPIs.")}
             </div>
           )}
         </Card>
@@ -172,15 +184,16 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
         <Card className="h-fit p-6">
           <div className="flex items-center gap-2">
             <ShieldCheck size={18} className={run.review === "approved" ? "text-ok" : "text-warn"} />
-            <span className="font-semibold">{released ? "Approved by trainer" : staff ? "Waiting for your review" : researcher ? "Waiting for trainer review" : "Waiting for your trainer"}</span>
+            <span className="font-semibold">{t(released ? "Approved by trainer" : staff ? "Waiting for your review" : researcher ? "Waiting for trainer review" : "Waiting for your trainer")}</span>
           </div>
           <p className="mt-2 text-[13px] text-muted">
-            AI voiced the characters{scenario.nodes.length > 1 ? " and may have helped draft this scenario" : ""}. Decisions are scored by fixed rules;
-            written answers are checked by AI. A trainer confirms every result before it counts.
+            {scenario.nodes.length > 1
+              ? t("AI voiced the characters and may have helped draft this scenario. Decisions are scored by fixed rules; written answers are checked by AI. A trainer confirms every result before it counts.")
+              : t("AI voiced the characters. Decisions are scored by fixed rules; written answers are checked by AI. A trainer confirms every result before it counts.")}
           </p>
           {staff && run.assessment?.aiStatus === "running" && (
             <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-ai">
-              <Sparkles size={13} /> AI is checking the written answers…
+              <Sparkles size={13} /> {t("AI is checking the written answers…")}
             </p>
           )}
           {staff && (run.assessment?.aiStatus === "failed" || run.assessment?.aiStatus === "off") && ungraded > 0 && (
@@ -191,19 +204,18 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                 assessAndSave(run.id);
               }}
             >
-              AI check of written answers {run.assessment.aiStatus === "off" ? "is off" : "failed"}. Try again
+              {run.assessment.aiStatus === "off" ? t("AI check of written answers is off. Try again") : t("AI check of written answers failed. Try again")}
             </button>
           )}
           {run.review === "approved" && run.approvedBy && (
             <p className="mt-2 text-[12.5px] text-ok">
-              Approved by {run.approvedBy}
-              {run.approvedAt && ` on ${fmtDate(run.approvedAt, lang)}`}
+              {run.approvedAt ? t("Approved by {name} on {date}", { name: run.approvedBy, date: fmtDate(run.approvedAt, lang) }) : t("Approved by {name}", { name: run.approvedBy })}
             </p>
           )}
           {run.scoreChange && (
             <div className="mt-3 rounded-lg bg-subtle p-3 text-[12.5px]">
               <div className="font-medium">
-                Score changed {run.scoreChange.from} → {run.scoreChange.to}
+                {t("Score changed {from} → {to}", { from: run.scoreChange.from, to: run.scoreChange.to })}
               </div>
               <div className="text-muted">
                 “{run.scoreChange.reason}” · {run.scoreChange.by}, {fmtDate(run.scoreChange.at, lang)}
@@ -212,7 +224,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
           )}
           {run.trainerNote && !staff && released && (
             <div className="mt-3 rounded-lg border border-brand/30 bg-brand-soft p-3 text-[13px]">
-              <div className="text-[11.5px] font-semibold text-brand">Feedback from your trainer</div>
+              <div className="text-[11.5px] font-semibold text-brand">{t("Feedback from your trainer")}</div>
               <p className="mt-1 whitespace-pre-wrap">{run.trainerNote}</p>
             </div>
           )}
@@ -239,8 +251,10 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
             <div className="mt-4 space-y-2">
               {unmarked.length > 0 && (
                 <div className="rounded-lg bg-warn-soft px-3 py-2 text-[12.5px] text-warn" role="status">
-                  {aiRunning ? "AI is still checking the written answers. " : ""}
-                  Mark {plural(unmarked.length, "written answer")} first{acceptable ? ", or accept the AI's marks" : ""}.
+                  {aiRunning ? `${t("AI is still checking the written answers.")} ` : ""}
+                  {acceptable
+                    ? t.n(unmarked.length, "Mark {n} written answer first, or accept the AI's marks.", "Mark {n} written answers first, or accept the AI's marks.")
+                    : t.n(unmarked.length, "Mark {n} written answer first.", "Mark {n} written answers first.")}
                 </div>
               )}
               {acceptable > 0 && (
@@ -248,10 +262,10 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                   className="w-full"
                   onClick={() => {
                     saveMarks({ assessment: acceptAllAi(scenario, run, session.name) });
-                    updateRun(run.id, { audit: log(`accepted ${plural(acceptable, "AI mark")}`) });
+                    updateRun(run.id, { audit: log(`accepted ${acceptable} AI mark${acceptable === 1 ? "" : "s"}`) });
                   }}
                 >
-                  <Sparkles size={15} /> Accept all AI marks ({acceptable})
+                  <Sparkles size={15} /> {t("Accept all AI marks ({n})", { n: acceptable })}
                 </Button>
               )}
               <Button
@@ -264,22 +278,22 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                   logRuns([run], "approved", `Score ${patch.score}`);
                 }}
               >
-                <CheckCircle2 size={16} /> Approve and release to learner
+                <CheckCircle2 size={16} /> {t("Approve and release to learner")}
               </Button>
             </div>
           )}
           {staff && released && (
             <Button className="mt-4 w-full" onClick={() => setReopening(true)}>
-              Reopen review
+              {t("Reopen review")}
             </Button>
           )}
           <Modal
             open={reopening}
-            title="Reopen this review?"
+            title={t("Reopen this review?")}
             onClose={() => setReopening(false)}
             footer={
               <>
-                <Button onClick={() => setReopening(false)}>Cancel</Button>
+                <Button onClick={() => setReopening(false)}>{t("Cancel")}</Button>
                 <Button
                   variant="primary"
                   disabled={reopenReason.trim().length < MIN_REASON}
@@ -291,21 +305,21 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                     setReopenReason("");
                   }}
                 >
-                  Reopen
+                  {t("Reopen")}
                 </Button>
               </>
             }
           >
-            <p className="text-[13.5px] text-ink-2">The learner stops seeing this result as approved until you approve it again. The reason is kept in the access log.</p>
+            <p className="text-[13.5px] text-ink-2">{t("The learner stops seeing this result as approved until you approve it again. The reason is kept in the access log.")}</p>
             <label htmlFor="reopen-reason" className="mt-3 block text-[13px] font-medium">
-              Reason (at least {MIN_REASON} characters)
+              {t("Reason (at least {n} characters)", { n: MIN_REASON })}
             </label>
             <Textarea id="reopen-reason" rows={2} value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} className="mt-1" />
           </Modal>
           {!researcher && (
           <Link href={`/app/play/${scenario.id}`}>
             <Button className="mt-2 w-full">
-              <RotateCcw size={15} /> Play again
+              <RotateCcw size={15} /> {t("Play again")}
             </Button>
           </Link>
           )}
@@ -314,25 +328,25 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               variant="ghost"
               className="mt-2 w-full text-danger hover:bg-danger-soft"
               onClick={() => {
-                if (confirm(`Delete the result "${scenario.title}" for ${run.learner}? This cannot be undone.`)) {
+                if (confirm(t('Delete the result "{title}" for {learner}? This cannot be undone.', { title: scenario.title, learner: run.learner }))) {
                   router.replace("/app/results");
                   logRuns([run], "deleted");
                   deleteRuns([run.id]);
                 }
               }}
             >
-              <Trash2 size={15} /> Delete result
+              <Trash2 size={15} /> {t("Delete result")}
             </Button>
           )}
           <div className="mt-5 grid grid-cols-3 gap-2 border-t border-line pt-4">
             {[
               {
-                label: "Outcome",
-                value: run.outcome ?? "–",
+                label: t("Outcome"),
+                value: run.outcome ? t(OUTCOME_LABEL[run.outcome]) : "–",
                 tone: run.outcome === "success" ? "text-ok" : run.outcome === "fail" ? "text-danger" : "text-warn",
               },
-              { label: "Decisions", value: decisions.length, tone: "" },
-              { label: "Questions asked", value: conversations, tone: "" },
+              { label: t("Decisions"), value: decisions.length, tone: "" },
+              { label: t("Questions asked"), value: conversations, tone: "" },
             ].map((s) => (
               <div key={s.label} className="rounded-xl border border-line bg-subtle/60 px-2 py-2.5 text-center">
                 <div className={cn("text-[15px] font-semibold capitalize", s.tone)}>{s.value}</div>
@@ -342,7 +356,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
           </div>
           {staff && (run.audit?.length ?? 0) > 0 && (
             <details className="mt-4 border-t border-line pt-3 text-[12px] text-muted">
-              <summary className="cursor-pointer">History ({run.audit!.length})</summary>
+              <summary className="cursor-pointer">{t("History ({n})", { n: run.audit!.length })}</summary>
               <ul className="mt-2 space-y-1">
                 {run.audit!.map((a, k) => (
                   <li key={k}>
@@ -360,7 +374,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
       <NextSteps run={run} scenario={scenario} />
 
       <Card className="p-7">
-        <h2 className="font-semibold">{staff || researcher ? "Decisions" : "Your decisions"}</h2>
+        <h2 className="font-semibold">{staff || researcher ? t("Decisions") : t("Your decisions")}</h2>
         <div className="mt-4 space-y-4">
           {decisions.map((e, i) => {
             if (e.kind !== "decision") return null;
@@ -379,7 +393,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                 <div className="mt-2 flex flex-wrap gap-1">
                   {KPI_KEYS.filter((k) => e.effects[k]).map((k) => (
                     <span key={k} className={cn("rounded-md px-1.5 py-0.5 font-mono text-[11px]", (e.effects[k] ?? 0) > 0 ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger")}>
-                      {k} {(e.effects[k] ?? 0) > 0 ? "+" : ""}
+                      {t(k)} {(e.effects[k] ?? 0) > 0 ? "+" : ""}
                       {e.effects[k]}
                     </span>
                   ))}
@@ -387,7 +401,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                 {opt?.feedback && <p className="mt-2 text-[13.5px] leading-relaxed text-ink-2">{opt.feedback}</p>}
                 {best && best.id !== e.optionId && (
                   <p className="mt-2 text-[12.5px] text-muted">
-                    Stronger option: <span className="text-ink-2">{best.label}</span>
+                    {t("Stronger option:")} <span className="text-ink-2">{best.label}</span>
                   </p>
                 )}
                 <ItemComment
@@ -400,13 +414,13 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               </div>
             );
           })}
-          {decisions.length === 0 && <p className="text-[13px] text-muted">No decisions were made.</p>}
+          {decisions.length === 0 && <p className="text-[13px] text-muted">{t("No decisions were made.")}</p>}
         </div>
       </Card>
 
       {answers.length > 0 && (
         <Card className="p-7">
-          <h2 className="font-semibold">{staff ? "Open answers to mark" : researcher ? "Open answers" : "Your answers"}</h2>
+          <h2 className="font-semibold">{staff ? t("Open answers to mark") : researcher ? t("Open answers") : t("Your answers")}</h2>
           <div className="mt-4 space-y-4">
             {answers.map(({ key, event: e, block }) => {
               const must = block?.data.mustMention ?? [];
@@ -429,7 +443,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                     <MessageSquareQuote size={16} className="mt-0.5 shrink-0 text-muted" />
                     {e.text}
                   </p>
-                  {block?.data.rubric && <p className="mt-2 text-[12.5px] text-muted">A strong answer: {block.data.rubric}</p>}
+                  {block?.data.rubric && <p className="mt-2 text-[12.5px] text-muted">{t("A strong answer:")} {block.data.rubric}</p>}
                   {must.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1">
                       {must.map((m) => (
@@ -440,9 +454,9 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                     </div>
                   )}
                   {(staff || researcher) && ai && <AiMarkView mark={ai} />}
-                  {!points && <p className="mt-2 text-[12.5px] font-medium text-warn">Not scored yet · trainer to grade</p>}
+                  {!points && <p className="mt-2 text-[12.5px] font-medium text-warn">{t("Not scored yet · trainer to grade")}</p>}
                   {!staff && !researcher && points?.by === "ai" && !released && (
-                    <p className="mt-2 text-[12.5px] text-muted">Checked by AI: {RATINGS.find((r) => r.value === ai?.rating)?.label}. Your trainer will confirm it.</p>
+                    <p className="mt-2 text-[12.5px] text-muted">{t("Checked by AI: {rating}. Your trainer will confirm it.", { rating: t(RATINGS.find((r) => r.value === ai?.rating)?.label ?? "") })}</p>
                   )}
                   {!researcher && (
                     <AnswerMark
@@ -452,7 +466,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                       value={run.assessment?.answers?.[key]}
                       ai={ai?.rating}
                       suggested={ai?.rating ?? (must.length ? (hit.length === must.length ? "met" : hit.length ? "partly" : "not") : undefined)}
-                      suggestedBy={ai ? "AI" : "keywords"}
+                      suggestedBy={ai ? t("AI") : t("keywords")}
                       onSave={(v) => {
                         const stamped = v.rating ? { ...v, by: session.name, at: new Date().toISOString() } : v;
                         saveMarks({ assessment: { ...run.assessment, answers: { ...run.assessment?.answers, [key]: stamped } } });
@@ -470,7 +484,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
 
       {run.reflection?.length ? (
         <Card className="p-7">
-          <h2 className="font-semibold">{staff || researcher ? "Reflection" : "Your reflection"}</h2>
+          <h2 className="font-semibold">{staff || researcher ? t("Reflection") : t("Your reflection")}</h2>
           <div className="mt-3 space-y-3">
             {run.reflection.map((r, i) => (
               <div key={i}>
@@ -483,13 +497,13 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
       ) : null}
 
       <Card className="p-7">
-        <h2 className="font-semibold">Full transcript</h2>
+        <h2 className="font-semibold">{t("Full transcript")}</h2>
         <div className="mt-4 space-y-2.5 text-[13.5px]">
           {run.events.map((e, i) => {
             if (e.kind === "narration" && e.scene)
               return (
                 <p key={i} className="border-l-2 border-brand pl-3 text-ink-2">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-brand">Scene · </span>
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-brand">{t("Scene")} · </span>
                   <span className="font-medium">{e.scene}</span>
                   {e.text && <span className="text-muted"> — {e.text}</span>}
                 </p>
@@ -510,13 +524,13 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               return (
                 <p key={i}>
                   <span className="font-semibold">
-                    {staff || researcher ? "Learner" : "You"}
-                    {e.blockId ? " (answer)" : e.to ? ` → ${agents.find((a) => a.id === e.to)?.name ?? ""}` : ""}:
+                    {staff || researcher ? t("Learner") : t("You")}
+                    {e.blockId ? ` (${t("answer")})` : e.to ? ` → ${agents.find((a) => a.id === e.to)?.name ?? ""}` : ""}:
                   </span>{" "}
                   {e.text}
                 </p>
               );
-            if (e.kind === "doc_open") return <p key={i} className="text-[12px] text-muted">Opened “{e.title ?? e.docId}”</p>;
+            if (e.kind === "doc_open") return <p key={i} className="text-[12px] text-muted">{t("Opened “{title}”", { title: e.title ?? e.docId })}</p>;
             if (e.kind === "decision") return <p key={i} className="font-medium text-brand">→ {e.label}</p>;
             return null;
           })}
@@ -536,6 +550,8 @@ const RATINGS: { value: Rating; label: string; tone: "ok" | "warn" | "danger" }[
   { value: "not", label: "Not met", tone: "danger" },
 ];
 const GRADES: Grade[] = ["Not yet competent", "Developing", "Competent", "Strong"];
+/** Stored outcome value → English label (translated at display). */
+const OUTCOME_LABEL: Record<NonNullable<Run["outcome"]>, string> = { success: "Success", partial: "Partial", fail: "Fail" };
 
 function verdictColor(v: string) {
   return `var(--${gradeTone(v as Grade)})`;
@@ -543,6 +559,7 @@ function verdictColor(v: string) {
 
 /** Circular score gauge, 0–100. */
 function ScoreRing({ value, color, size = 132 }: { value: number; color: string; size?: number }) {
+  const t = useT();
   const stroke = 10;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -566,7 +583,7 @@ function ScoreRing({ value, color, size = 132 }: { value: number; color: string;
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="font-mono text-[40px] leading-none font-semibold">{value}</span>
-        <span className="mt-1 text-[11px] text-muted">of 100</span>
+        <span className="mt-1 text-[11px] text-muted">{t("of 100")}</span>
       </div>
     </div>
   );
@@ -574,11 +591,12 @@ function ScoreRing({ value, color, size = 132 }: { value: number; color: string;
 
 /** Trainer comment under a decision; learners see it once the result is released. */
 function ItemComment({ staff, locked, released, value, onSave }: { staff: boolean; locked: boolean; released: boolean; value?: string; onSave: (v: string) => void }) {
+  const t = useT();
   if (!staff) {
     if (!released || !value) return null;
     return (
       <p className="mt-3 rounded-lg border-l-2 border-brand bg-brand-soft/60 px-3 py-2 text-[13px]">
-        <span className="font-semibold text-brand">Trainer: </span>
+        <span className="font-semibold text-brand">{t("Trainer:")} </span>
         {value}
       </p>
     );
@@ -589,7 +607,7 @@ function ItemComment({ staff, locked, released, value, onSave }: { staff: boolea
       disabled={locked}
       onChange={(e) => onSave(e.target.value)}
       onBlur={(e) => e.target.value.trim() !== (value ?? "") && onSave(e.target.value.trim())}
-      placeholder={locked ? "Reopen the review to change comments" : "Add a comment for the learner…"}
+      placeholder={locked ? t("Reopen the review to change comments") : t("Add a comment for the learner…")}
       className="mt-3 h-9 text-[13px]"
     />
   );
@@ -615,6 +633,7 @@ function AnswerMark({
   suggestedBy: string;
   onSave: (v: { rating?: Rating; comment?: string; reason?: string; acceptedAi?: boolean }) => void;
 }) {
+  const t = useT();
   const [pending, setPending] = useState<Rating | null>(null);
   const [reason, setReason] = useState("");
   if (!staff) {
@@ -622,8 +641,8 @@ function AnswerMark({
     const r = RATINGS.find((x) => x.value === value.rating);
     return (
       <div className="mt-3 rounded-lg border-l-2 border-brand bg-brand-soft/60 px-3 py-2 text-[13px]">
-        <span className="font-semibold text-brand">Trainer: </span>
-        {r && <Badge tone={r.tone}>{r.label}</Badge>} {value.comment}
+        <span className="font-semibold text-brand">{t("Trainer:")} </span>
+        {r && <Badge tone={r.tone}>{t(r.label)}</Badge>} {value.comment}
       </div>
     );
   }
@@ -642,7 +661,7 @@ function AnswerMark({
   return (
     <div className="mt-3 space-y-2 rounded-lg bg-subtle p-3">
       <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
-        <span className="mr-1 font-medium text-ink-2">Your mark:</span>
+        <span className="mr-1 font-medium text-ink-2">{t("Your mark:")}</span>
         {RATINGS.map((r) => (
           <button
             key={r.value}
@@ -660,20 +679,21 @@ function AnswerMark({
                 : "border-line bg-surface text-ink-2 hover:border-line-strong",
             )}
           >
-            {r.label}
+            {t(r.label)}
           </button>
         ))}
         {!value?.rating && !pending && suggested && (
           <span className="text-muted">
-            suggested by {suggestedBy}: {RATINGS.find((r) => r.value === suggested)?.label}
+            {t("suggested by {source}: {rating}", { source: suggestedBy, rating: t(RATINGS.find((r) => r.value === suggested)?.label ?? "") })}
           </span>
         )}
-        {value?.acceptedAi && <span className="text-muted">AI mark accepted</span>}
+        {value?.acceptedAi && <span className="text-muted">{t("AI mark accepted")}</span>}
       </div>
       {pending && !locked && (
         <div className="space-y-1.5 rounded-lg border border-warn/40 bg-surface p-2.5">
           <label htmlFor="override-reason" className="block text-[12.5px] font-medium text-ink-2">
-            You disagree with the AI ({RATINGS.find((r) => r.value === ai)?.label}). Why? <span className="font-normal text-muted">(at least {MIN_REASON} characters, kept in the access log)</span>
+            {t("You disagree with the AI ({rating}). Why?", { rating: t(RATINGS.find((r) => r.value === ai)?.label ?? "") })}{" "}
+            <span className="font-normal text-muted">{t("(at least {n} characters, kept in the access log)", { n: MIN_REASON })}</span>
           </label>
           <Input id="override-reason" value={reason} onChange={(e) => setReason(e.target.value)} className="h-9 text-[13px]" autoFocus />
           <div className="flex gap-2">
@@ -686,22 +706,22 @@ function AnswerMark({
                 setPending(null);
               }}
             >
-              Save mark
+              {t("Save mark")}
             </Button>
             <Button size="sm" onClick={() => setPending(null)}>
-              Cancel
+              {t("Cancel")}
             </Button>
           </div>
         </div>
       )}
-      {value?.reason && !pending && <p className="text-[12px] text-muted">Reason for differing from the AI: “{value.reason}”</p>}
+      {value?.reason && !pending && <p className="text-[12px] text-muted">{t("Reason for differing from the AI: “{reason}”", { reason: value.reason })}</p>}
       <Input
         defaultValue={value?.comment ?? ""}
         disabled={locked}
         onChange={(e) => onSave({ ...value, comment: e.target.value })}
-        placeholder={locked ? "Reopen the review to change marks" : "Comment on this answer…"}
+        placeholder={locked ? t("Reopen the review to change marks") : t("Comment on this answer…")}
         className="h-9 bg-surface text-[13px]"
-        aria-label="Comment on this answer"
+        aria-label={t("Comment on this answer")}
       />
     </div>
   );
@@ -709,20 +729,21 @@ function AnswerMark({
 
 /** The AI assessor's suggestion for one answer, shown to staff. */
 function AiMarkView({ mark }: { mark: AiMark }) {
+  const t = useT();
   const r = RATINGS.find((x) => x.value === mark.rating);
   return (
     <div className="mt-3 rounded-lg border border-ai/25 bg-ai-soft/40 p-3 text-[12.5px]">
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1 font-semibold text-ai">
-          <Sparkles size={12} /> AI assessor
+          <Sparkles size={12} /> {t("AI assessor")}
         </span>
-        {r && <Badge tone={r.tone}>{r.label}</Badge>}
+        {r && <Badge tone={r.tone}>{t(r.label)}</Badge>}
         <span className="font-mono">{mark.score}/100</span>
-        <span className="text-muted">confidence {mark.confidence}</span>
+        <span className="text-muted">{t("confidence {level}", { level: t(String(mark.confidence)) })}</span>
       </div>
       {mark.evidence && <p className="mt-1.5 italic text-ink-2">“{mark.evidence}”</p>}
       <p className="mt-1 text-ink-2">{mark.rationale}</p>
-      <p className="mt-1 text-[11.5px] text-muted">A suggestion only. Your mark below replaces it.</p>
+      <p className="mt-1 text-[11.5px] text-muted">{t("A suggestion only. Your mark below replaces it.")}</p>
     </div>
   );
 }
@@ -743,6 +764,7 @@ function AssessPanel({
   locked: boolean;
   onSave: (patch: Partial<Run>) => void;
 }) {
+  const t = useT();
   const current = run.scoreChange?.to ?? ruleScore;
   const [score, setScore] = useState(String(current));
   const [reason, setReason] = useState(run.scoreChange?.reason ?? "");
@@ -754,8 +776,8 @@ function AssessPanel({
   }, [ruleScore, run.scoreChange]);
   useEffect(() => {
     if (!saved) return;
-    const t = setTimeout(() => setSaved(null), 2000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setSaved(null), 2000);
+    return () => clearTimeout(timer);
   }, [saved]);
 
   const n = Math.round(Number(score));
@@ -770,27 +792,27 @@ function AssessPanel({
         ? { score: ruleScore, scoreChange: undefined }
         : { score: n, scoreChange: { from: ruleScore, to: n, reason: reason.trim(), by, at: new Date().toISOString() } },
     );
-    setSaved("Score saved");
+    setSaved(t("Score saved"));
   }
 
   return (
     <div className="mt-5 space-y-4 border-t border-line pt-5">
       <div className="flex items-center justify-between">
-        <span className="text-[14px] font-semibold">Your assessment</span>
+        <span className="text-[14px] font-semibold">{t("Your assessment")}</span>
         {saved && <span className="rounded-full bg-ok-soft px-2 py-0.5 text-[11.5px] font-medium text-ok">{saved}</span>}
       </div>
       {locked && (
         <p className="flex items-center gap-1.5 rounded-lg bg-subtle px-2.5 py-2 text-[12px] text-muted">
-          <Lock size={13} /> Released to the learner. Reopen the review to make changes.
+          <Lock size={13} /> {t("Released to the learner. Reopen the review to make changes.")}
         </p>
       )}
       <div className="rounded-xl border border-line bg-subtle/60 p-3.5">
         <div className="flex items-center justify-between">
           <label htmlFor="final-score" className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">
-            Final score
+            {t("Final score")}
           </label>
           <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] text-muted">
-            calculated <span className="font-mono font-semibold text-ink-2">{ruleScore}</span>
+            {t("calculated")} <span className="font-mono font-semibold text-ink-2">{ruleScore}</span>
           </span>
         </div>
         <div className="mt-2 flex items-center gap-3">
@@ -811,24 +833,24 @@ function AssessPanel({
             value={valid ? n : ruleScore}
             disabled={locked}
             onChange={(e) => setScore(e.target.value)}
-            aria-label="Final score slider"
+            aria-label={t("Final score slider")}
             className="h-1.5 flex-1 cursor-pointer accent-[var(--brand)] disabled:cursor-not-allowed"
           />
         </div>
       </div>
-      {safetyGate && changed && n > 45 && <p className="text-[12px] text-warn">A safety-critical rule was broken; raising the score above 45 overrides the safety cap.</p>}
+      {safetyGate && changed && n > 45 && <p className="text-[12px] text-warn">{t("A safety-critical rule was broken; raising the score above 45 overrides the safety cap.")}</p>}
       {changed && !locked && (
-        <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for changing the score (required)" aria-label="Reason for changing the score" className="h-9 text-[13px]" />
+        <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("Reason for changing the score (required)")} aria-label={t("Reason for changing the score")} className="h-9 text-[13px]" />
       )}
-      {changed && !locked && reason.trim().length < MIN_REASON && <p className="text-[12px] text-muted">A reason of at least {MIN_REASON} characters is needed; it goes into the access log.</p>}
+      {changed && !locked && reason.trim().length < MIN_REASON && <p className="text-[12px] text-muted">{t("A reason of at least {n} characters is needed; it goes into the access log.", { n: MIN_REASON })}</p>}
       {dirty && !locked && (
         <Button size="sm" variant="primary" disabled={changed && reason.trim().length < MIN_REASON} onClick={saveScore}>
-          Save score
+          {t("Save score")}
         </Button>
       )}
       <div>
         <div id="grade-label" className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">
-          Grade
+          {t("Grade")}
         </div>
         <div role="radiogroup" aria-labelledby="grade-label" className="mt-2 grid grid-cols-2 gap-1 sm:grid-cols-4 rounded-xl border border-line bg-subtle/60 p-1">
           {GRADES.map((g) => {
@@ -842,7 +864,7 @@ function AssessPanel({
                 disabled={locked}
                 onClick={() => {
                   onSave({ assessment: { ...run.assessment, grade: g } });
-                  setSaved("Grade saved");
+                  setSaved(t("Grade saved"));
                 }}
                 className={cn(
                   "rounded-lg px-1.5 py-2 text-[11.5px] leading-tight font-medium transition-colors disabled:cursor-not-allowed",
@@ -850,7 +872,7 @@ function AssessPanel({
                 )}
                 style={active ? { color: verdictColor(g) } : undefined}
               >
-                {g}
+                {t(g)}
               </button>
             );
           })}
@@ -858,7 +880,7 @@ function AssessPanel({
       </div>
       <div>
         <label htmlFor="trainer-note" className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">
-          Feedback for the learner
+          {t("Feedback for the learner")}
         </label>
         <Textarea
           id="trainer-note"
@@ -869,13 +891,13 @@ function AssessPanel({
             setNote(e.target.value);
             onSave({ trainerNote: e.target.value.trim() ? e.target.value : undefined });
           }}
-          placeholder="What went well, what to practise next…"
+          placeholder={t("What went well, what to practise next…")}
           className="mt-2 rounded-xl text-[13px]"
         />
       </div>
       <p className="flex items-start gap-1.5 text-[11.5px] leading-snug text-muted">
         <CheckCircle2 size={13} className="mt-px shrink-0 text-ok" />
-        Saves as you type. The learner sees it once you approve.
+        {t("Saves as you type. The learner sees it once you approve.")}
       </p>
     </div>
   );
@@ -883,27 +905,28 @@ function AssessPanel({
 
 /** Level reached per competency, from the marks on the open answers linked to it (PRD F08). */
 function CompetencyProfile({ run, scenario }: { run: Run; scenario: Scenario }) {
+  const t = useT();
   const competencies = useStore((s) => s.competencies);
   const rows = competencyLevels(scenario, run, competencies);
   if (!rows.length) return null;
   return (
     <Card className="p-7">
-      <h2 className="font-semibold">Competencies</h2>
-      <p className="mt-0.5 text-[12.5px] text-muted">From the marks on the open answers linked to each competency.</p>
+      <h2 className="font-semibold">{t("Competencies")}</h2>
+      <p className="mt-0.5 text-[12.5px] text-muted">{t("From the marks on the open answers linked to each competency.")}</p>
       <div className="mt-4 space-y-4">
         {rows.map(({ c, level, provisional, n, early }) => (
           <div key={c.id}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-[14px] font-medium">
-                {c.name} <span className="text-[12px] font-normal text-muted">· based on {plural(n, "answer")}</span>
+                {c.name} <span className="text-[12px] font-normal text-muted">· {t.n(n, "based on {n} answer", "based on {n} answers")}</span>
               </span>
               <span className="text-[12.5px]">
                 {early ? (
-                  <span className="font-semibold text-warn">Early indication</span>
+                  <span className="font-semibold text-warn">{t("Early indication")}</span>
                 ) : (
                   <span className={cn("font-semibold", level === c.levels.length - 1 ? "text-ok" : level === 0 ? "text-danger" : "text-ink")}>{c.levels[level].label}</span>
                 )}
-                {provisional && <span className="text-muted"> · trainer to confirm</span>}
+                {provisional && <span className="text-muted"> · {t("trainer to confirm")}</span>}
               </span>
             </div>
             <div className="mt-2 flex gap-1">
@@ -911,7 +934,7 @@ function CompetencyProfile({ run, scenario }: { run: Run; scenario: Scenario }) 
                 <div key={i} className={cn("h-1.5 flex-1 rounded-full", i <= level ? (level === 0 ? "bg-danger" : "bg-brand") : "bg-subtle")} title={l.label} />
               ))}
             </div>
-            <p className="mt-1.5 text-[12.5px] text-muted">{early ? "Only one answer shows this so far; your trainer confirms the level." : c.levels[level].descriptor}</p>
+            <p className="mt-1.5 text-[12.5px] text-muted">{early ? t("Only one answer shows this so far; your trainer confirms the level.") : c.levels[level].descriptor}</p>
           </div>
         ))}
       </div>

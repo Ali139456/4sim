@@ -1,6 +1,7 @@
 // Research and class analytics (T8, T16). Pure functions over runs, unit-tested.
 
-import type { Run, Scenario } from "./types";
+import type { KpiKey, Run, Scenario } from "./types";
+import { KPI_KEYS } from "./types";
 import { mean } from "./surveys";
 
 export interface OptionShare {
@@ -77,4 +78,49 @@ export function runAverages(runs: Run[]) {
       return xs.length ? mean(xs) : null;
     })(),
   };
+}
+
+/** One line per KPI that fell a lot, naming the decisions that caused most of it (T9). */
+export interface KpiDrop {
+  kpi: KpiKey;
+  /** End minus start (negative). */
+  change: number;
+  causes: { block: string; option: string; effect: number }[];
+}
+
+export function kpiDrops(s: Scenario, run: Run, min = 8): KpiDrop[] {
+  const out: KpiDrop[] = [];
+  for (const k of KPI_KEYS) {
+    const change = run.kpis[k] - s.kpis[k];
+    if (change > -min) continue;
+    const causes = run.events
+      .flatMap((e) => (e.kind === "decision" && (e.effects[k] ?? 0) < 0 ? [{ e, effect: e.effects[k] ?? 0 }] : []))
+      .sort((a, b) => a.effect - b.effect)
+      .slice(0, 2)
+      .map(({ e, effect }) => {
+        const b = s.nodes.find((n) => n.id === e.blockId);
+        return { block: b?.data.title ?? "a decision", option: e.label, effect };
+      });
+    if (causes.length) out.push({ kpi: k, change, causes });
+  }
+  return out;
+}
+
+const short = (t: string, n = 70) => {
+  const first = t.split(/(?<=[.;:])\s|,\s(?=[a-z])/)[0];
+  return first.length <= n ? first.replace(/[.;:]$/, "") : `${first.slice(0, n - 1).trimEnd()}…`;
+};
+
+/** Translate function, e.g. `T` from "@/lib/i18n". Keeps this module free of React/store imports. */
+export type Translate = (key: string, vars?: Record<string, string | number>) => string;
+
+/** "Production fell by 32, mostly because you chose “Stop all 4471-B shipments…” (First response, -10)." */
+export function dropSentence(d: KpiDrop, label: string, t: Translate): string {
+  const parts = d.causes.map((c) =>
+    t("“{option}” ({block}, {effect})", { option: short(c.option), block: c.block === "a decision" ? t("a decision") : c.block, effect: c.effect }),
+  );
+  const vars = { kpi: label, n: -d.change, a: parts[0], b: parts[1] ?? "" };
+  return parts.length > 1
+    ? t("{kpi} fell by {n}, mostly because you chose {a} and {b}.", vars)
+    : t("{kpi} fell by {n}, mostly because you chose {a}.", vars);
 }

@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 import { CONSENT_VERSION, type AccessEntry } from "@/lib/types";
 import { Badge, Button, Card, Input, PageHeader, cn } from "@/components/ui";
 import { PrivacyNotice, currentConsent } from "@/components/ConsentGate";
+import { fmtDateTime } from "@/lib/format";
 
 const ACTION_LABEL: Record<AccessEntry["action"], string> = {
   viewed: "Viewed a result",
@@ -20,7 +21,7 @@ const ACTION_LABEL: Record<AccessEntry["action"], string> = {
   imported: "Imported a simulation",
 };
 
-const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const fmt = (iso: string) => fmtDateTime(iso);
 
 function download(name: string, data: unknown) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));

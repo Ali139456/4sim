@@ -421,3 +421,29 @@ export async function authHeader(): Promise<Record<string, string>> {
   const { data } = await db.auth.getSession();
   return data.session ? { authorization: `Bearer ${data.session.access_token}` } : {};
 }
+
+/**
+ * Translate a scenario's learner-facing texts (T14), in batches so long scenarios fit.
+ * Throws a plain-language error when the AI isn't set up or a batch fails.
+ */
+export async function translateScenarioTexts(items: { id: string; text: string }[], lang: Lang, onProgress?: (done: number, total: number) => void): Promise<Record<string, string>> {
+  const status = await aiStatus();
+  if (!status.configured) throw new Error("Translation needs the AI to be set up (see Settings).");
+  const out: Record<string, string> = {};
+  const size = 60;
+  for (let i = 0; i < items.length; i += size) {
+    const batch = items.slice(i, i + size);
+    const res = await fetch("/api/ai/translate", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(await authHeader()) },
+      body: JSON.stringify({ items: batch, lang }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || "Translation failed. Try again in a minute.");
+    }
+    Object.assign(out, ((await res.json()) as { texts: Record<string, string> }).texts);
+    onProgress?.(Math.min(items.length, i + size), items.length);
+  }
+  return out;
+}

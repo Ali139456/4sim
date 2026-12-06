@@ -8,6 +8,7 @@ import { useSpeechInput } from "@/lib/speech";
 import type { Scenario } from "@/lib/types";
 import { checkDraft, docTitleFrom, guessDocKind, matchCompetency, parseLevelMinutes, spreadCorrect } from "@/lib/cobuild";
 import { Button, IconButton, Typing, cn } from "../ui";
+import { plural } from "@/lib/format";
 
 type Msg = { role: "user" | "ai"; text: string; meta?: string };
 
@@ -129,7 +130,7 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
         {
           role: "ai",
           text: res.reply + docNote + verdict,
-          meta: `Level ${patch.level} · ${patch.minutes} min · ${res.patch.nodes.length} blocks · ${decisions} decisions · ${(patch.testItems ?? []).length} test items · ${res.patch.cast.length} characters${
+          meta: `Level ${patch.level} · ${patch.minutes} min · ${plural(res.patch.nodes.length, "block")} · ${plural(decisions, "decision")} · ${plural((patch.testItems ?? []).length, "test item")} · ${plural(res.patch.cast.length, "character")}${
             res.newAgents.length ? ` (${res.newAgents.length} new)` : ""
           }${res.mode === "offline" ? " · template mode" : ""} · Undo in the top bar reverts this draft while this tab stays open`,
         },

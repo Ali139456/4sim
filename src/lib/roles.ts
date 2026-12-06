@@ -3,10 +3,10 @@ import { runRecords } from "./researchExport";
 
 /** How each role is labelled and coloured across the app. */
 export const ROLE_META: Record<Role, { label: string; color: string; view: string }> = {
-  educator: { label: "Educator", color: "#5b5bf0", view: "Educator workspace" },
-  learner: { label: "Learner", color: "#10b981", view: "Learner workspace" },
-  researcher: { label: "Researcher", color: "#8b5cf6", view: "Research workspace" },
-  admin: { label: "Admin", color: "#f59e0b", view: "Admin console" },
+  educator: { label: "Educator", color: "#4a4ad6", view: "Educator workspace" },
+  learner: { label: "Learner", color: "#047857", view: "Learner workspace" },
+  researcher: { label: "Researcher", color: "#7c3aed", view: "Research workspace" },
+  admin: { label: "Admin", color: "#b45309", view: "Admin console" },
 };
 
 /** Built-in demo accounts. They sign in locally and never touch Supabase. */

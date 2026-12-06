@@ -160,7 +160,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   if (!hydrated || !session) {
-    return <div className="flex h-dvh items-center justify-center bg-bg text-sm text-muted">Loading…</div>;
+    return <div className="flex h-dvh items-center justify-center bg-bg text-sm text-muted">{t("Loading…")}</div>;
   }
 
   // First sign-in (or a new notice version): consent and AI disclosure before anything else.
@@ -169,7 +169,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <>
         <SupabaseSync />
         {syncStatus === "checking" ? (
-          <div className="flex h-dvh items-center justify-center bg-bg text-sm text-muted">Loading…</div>
+          <div className="flex h-dvh items-center justify-center bg-bg text-sm text-muted">{t("Loading…")}</div>
         ) : (
           <ConsentGate onDecline={doSignOut} />
         )}
@@ -198,7 +198,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const current = [...items, { href: "/app/users", key: "Users & roles" }, { href: "/app/settings", key: "settings" }]
     .filter((n) => (n.href === "/app" ? path === "/app" : path.startsWith(n.href)))
     .pop();
-  const crumb = path.startsWith("/app/builder") ? "Builder" : path.startsWith("/app/play") ? "Simulation" : current ? t(current.key) : "";
+  const crumb = path.startsWith("/app/builder") ? t("builder") : path.startsWith("/app/play") ? t("Simulation") : current ? t(current.key) : "";
   const initials = session.name
     .split(" ")
     .map((p) => p[0])
@@ -226,7 +226,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <button
           onClick={() => setMenuOpen(false)}
-          aria-label="Close menu"
+          aria-label={t("Close menu")}
           className="absolute top-3.5 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-rail-2 hover:text-ink lg:hidden"
         >
           <X size={17} />
@@ -237,7 +237,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="block text-[14px] font-semibold">4SiM</span>
             <span className="flex items-center gap-1.5 truncate text-[11.5px] text-muted">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: meta.color }} />
-              {meta.view}
+              {t(meta.view)}
             </span>
           </span>
           <ChevronsUpDown size={14} className="hidden text-muted lg:block" />
@@ -273,7 +273,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {staff && (
           <div className="mt-5 px-2">
-            <div className="px-2.5 pb-1.5 text-[11.5px] font-medium text-muted">Create</div>
+            <div className="px-2.5 pb-1.5 text-[11.5px] font-medium text-muted">{t("Create")}</div>
             <Link
               href="/app/library?new=1"
               className="flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] text-rail-ink hover:bg-rail-2 hover:text-ink"
@@ -285,7 +285,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
 
         <div className="mt-5 min-h-0 flex-1 overflow-y-auto px-2">
-          <div className="px-2.5 pb-1.5 text-[11.5px] font-medium text-muted">Published simulations</div>
+          <div className="px-2.5 pb-1.5 text-[11.5px] font-medium text-muted">{t("Published simulations")}</div>
           {published.slice(0, 5).map((s) => (
             <Link
               key={s.id}
@@ -296,13 +296,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="truncate">{s.title}</span>
             </Link>
           ))}
-          {published.length === 0 && <p className="px-2.5 text-[12px] text-muted">Nothing published yet.</p>}
+          {published.length === 0 && <p className="px-2.5 text-[12px] text-muted">{t("Nothing published yet.")}</p>}
         </div>
 
         {staff && (
         <div className="m-2 rounded-lg border border-line bg-surface p-3">
           <div className="flex items-center justify-between text-[12.5px] font-medium">
-            Simulations published
+            {t("Simulations published")}
             <span className="font-mono text-[11.5px] text-brand">
               {scenarios.length ? Math.round((published.length / scenarios.length) * 100) : 0}%
             </span>
@@ -311,7 +311,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="mt-2 space-y-1 text-[11.5px] text-muted">
             <div className="flex items-center gap-1.5">
               <span className={cn("h-1.5 w-1.5 rounded-full", ai?.configured ? "bg-emerald-500" : "bg-amber-500")} />
-              {ai === null ? "Checking AI…" : ai.configured ? "AI characters live" : "AI offline · scripted mode"}
+              {ai === null ? t("Checking AI…") : ai.configured ? t("AI characters live") : t("AI offline · scripted mode")}
             </div>
             <SyncLabel />
           </div>
@@ -335,7 +335,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-bg px-3 sm:gap-3 sm:px-5">
           <button
             onClick={() => setMenuOpen(true)}
-            aria-label="Open menu"
+            aria-label={t("Open menu")}
             className="-ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle hover:text-ink lg:hidden"
           >
             <Menu size={18} />
@@ -357,7 +357,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               ref={searchRef}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search simulations…"
+              placeholder={t("Search simulations…")}
               className="min-w-0 flex-1 bg-transparent placeholder:text-muted focus:outline-none"
             />
             <kbd className="rounded border border-line bg-subtle px-1.5 font-mono text-[10.5px] text-muted">Ctrl K</kbd>
@@ -366,7 +366,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex items-center gap-1.5">
             <label className="flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-[12.5px] text-ink-2">
               <Globe size={14} className="hidden text-muted sm:block" />
-              <span className="sr-only">Language</span>
+              <span className="sr-only">{t("Language")}</span>
               <select value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} className="bg-transparent pr-0.5 focus:outline-none">
                 {LANGS.map((l) => (
                   <option key={l.code} value={l.code}>
@@ -377,8 +377,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             </label>
             <button
               onClick={toggle}
-              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-              title={theme === "dark" ? "Light theme" : "Dark theme"}
+              aria-label={theme === "dark" ? t("Switch to light theme") : t("Switch to dark theme")}
+              title={theme === "dark" ? t("Light theme") : t("Dark theme")}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-2 hover:text-ink"
             >
               {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
@@ -391,7 +391,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="hidden leading-tight lg:block">
                 <span className="block text-[13px] font-medium">{session.name}</span>
                 <span className="block text-[11px] font-medium" style={{ color: meta.color }}>
-                  {meta.label}
+                  {t(meta.label)}
                 </span>
               </span>
               <button
@@ -411,10 +411,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-subtle text-muted">
                 <Lock size={20} />
               </span>
-              <h1 className="mt-4 text-[18px] font-semibold">Not available for the {meta.label.toLowerCase()} role</h1>
-              <p className="mt-1 text-[13.5px] text-muted">This part of 4SiM belongs to another role. Your own workspace is one click away.</p>
+              <h1 className="mt-4 text-[18px] font-semibold">{t("Not available for the {role} role", { role: t(meta.label).toLowerCase() })}</h1>
+              <p className="mt-1 text-[13.5px] text-muted">{t("This part of 4SiM belongs to another role. Your own workspace is one click away.")}</p>
               <Link href="/app" className="mt-5">
-                <Button variant="primary">Back to my workspace</Button>
+                <Button variant="primary">{t("Back to my workspace")}</Button>
               </Link>
             </div>
           ) : fullBleed ? (
@@ -436,11 +436,12 @@ const SYNC_LABEL = {
 } as const;
 
 function SyncLabel() {
+  const t = useT();
   const s = SYNC_LABEL[useSyncStatus()];
   return (
     <div className="flex items-center gap-1.5">
       <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} />
-      {s.text}
+      {t(s.text)}
     </div>
   );
 }

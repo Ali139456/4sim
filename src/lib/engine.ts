@@ -11,13 +11,13 @@ export const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 /**
  * How much of an effect lands, given where the KPI stands (PRD round 4, T9).
  * "linear": all of it (then clamped to 0-100).
- * "diminishing": full effect in the middle, fading towards the limit it pushes against,
- * so a few good choices can't max a KPI out early: gains shrink above 50, losses shrink below 50.
+ * "diminishing": full effect until the last quarter, then fading to zero at the limit it pushes
+ * against, so a few good choices can't max a KPI out early: gains shrink above 75, losses below 25.
  */
 export function curvedDelta(current: number, delta: number, curve: "linear" | "diminishing" = "diminishing"): number {
   if (curve === "linear" || !delta) return delta;
   const room = delta > 0 ? (100 - current) / 100 : current / 100;
-  return delta * Math.min(1, Math.max(0, 2 * room));
+  return delta * Math.min(1, Math.max(0, 4 * room));
 }
 
 export function applyEffects(kpis: Kpis, effects: KpiDelta, curve: "linear" | "diminishing" = "linear"): Kpis {
@@ -289,30 +289,70 @@ export function validateScenario(s: Scenario): Issue[] {
 }
 
 // ---------------------------------------------------------------- layout
-/** Simple left-to-right layered layout for generated graphs. */
-export function autoLayout(nodes: Block[], edges: Link[]): Block[] {
+/**
+ * "Tidy" layout (T18): left to right in layers, wrapped into rows of `wrap` steps so a long
+ * scenario reads like text instead of one long line; branches stack vertically within a step.
+ * Depth is the longest path from the start, so blocks where branches rejoin come after both.
+ */
+export function autoLayout(nodes: Block[], edges: Link[], wrap = 6): Block[] {
   const start = nodes.find((n) => n.type === "start") ?? nodes[0];
   if (!start) return nodes;
+  const ids = new Set(nodes.map((n) => n.id));
+  const out = new Map<string, string[]>();
+  for (const e of edges) if (ids.has(e.source) && ids.has(e.target)) out.set(e.source, [...(out.get(e.source) ?? []), e.target]);
+  // Longest-path depth, ignoring edges that close a loop.
   const depth = new Map<string, number>([[start.id, 0]]);
-  const queue = [start.id];
-  while (queue.length) {
-    const id = queue.shift()!;
-    for (const e of edges.filter((x) => x.source === id)) {
-      if (!depth.has(e.target)) {
-        depth.set(e.target, (depth.get(id) ?? 0) + 1);
-        queue.push(e.target);
-      }
-    }
-  }
+  const order: string[] = [];
+  const state = new Map<string, 1 | 2>();
+  const visit = (id: string) => {
+    state.set(id, 1);
+    for (const t of out.get(id) ?? []) if (!state.has(t)) visit(t);
+    state.set(id, 2);
+    order.push(id);
+  };
+  visit(start.id);
+  order.reverse();
+  const rank = new Map(order.map((id, i) => [id, i]));
+  for (const id of order)
+    for (const t of out.get(id) ?? [])
+      if ((rank.get(t) ?? -1) > (rank.get(id) ?? 0)) depth.set(t, Math.max(depth.get(t) ?? 0, (depth.get(id) ?? 0) + 1));
+  const maxD = Math.max(0, ...depth.values());
+  // Unreached blocks go in one extra step at the end.
+  for (const n of nodes) if (!depth.has(n.id)) depth.set(n.id, maxD + 1);
+
   const cols = new Map<number, string[]>();
   for (const n of nodes) {
-    const d = depth.get(n.id) ?? 0;
+    const d = depth.get(n.id)!;
     cols.set(d, [...(cols.get(d) ?? []), n.id]);
   }
-  return nodes.map((n) => {
-    const d = depth.get(n.id) ?? 0;
+  // Order each column by its parents' positions, to limit crossing links.
+  const parents = new Map<string, string[]>();
+  for (const [src, ts] of out) for (const t of ts) parents.set(t, [...(parents.get(t) ?? []), src]);
+  const slot = new Map<string, number>();
+  for (const d of [...cols.keys()].sort((a, b) => a - b)) {
     const col = cols.get(d)!;
-    const i = col.indexOf(n.id);
-    return { ...n, position: { x: d * 300, y: (i - (col.length - 1) / 2) * 190 + 160 } };
+    const key = (id: string) => {
+      const ps = (parents.get(id) ?? []).map((p) => slot.get(p)).filter((x): x is number => x != null);
+      return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : 0;
+    };
+    col.sort((a, b) => key(a) - key(b));
+    col.forEach((id, i) => slot.set(id, i));
+  }
+
+  const W = 300, H = 190, GAP = 120;
+  const last = Math.max(...cols.keys());
+  const bandTop: number[] = [];
+  let y = 0;
+  for (let band = 0; band * wrap <= last; band++) {
+    bandTop[band] = y;
+    let tallest = 1;
+    for (let d = band * wrap; d < (band + 1) * wrap; d++) tallest = Math.max(tallest, cols.get(d)?.length ?? 0);
+    y += tallest * H + GAP;
+  }
+  return nodes.map((n) => {
+    const d = depth.get(n.id)!;
+    const band = Math.floor(d / wrap);
+    const col = cols.get(d)!;
+    return { ...n, position: { x: (d % wrap) * W, y: bandTop[band] + col.indexOf(n.id) * H } };
   });
 }

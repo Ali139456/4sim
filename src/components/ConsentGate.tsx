@@ -5,6 +5,7 @@ import { Bot, Database, FileCheck2, ShieldCheck, UserCheck } from "lucide-react"
 import { useStore } from "@/lib/store";
 import { CONSENT_VERSION, type Consent, type Session } from "@/lib/types";
 import { Button, cn } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 /** The person's current consent, if they have answered the current notice. */
 export function currentConsent(consents: Consent[], session: Session | null) {
@@ -15,6 +16,7 @@ export function currentConsent(consents: Consent[], session: Session | null) {
 
 /** Plain-language notice. Shown at first sign-in and on the My data page. */
 export function PrivacyNotice({ role }: { role: Session["role"] }) {
+  const t = useT();
   const items = [
     {
       icon: Bot,
@@ -52,8 +54,8 @@ export function PrivacyNotice({ role }: { role: Session["role"] }) {
               <i.icon size={16} />
             </span>
             <span>
-              <span className="block text-[13.5px] font-semibold">{i.title}</span>
-              <span className="mt-0.5 block text-[13px] leading-relaxed text-muted">{i.text}</span>
+              <span className="block text-[13.5px] font-semibold">{t(i.title)}</span>
+              <span className="mt-0.5 block text-[13px] leading-relaxed text-muted">{t(i.text)}</span>
             </span>
           </div>
         ))}
@@ -66,6 +68,7 @@ export function PrivacyNotice({ role }: { role: Session["role"] }) {
  * Nobody gets into the app without agreeing to the notice; research use is optional.
  */
 export function ConsentGate({ onDecline }: { onDecline: () => void }) {
+  const t = useT();
   const session = useStore((s) => s.session)!;
   const setConsent = useStore((s) => s.setConsent);
   const logAccess = useStore((s) => s.logAccess);
@@ -80,9 +83,9 @@ export function ConsentGate({ onDecline }: { onDecline: () => void }) {
   return (
     <div className="min-h-screen bg-bg px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-[680px]">
-        <div className="text-[12px] font-semibold uppercase tracking-[0.08em] text-brand">Before you start</div>
-        <h1 className="mt-1.5 text-[26px] font-semibold tracking-tight">Welcome to 4SiM, {session.name.split(" ")[0]}</h1>
-        <p className="mt-1.5 text-[14px] text-muted">Please read how 4SiM works and what happens with your data. It takes about a minute.</p>
+        <div className="text-[12px] font-semibold uppercase tracking-[0.08em] text-brand">{t("Before you start")}</div>
+        <h1 className="mt-1.5 text-[26px] font-semibold tracking-tight">{t("Welcome to 4SiM, {name}", { name: session.name.split(" ")[0] })}</h1>
+        <p className="mt-1.5 text-[14px] text-muted">{t("Please read how 4SiM works and what happens with your data. It takes about a minute.")}</p>
 
         <div className="mt-6">
           <PrivacyNotice role={session.role} />
@@ -90,19 +93,19 @@ export function ConsentGate({ onDecline }: { onDecline: () => void }) {
 
         <div className="mt-6 space-y-2.5 rounded-2xl border border-line bg-surface p-4">
           <Check checked={service} onChange={setService} required>
-            I have read this notice and agree to use 4SiM as described.
+            {t("I have read this notice and agree to use 4SiM as described.")}
           </Check>
           <Check checked={research} onChange={setResearch}>
-            My results may be used, under a code and without my name, for the 4SiM research project (Erasmus+). Optional, and I can withdraw at any time.
+            {t("My results may be used, under a code and without my name, for the 4SiM research project (Erasmus+). Optional, and I can withdraw at any time.")}
           </Check>
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Button variant="primary" disabled={!service} onClick={agree}>
-            Agree and continue
+            {t("Agree and continue")}
           </Button>
-          <Button onClick={onDecline}>Decline and sign out</Button>
-          <span className="text-[12px] text-muted">Notice version {CONSENT_VERSION}</span>
+          <Button onClick={onDecline}>{t("Decline and sign out")}</Button>
+          <span className="text-[12px] text-muted">{t("Notice version {v}", { v: CONSENT_VERSION })}</span>
         </div>
       </div>
     </div>
@@ -110,12 +113,13 @@ export function ConsentGate({ onDecline }: { onDecline: () => void }) {
 }
 
 function Check({ checked, onChange, required, children }: { checked: boolean; onChange: (v: boolean) => void; required?: boolean; children: React.ReactNode }) {
+  const t = useT();
   return (
     <label className={cn("flex cursor-pointer gap-3 rounded-xl p-2.5 text-[13.5px] leading-relaxed transition-colors hover:bg-subtle", checked && "bg-subtle")}>
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-[var(--brand)]" />
       <span>
         {children}
-        {required && <span className="ml-1 text-[12px] font-medium text-danger">Required</span>}
+        {required && <span className="ml-1 text-[12px] font-medium text-danger">{t("Required")}</span>}
       </span>
     </label>
   );

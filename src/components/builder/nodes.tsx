@@ -20,6 +20,20 @@ export const BLOCK_META: Record<BlockType, { label: string; color: string; icon:
 
 export type BlockNode = Node<{ block: Block; issue?: boolean; scenario?: Scenario }, "block">;
 
+const PHASE_COLORS = ["#0d9488", "#7c3aed", "#d97706", "#2563eb", "#db2777", "#65a30d", "#0891b2", "#9333ea"];
+/** Phases in the order they first appear, each with a stable colour (T18). */
+export function phasesOf(s: Scenario): { name: string; color: string; ids: string[] }[] {
+  const out: { name: string; color: string; ids: string[] }[] = [];
+  for (const n of s.nodes) {
+    const p = n.data.phase?.trim();
+    if (!p) continue;
+    let g = out.find((x) => x.name === p);
+    if (!g) out.push((g = { name: p, color: PHASE_COLORS[out.length % PHASE_COLORS.length], ids: [] }));
+    g.ids.push(n.id);
+  }
+  return out;
+}
+
 const handleCls = "!h-3 !w-3 !border-2 !border-surface";
 
 export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
@@ -50,6 +64,14 @@ export function BlockNodeView({ data, selected }: NodeProps<BlockNode>) {
       </div>
 
       <div className="px-3.5 pt-1.5 pb-3">
+        {b.data.phase?.trim() && data.scenario && (
+          <span
+            className="mb-1 inline-block rounded-full px-2 py-px text-[11px] font-medium text-white"
+            style={{ background: phasesOf(data.scenario).find((p) => p.name === b.data.phase!.trim())?.color }}
+          >
+            {b.data.phase}
+          </span>
+        )}
         <div className="text-[14px] font-medium leading-snug text-ink">{b.data.title || meta.label}</div>
 
         {(b.type === "scene" || b.type === "decision") && b.data.image && (

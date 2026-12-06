@@ -46,3 +46,31 @@ describe("run averages", () => {
     expect(avg.tlx).toBeNull();
   });
 });
+
+describe("KPI drop explanations (T9)", () => {
+  it("names the decision that cost most production on the 8D best path", async () => {
+    const { kpiDrops, dropSentence } = await import("../analytics");
+    const s = scenario();
+    const r = run(
+      s,
+      [
+        { kind: "decision", blockId: "d1", optionId: "o1", label: "Stop all 4471-B shipments, put every suspect part on hold.", effects: { production: -10, quality: 15 }, at },
+        { kind: "decision", blockId: "d7", optionId: "o1", label: "Scrap all P2 parts from weeks 41–43.", effects: { production: -10 }, at },
+        { kind: "decision", blockId: "d6", optionId: "o1", label: "Correct the program", effects: { production: -5 }, at },
+      ],
+      { kpis: { ...s.kpis, production: 38, quality: 99 } },
+    );
+    const drops = kpiDrops(s, r);
+    expect(drops.map((d) => d.kpi)).toEqual(["production"]);
+    expect(drops[0].causes).toHaveLength(2);
+    // English pass-through translator: fills {placeholders} like makeT("en").
+    const en = (key: string, vars?: Record<string, string | number>) => key.replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m));
+    const line = dropSentence(drops[0], "Production", en);
+    expect(line).toMatch(/^Production fell by 32, mostly because you chose “Stop all 4471-B shipments”/);
+    expect(line).toContain("First response (D0 / D3)");
+    expect(line).toContain(" and “Scrap all P2 parts from weeks 41–43”");
+    // A translator is applied to the whole sentence.
+    const fi = (key: string, vars?: Record<string, string | number>) => (key.startsWith("{kpi}") ? `FI ${vars?.kpi} ${vars?.n}` : en(key, vars));
+    expect(dropSentence(drops[0], "Tuotanto", fi)).toBe("FI Tuotanto 32");
+  });
+});

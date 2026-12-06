@@ -7,9 +7,10 @@ import { useStore } from "@/lib/store";
 import type { Run, RunFlag } from "@/lib/types";
 import { FLAG_REASON } from "@/components/FlagLine";
 import { Avatar, Badge, Button, Card, PageHeader, Segmented, cn } from "@/components/ui";
+import { fmtDateTime } from "@/lib/format";
 
 const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
-const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const fmt = (iso: string) => fmtDateTime(iso);
 
 /** AI quality monitor: reported lines, fallbacks, length, repeats and Test Bench results (PRD A13-A16). */
 export default function QualityPage() {

@@ -91,6 +91,16 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
         <Field label="Title">
           <Input value={d.title ?? ""} onChange={(e) => setData({ title: e.target.value })} />
         </Field>
+        {block.type !== "start" && (
+          <Field label="Phase" hint="Group long scenarios into phases (e.g. D3 Containment). Phases get a colour and can be shown or hidden.">
+            <Input list="phase-names" value={d.phase ?? ""} placeholder="No phase" onChange={(e) => setData({ phase: e.target.value || undefined })} />
+            <datalist id="phase-names">
+              {[...new Set(scenario.nodes.map((n) => n.data.phase?.trim()).filter(Boolean))].map((p) => (
+                <option key={p} value={p} />
+              ))}
+            </datalist>
+          </Field>
+        )}
 
         {(block.type === "agent" || block.type === "question") && (
           <Field label="Speaker" hint={castAgents.length === 0 ? "Add characters in the Cast tab first." : undefined}>

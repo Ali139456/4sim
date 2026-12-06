@@ -54,19 +54,39 @@ describe("KPI curve", () => {
     expect(curvedDelta(90, 20, "linear")).toBe(20);
     expect(applyEffects({ production: 90, quality: 50, safety: 50, morale: 50 }, { production: 20 }, "linear").production).toBe(100);
   });
-  it("diminishing: full effect in the middle, less near the limit", () => {
+  it("diminishing: full effect up to the last quarter, less near the limit", () => {
     expect(curvedDelta(50, 10)).toBe(10);
-    expect(curvedDelta(30, 10)).toBe(10);
-    expect(curvedDelta(90, 10)).toBeCloseTo(2);
+    expect(curvedDelta(75, 10)).toBe(10);
+    expect(curvedDelta(90, 10)).toBeCloseTo(4);
     expect(curvedDelta(100, 10)).toBe(0);
-    expect(curvedDelta(10, -10)).toBeCloseTo(-2);
+    expect(curvedDelta(10, -10)).toBeCloseTo(-4);
     expect(curvedDelta(90, -10)).toBe(-10);
   });
   it("a few good choices can't max a KPI out", () => {
     let k = { production: 70, quality: 70, safety: 70, morale: 70 };
     for (let i = 0; i < 3; i++) k = applyEffects(k, { quality: 15 }, "diminishing");
-    expect(k.quality).toBeLessThan(95);
-    expect(k.quality).toBeGreaterThan(80);
+    expect(k.quality).toBeLessThan(100);
+    expect(k.quality).toBeGreaterThan(90);
+  });
+  it("8D best path: quality and safety approach 100 only near the end, success is reachable", () => {
+    const s = scenario();
+    const best = ["d1:o1", "d2:o2", "d3:o1", "d4:o1", "d4b:o1", "d5:o1", "d6:o1", "d7:o1", "d8:o1"];
+    let k = { ...s.kpis };
+    const trace = best.map((p) => {
+      const [b, o] = p.split(":");
+      const opt = s.nodes.find((n) => n.id === b)!.data.options!.find((x) => x.id === o)!;
+      k = applyEffects(k, opt.effects, "diminishing");
+      return { ...k };
+    });
+    // Halfway (after d4) neither is saturated.
+    expect(trace[3].quality).toBeLessThan(95);
+    expect(trace[3].safety).toBeLessThan(95);
+    for (const t of trace) expect(Math.max(t.quality, t.safety)).toBeLessThan(100);
+    // The success ending needs quality >= 95 and safety >= 50 (c2, c3).
+    expect(trace.at(-1)!.quality).toBeGreaterThanOrEqual(95);
+    expect(trace.at(-1)!.safety).toBeGreaterThanOrEqual(95);
+    // Production falls because the best path stops and scraps suspect parts.
+    expect(trace.at(-1)!.production).toBeLessThan(s.kpis.production);
   });
   it("kpiChange reports what actually moved", () => {
     expect(kpiChange({ production: 50, quality: 50, safety: 50, morale: 50 }, { production: 55, quality: 50, safety: 48, morale: 50 })).toEqual({ production: 5, safety: -2 });

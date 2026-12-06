@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BarChart3, ChevronDown, FileJson, ListOrdered, MessageSquareText, Share2 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useT } from "@/lib/i18n";
 import type { Run, Scenario } from "@/lib/types";
 import { logRuns } from "@/lib/audit";
 import { downloadAnswersCsv, downloadDecisionSharesCsv, downloadResearchJson, downloadRunLogCsv, downloadXapi, type ExportOpts } from "@/lib/researchExport";
@@ -10,6 +11,7 @@ import { Button } from "@/components/ui";
 
 /** Extra export formats: event log, JSON with codebook, xAPI (PRD R05-R09). */
 export function ExportMenu({ runs, scenarios, opts: base }: { runs: Run[]; scenarios: Scenario[]; opts: ExportOpts }) {
+  const t = useT();
   const competencies = useStore((s) => s.competencies);
   const opts = { ...base, competencies: base.competencies ?? competencies };
   const [open, setOpen] = useState(false);
@@ -37,7 +39,7 @@ export function ExportMenu({ runs, scenarios, opts: base }: { runs: Run[]; scena
   return (
     <div ref={ref} className="relative">
       <Button variant="ghost" disabled={!runs.length} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu">
-        More formats <ChevronDown size={14} />
+        {t("More formats")} <ChevronDown size={14} />
       </Button>
       {open && (
         <div role="menu" className="absolute right-0 z-30 mt-1.5 w-72 rounded-xl border border-line bg-surface p-1.5 shadow-lg">
@@ -54,8 +56,8 @@ export function ExportMenu({ runs, scenarios, opts: base }: { runs: Run[]; scena
             >
               <it.icon size={16} className="mt-0.5 shrink-0 text-muted" />
               <span>
-                <span className="block text-[13.5px] font-medium">{it.label}</span>
-                <span className="block text-[12px] text-muted">{it.text}</span>
+                <span className="block text-[13.5px] font-medium">{t(it.label)}</span>
+                <span className="block text-[12px] text-muted">{t(it.text)}</span>
               </span>
             </button>
           ))}

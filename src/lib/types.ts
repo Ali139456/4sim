@@ -117,6 +117,8 @@ export type ConditionSubject = "kpi" | "var" | "mood" | "chose";
 
 export interface BlockData {
   title?: string;
+  /** Phase the block belongs to in the builder (e.g. "D3 Containment"); only for organising long scenarios. */
+  phase?: string;
   text?: string; // narration, prompt or scripted line
   agentId?: string; // speaker for agent / question blocks
   intent?: string; // for AI-voiced agent lines: what the agent wants to say

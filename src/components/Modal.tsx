@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 /** Accessible dialog: labelled, traps initial focus, closes on Escape and backdrop click. */
 export function Modal({
@@ -21,6 +22,7 @@ export function Modal({
   wide?: boolean;
 }) {
   const id = useId();
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -48,7 +50,7 @@ export function Modal({
           <h2 id={id} className="min-w-0 flex-1 text-[16px] font-semibold tracking-tight">
             {title}
           </h2>
-          <button onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle">
+          <button onClick={onClose} aria-label={t("Close")} className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle">
             <X size={17} />
           </button>
         </div>

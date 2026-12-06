@@ -7,7 +7,7 @@ import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { scoreRun, verdictFor } from "@/lib/engine";
 import { approvePatch, canBulkApprove, unmarkedAnswers } from "@/lib/review";
-import { fmtDateTime, plural } from "@/lib/format";
+import { fmtDateTime } from "@/lib/format";
 import { KPI_KEYS } from "@/lib/types";
 import { Badge, Button, Card, Empty, IconButton, IconTile, PageHeader, cn } from "@/components/ui";
 import { downloadRunsCsv, isTestRun, pseudonyms, withResearchConsent } from "@/lib/roles";
@@ -15,6 +15,9 @@ import { logRuns } from "@/lib/audit";
 import { surveyColumns } from "@/lib/surveys";
 import { downloadRunsXlsx } from "@/lib/exportXlsx";
 import { ExportMenu } from "@/components/ExportMenu";
+
+/** Stored outcome value → English label (translated at display). */
+const OUTCOME_LABEL: Record<"success" | "partial" | "fail", string> = { success: "Success", partial: "Partial", fail: "Fail" };
 
 export default function ResultsPage() {
   const session = useStore((s) => s.session)!;
@@ -53,7 +56,7 @@ export default function ResultsPage() {
   });
 
   function approveAll() {
-    if (!confirm(`Approve ${plural(bulkRuns.length, "result")}? The AI's marks are accepted for answers you haven't marked, and learners see the results straight away.`)) return;
+    if (!confirm(t.n(bulkRuns.length, "Approve {n} result? The AI's marks are accepted for answers you haven't marked, and learners see the results straight away.", "Approve {n} results? The AI's marks are accepted for answers you haven't marked, and learners see the results straight away."))) return;
     for (const r of bulkRuns) updateRun(r.id, approvePatch(scenarios.find((x) => x.id === r.scenarioId)!, r, session.name, "bulk approved"));
     logRuns(bulkRuns, "approved", "Bulk approve, AI marks accepted");
   }
@@ -72,7 +75,7 @@ export default function ResultsPage() {
   function deleteMyData() {
     const mine = runs.filter((r) => r.learner === session.name || r.learner === `${session.name} (test)`);
     if (!mine.length) return;
-    if (!confirm(`Delete all ${mine.length} of your results, including transcripts and trainer feedback? This cannot be undone. Download your data first if you want a copy.`)) return;
+    if (!confirm(t.n(mine.length, "Delete your {n} result, including transcripts and trainer feedback? This cannot be undone. Download your data first if you want a copy.", "Delete all {n} of your results, including transcripts and trainer feedback? This cannot be undone. Download your data first if you want a copy."))) return;
     deleteRuns(mine.map((r) => r.id));
   }
 
@@ -101,40 +104,40 @@ export default function ResultsPage() {
     <div className="space-y-6">
       <PageHeader
         tone="blue"
-        eyebrow={learner ? "Your results" : "Scoring"}
+        eyebrow={learner ? t("Your results") : t("Scoring")}
         icon={<BarChart3 size={24} />}
         title={learner ? t("myTraining") : t("results")}
         subtitle={
           researcher
-            ? "Learners are pseudonymised. Exports use research IDs. Export for analysis."
+            ? t("Learners are pseudonymised. Exports use research IDs. Export for analysis.")
             : learner
-              ? "Your trainer confirms every score and can add feedback."
-              : "Scores wait for your review: check AI-marked answers, add feedback, then approve."
+              ? t("Your trainer confirms every score and can add feedback.")
+              : t("Scores wait for your review: check AI-marked answers, add feedback, then approve.")
         }
         actions={
           learner ? (
             <>
               <Button onClick={downloadMyData}>
-                <Download size={16} /> Download my data
+                <Download size={16} /> {t("Download my data")}
               </Button>
               <Button variant="ghost" className="text-danger hover:bg-danger-soft" onClick={deleteMyData} disabled={!runs.some((r) => r.learner === session.name)}>
-                <Trash2 size={15} /> Delete my data
+                <Trash2 size={15} /> {t("Delete my data")}
               </Button>
             </>
           ) : (
             <>
               {staff && bulkRuns.length > 0 && (
-                <Button onClick={approveAll} title="Runs whose written answers all have a mark: yours, or the AI's to accept.">
-                  <CheckCircle2 size={15} /> Approve with AI marks ({bulkRuns.length})
+                <Button onClick={approveAll} title={t("Runs whose written answers all have a mark: yours, or the AI's to accept.")}>
+                  <CheckCircle2 size={15} /> {t("Approve with AI marks ({n})", { n: bulkRuns.length })}
                 </Button>
               )}
               {staff && testRuns.length > 0 && (
                 <Button
                   variant="ghost"
                   className="text-danger hover:bg-danger-soft"
-                  onClick={() => confirm(`Delete all ${testRuns.length} play-test runs? Learner results are kept.`) && deleteRuns(testRuns.map((r) => r.id))}
+                  onClick={() => confirm(t.n(testRuns.length, "Delete {n} play-test run? Learner results are kept.", "Delete all {n} play-test runs? Learner results are kept.")) && deleteRuns(testRuns.map((r) => r.id))}
                 >
-                  <Trash2 size={15} /> Clear test runs
+                  <Trash2 size={15} /> {t("Clear test runs")}
                 </Button>
               )}
               <Button variant="ghost" onClick={exportCsv} disabled={!list.length}>
@@ -146,7 +149,7 @@ export default function ResultsPage() {
                 disabled={!list.length}
                 onClick={() => (logRuns(list, "exported", "Excel export"), downloadRunsXlsx(list, scenarios, agents, who, `4sim-${researcher ? "research" : "results"}-${new Date().toISOString().slice(0, 10)}.xlsx`, researcher))}
               >
-                <FileSpreadsheet size={16} /> Download Excel
+                <FileSpreadsheet size={16} /> {t("Download Excel")}
               </Button>
             </>
           )
@@ -155,9 +158,9 @@ export default function ResultsPage() {
 
       <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
         {[
-          { label: "Completed runs", value: list.length, tone: "blue", icon: CheckCircle2 },
-          { label: "Average score", value: list.length ? avg : "–", tone: "teal", icon: Gauge },
-          { label: "Safety gate triggered", value: gated, tone: "rose", icon: ShieldAlert },
+          { label: t("Completed runs"), value: list.length, tone: "blue", icon: CheckCircle2 },
+          { label: t("Average score"), value: list.length ? avg : "–", tone: "teal", icon: Gauge },
+          { label: t("Safety gate triggered"), value: gated, tone: "rose", icon: ShieldAlert },
         ].map((s) => (
           <Card key={s.label} className="flex items-center gap-4 p-5">
             <IconTile tone={s.tone} size={46}>
@@ -179,26 +182,34 @@ export default function ResultsPage() {
               onClick={() => setFilter(f)}
               className={cn("h-8 rounded-full border px-3 text-[13px] capitalize", filter === f ? "border-brand bg-brand-soft text-brand" : "border-line bg-surface text-ink-2")}
             >
-              {f === "pending" ? (staff ? `Needs my review ${pendingRuns.length}` : "Awaiting review") : f === "test" ? `Test runs ${testRuns.length}` : f}
+              {f === "pending"
+                ? staff
+                  ? t("Needs my review {n}", { n: pendingRuns.length })
+                  : t("Awaiting review")
+                : f === "test"
+                  ? t("Test runs {n}", { n: testRuns.length })
+                  : f === "all"
+                    ? t("All")
+                    : t("Approved")}
             </button>
           ))}
         </div>
       )}
 
       {list.length === 0 ? (
-        <Empty icon={<BarChart3 size={28} />} title="No results yet" text="Completed simulations appear here." />
+        <Empty icon={<BarChart3 size={28} />} title={t("No results yet")} text={t("Completed simulations appear here.")} />
       ) : (
         <Card className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-[13.5px]">
             <thead className="bg-subtle text-left text-[12px] text-muted">
               <tr>
-                <th className="px-5 py-2.5 font-medium">Simulation</th>
-                <th className="px-3 py-2.5 font-medium">{researcher ? "Participant" : "Learner"}</th>
-                <th className="px-3 py-2.5 font-medium">Date</th>
-                <th className="px-3 py-2.5 font-medium">Outcome</th>
-                <th className="px-3 py-2.5 text-right font-medium">Score</th>
-                <th className="px-5 py-2.5 font-medium">Review</th>
-                {staff && <th className="px-5 py-2.5 text-right font-medium">Actions</th>}
+                <th className="px-5 py-2.5 font-medium">{t("Simulation")}</th>
+                <th className="px-3 py-2.5 font-medium">{researcher ? t("Participant") : t("Learner")}</th>
+                <th className="px-3 py-2.5 font-medium">{t("Date")}</th>
+                <th className="px-3 py-2.5 font-medium">{t("Outcome")}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{t("Score")}</th>
+                <th className="px-5 py-2.5 font-medium">{t("Review")}</th>
+                {staff && <th className="px-5 py-2.5 text-right font-medium">{t("Actions")}</th>}
               </tr>
             </thead>
             <tbody>
@@ -209,31 +220,31 @@ export default function ResultsPage() {
                   <tr key={r.id} className="border-t border-line hover:bg-subtle/50">
                     <td className="px-5 py-3">
                       {researcher ? (
-                        <span className="font-medium">{s?.title ?? "Deleted simulation"}</span>
+                        <span className="font-medium">{s?.title ?? t("Deleted simulation")}</span>
                       ) : (
                         <Link href={`/app/results/${r.id}`} className="font-medium hover:text-brand">
-                          {s?.title ?? "Deleted simulation"}
+                          {s?.title ?? t("Deleted simulation")}
                         </Link>
                       )}
                     </td>
                     <td className="px-3 py-3 text-ink-2">{who(r.learner)}</td>
                     <td className="px-3 py-3 text-muted">{fmtDateTime(r.startedAt, lang)}</td>
                     <td className="px-3 py-3">
-                      <Badge tone={r.outcome === "success" ? "ok" : r.outcome === "fail" ? "danger" : "warn"}>{r.outcome}</Badge>
+                      <Badge tone={r.outcome === "success" ? "ok" : r.outcome === "fail" ? "danger" : "warn"}>{r.outcome ? t(OUTCOME_LABEL[r.outcome]) : ""}</Badge>
                     </td>
                     <td className="px-3 py-3 text-right">
                       <span className="font-mono font-semibold">{r.score}</span>
                       <span className="block text-[11px] text-muted">
-                        {r.assessment?.grade ?? v}
-                        {r.scoreChange ? " · adjusted" : ""}
+                        {t(r.assessment?.grade ?? v ?? "")}
+                        {r.scoreChange ? ` · ${t("adjusted")}` : ""}
                       </span>
                     </td>
                     <td className="px-5 py-3">
                       <span className="flex flex-wrap items-center gap-1">
-                        {r.review === "approved" ? <Badge tone="ok">Approved</Badge> : <Badge tone="warn">{learner ? "Awaiting trainer" : "To review"}</Badge>}
+                        {r.review === "approved" ? <Badge tone="ok">{t("Approved")}</Badge> : <Badge tone="warn">{learner ? t("Awaiting trainer") : t("To review")}</Badge>}
                         {isTestRun(r) && (
                           <Badge>
-                            test
+                            {t("test")}
                           </Badge>
                         )}
                       </span>
@@ -242,30 +253,30 @@ export default function ResultsPage() {
                       <td className="px-5 py-3">
                         <span className="flex items-center justify-end gap-1">
                           <Link href={`/app/results/${r.id}`} className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-line-strong hover:text-ink">
-                            <FilePen size={13} /> {r.review === "pending" ? "Assess" : "Open"}
+                            <FilePen size={13} /> {r.review === "pending" ? t("Assess") : t("Open")}
                           </Link>
                           {r.review === "pending" && s && (() => {
                             const left = unmarkedAnswers(s, r).filter((k) => !r.assessment?.ai?.[k]).length;
                             return canBulkApprove(s, r) ? (
                               <Button
                                 size="sm"
-                                title={unmarkedAnswers(s, r).length ? "Accepts the AI's marks for answers you haven't marked" : undefined}
+                                title={unmarkedAnswers(s, r).length ? t("Accepts the AI's marks for answers you haven't marked") : undefined}
                                 onClick={() => {
                                   const p = approvePatch(s, r, session.name);
                                   updateRun(r.id, p);
                                   logRuns([r], "approved", `Score ${p.score}`);
                                 }}
                               >
-                                <CheckCircle2 size={13} /> Approve
+                                <CheckCircle2 size={13} /> {t("Approve")}
                               </Button>
                             ) : (
-                              <span className="text-[11.5px] text-warn">{left ? `Mark ${plural(left, "answer")} first` : "AI checking…"}</span>
+                              <span className="text-[11.5px] text-warn">{left ? t.n(left, "Mark {n} answer first", "Mark {n} answers first") : t("AI checking…")}</span>
                             );
                           })()}
                           <IconButton
-                            label="Delete result"
+                            label={t("Delete result")}
                             className="h-8 w-8 text-muted hover:bg-danger-soft hover:text-danger"
-                            onClick={() => confirm(`Delete the result "${s?.title ?? "simulation"}" for ${r.learner}? This cannot be undone.`) && (logRuns([r], "deleted"), deleteRuns([r.id]))}
+                            onClick={() => confirm(t('Delete the result "{title}" for {learner}? This cannot be undone.', { title: s?.title ?? t("simulation"), learner: r.learner })) && (logRuns([r], "deleted"), deleteRuns([r.id]))}
                           >
                             <Trash2 size={15} />
                           </IconButton>

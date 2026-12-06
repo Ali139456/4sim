@@ -6,18 +6,20 @@ import type { KnowledgeDoc, SourceRef } from "@/lib/types";
 import { Markdown } from "@/components/Markdown";
 import { Modal } from "@/components/Modal";
 import { Badge, Button, cn } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 /** "Case documents" button and viewer for the player (T3). */
 export function CaseDocsButton({ docs, onOpen }: { docs: KnowledgeDoc[]; onOpen: (d: KnowledgeDoc) => void }) {
   const [open, setOpen] = useState(false);
+  const t = useT();
   if (!docs.length) return null;
   return (
     <>
       <Button size="sm" onClick={() => setOpen(true)} aria-haspopup="dialog">
-        <FolderOpen size={15} /> Case documents <span className="font-mono text-[11px] text-muted">{docs.length}</span>
+        <FolderOpen size={15} /> {t("Case documents")} <span className="font-mono text-[11px] text-muted">{docs.length}</span>
       </Button>
-      <Modal open={open} title="Case documents" onClose={() => setOpen(false)}>
-        <p className="text-[13px] text-muted">Documents you can read during this simulation. Opening one doesn&apos;t cost you anything.</p>
+      <Modal open={open} title={t("Case documents")} onClose={() => setOpen(false)}>
+        <p className="text-[13px] text-muted">{t("Documents you can read during this simulation. Opening one doesn't cost you anything.")}</p>
         <ul className="mt-3 space-y-1.5">
           {docs.map((d) => (
             <li key={d.id}>
@@ -31,7 +33,7 @@ export function CaseDocsButton({ docs, onOpen }: { docs: KnowledgeDoc[]; onOpen:
                 <FileText size={17} className="mt-0.5 shrink-0 text-brand" />
                 <span className="min-w-0">
                   <span className="block text-[14px] font-medium">{d.title}</span>
-                  <span className="text-[12px] text-muted">{d.kind}</span>
+                  <span className="text-[12px] text-muted">{t(d.kind)}</span>
                 </span>
               </button>
             </li>
@@ -43,11 +45,12 @@ export function CaseDocsButton({ docs, onOpen }: { docs: KnowledgeDoc[]; onOpen:
 }
 
 export function DocViewer({ doc, onClose }: { doc: KnowledgeDoc | null; onClose: () => void }) {
+  const t = useT();
   return (
     <Modal open={!!doc} title={doc?.title ?? ""} onClose={onClose} wide>
       {doc && (
         <>
-          <Badge>{doc.kind}</Badge>
+          <Badge>{t(doc.kind)}</Badge>
           <Markdown text={doc.content} className="mt-3 text-[14px] leading-relaxed text-ink-2" />
         </>
       )}
@@ -57,10 +60,11 @@ export function DocViewer({ doc, onClose }: { doc: KnowledgeDoc | null; onClose:
 
 /** Source chips under a character's line (T7). Learner-visible documents open; others show the title only. */
 export function SourceChips({ sources, canOpen, onOpen }: { sources: SourceRef[]; canOpen: (docId: string) => boolean; onOpen: (docId: string) => void }) {
+  const t = useT();
   if (!sources.length) return null;
   const unique = sources.filter((s, i) => sources.findIndex((x) => x.docId === s.docId) === i);
   return (
-    <div className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Sources">
+    <div className="mt-1.5 flex flex-wrap gap-1.5" aria-label={t("Sources")}>
       {unique.map((s) => {
         const open = canOpen(s.docId);
         return open ? (

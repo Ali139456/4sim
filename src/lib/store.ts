@@ -10,6 +10,7 @@ import { applyContentFixes as baseFixes, seedAgents, seedCompetencies, seedFacto
 import { migrateScenario } from "./migrations";
 import { applyVersioning, type ImportPlan } from "./scenarioIo";
 import { setGradingConfig } from "./engine";
+import { setFormatLang } from "./format";
 
 const applyContentFixes = (xs: Scenario[]) => baseFixes(xs).map(migrateScenario);
 
@@ -104,7 +105,10 @@ export const useStore = create<State>()(
 
       signIn: (session) => set({ session }),
       signOut: () => set({ session: null }),
-      setLang: (lang) => set({ lang }),
+      setLang: (lang) => {
+        setFormatLang(lang);
+        set({ lang });
+      },
 
       createScenario: (partial) => {
         const s: Scenario = {
@@ -253,7 +257,10 @@ export const useStore = create<State>()(
       name: "4sim-store-v1",
       storage: createJSONStorage(() => localStorage),
       version: 5,
-      onRehydrateStorage: () => (state) => setGradingConfig(state?.grading),
+      onRehydrateStorage: () => (state) => {
+        setGradingConfig(state?.grading);
+        if (state?.lang) setFormatLang(state.lang);
+      },
       migrate: (persisted) => {
         const s = { ...(persisted as Partial<State>) };
         if (!s.grading) s.grading = DEFAULT_GRADING;

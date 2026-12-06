@@ -1,21 +1,22 @@
 "use client";
 
 import type { BlockShare } from "@/lib/analytics";
-import { plural } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { Badge, cn } from "@/components/ui";
 
 /** Per-decision table: n runs, % per option, how many chose the safety-critical option (T8). */
 export function DecisionShares({ shares, empty = "Decisions appear once learners play.", showScenario = true }: { shares: BlockShare[]; empty?: string; showScenario?: boolean }) {
-  if (!shares.length) return <p className="rounded-lg bg-subtle px-4 py-6 text-center text-[13px] text-muted">{empty}</p>;
+  const t = useT();
+  if (!shares.length) return <p className="rounded-lg bg-subtle px-4 py-6 text-center text-[13px] text-muted">{t(empty)}</p>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-[13px]">
         <thead>
           <tr className="border-b border-line text-left text-[11.5px] uppercase tracking-wide text-muted">
-            <th scope="col" className="py-2 pr-3 font-medium">Decision</th>
-            <th scope="col" className="px-2 py-2 text-right font-medium">Runs</th>
-            <th scope="col" className="px-2 py-2 font-medium">Options chosen</th>
-            <th scope="col" className="py-2 pl-2 text-right font-medium">Unsafe choice</th>
+            <th scope="col" className="py-2 pr-3 font-medium">{t("Decision")}</th>
+            <th scope="col" className="px-2 py-2 text-right font-medium">{t("Runs")}</th>
+            <th scope="col" className="px-2 py-2 font-medium">{t("Options chosen")}</th>
+            <th scope="col" className="py-2 pl-2 text-right font-medium">{t("Unsafe choice")}</th>
           </tr>
         </thead>
         <tbody>
@@ -38,14 +39,14 @@ export function DecisionShares({ shares, empty = "Decisions appear once learners
                       <span className="min-w-0 truncate text-[12.5px]" title={o.label}>
                         {o.label}
                       </span>
-                      {o.safetyCritical && <Badge tone="danger">safety-critical</Badge>}
+                      {o.safetyCritical && <Badge tone="danger">{t("safety-critical")}</Badge>}
                     </li>
                   ))}
                 </ul>
               </td>
               <td className="py-2.5 pl-2 text-right">
                 {b.options.some((o) => o.safetyCritical) ? (
-                  <span className={cn("font-mono", b.unsafe ? "text-danger" : "text-muted")}>{plural(b.unsafe, "run")}</span>
+                  <span className={cn("font-mono", b.unsafe ? "text-danger" : "text-muted")}>{t.n(b.unsafe, "{n} run", "{n} runs")}</span>
                 ) : (
                   <span className="text-muted">–</span>
                 )}

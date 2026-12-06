@@ -7,6 +7,7 @@ import {
   Background,
   BackgroundVariant,
   Controls,
+  MiniMap,
   ReactFlow,
   ReactFlowProvider,
   applyNodeChanges,
@@ -17,14 +18,14 @@ import {
   type Edge,
 } from "@xyflow/react";
 import { nanoid } from "nanoid";
-import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, Play, Redo2, Sparkles, Undo2, Wand2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, Eye, EyeOff, Play, Redo2, Search, Sparkles, Undo2, Wand2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useScenarioHistory } from "@/lib/history";
 import { useT } from "@/lib/i18n";
 import { autoLayout, validateScenario } from "@/lib/engine";
 import type { Block, BlockType, Scenario } from "@/lib/types";
 import { Badge, Button, Tabs, cn } from "@/components/ui";
-import { BLOCK_META, nodeTypes, type BlockNode } from "@/components/builder/nodes";
+import { BLOCK_META, nodeTypes, phasesOf, type BlockNode } from "@/components/builder/nodes";
 import { Inspector } from "@/components/builder/Inspector";
 import { CoBuilderPanel } from "@/components/builder/CoBuilderPanel";
 import { CastTab, DetailsTab, ScoringTab } from "@/components/builder/Tabs";
@@ -221,6 +222,20 @@ function Canvas({
   const updateScenario = useStore((s) => s.updateScenario);
   const rf = useReactFlow();
   const prevCount = useRef(scenario.nodes.length);
+  const [query, setQuery] = useState("");
+  const [hiddenPhases, setHiddenPhases] = useState<Set<string>>(new Set());
+  const phases = useMemo(() => phasesOf(scenario), [scenario]);
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return scenario.nodes.filter((n) => `${n.data.title ?? ""} ${n.data.phase ?? ""} ${n.id}`.toLowerCase().includes(q)).slice(0, 8);
+  }, [query, scenario.nodes]);
+  const jumpTo = (b: Block) => {
+    if (b.data.phase && hiddenPhases.has(b.data.phase.trim())) setHiddenPhases((h) => new Set([...h].filter((x) => x !== b.data.phase!.trim())));
+    rf.setCenter(b.position.x + 125, b.position.y + 70, { zoom: 1, duration: 400 });
+    onSelect(b.id);
+    setQuery("");
+  };
 
   // Re-frame the canvas when the Co-Builder replaces the graph.
   useEffect(() => {
@@ -240,8 +255,9 @@ function Canvas({
         data: { block: b, issue: issueIds.has(b.id), scenario },
         selected: b.id === selected,
         deletable: b.type !== "start",
+        hidden: !!b.data.phase && hiddenPhases.has(b.data.phase.trim()),
       })),
-    [scenario, selected, issueIds],
+    [scenario, selected, issueIds, hiddenPhases],
   );
 
   const edges: Edge[] = useMemo(
@@ -352,7 +368,81 @@ function Canvas({
       >
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} color="#c9ced6" />
         <Controls position="bottom-right" showInteractive={false} />
+        <MiniMap
+          position="bottom-left"
+          pannable
+          zoomable
+          ariaLabel="Mini-map of the scenario"
+          nodeColor={(n) => {
+            const b = (n.data as BlockNode["data"]).block;
+            return phases.find((p) => p.name === b?.data.phase?.trim())?.color ?? BLOCK_META[b?.type ?? "message"]?.color ?? "#94a3b8";
+          }}
+          nodeStrokeWidth={2}
+          className="!rounded-xl !border !border-line"
+        />
       </ReactFlow>
+
+      <div className="absolute top-20 left-4 z-10 w-64 space-y-2">
+        <div className="relative">
+          <Search size={14} className="absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && matches[0]) jumpTo(matches[0]);
+              if (e.key === "Escape") setQuery("");
+            }}
+            placeholder={`Find a block (${scenario.nodes.length})…`}
+            aria-label="Find a block by title"
+            className="h-9 w-full rounded-xl border border-line bg-surface/95 pr-3 pl-8 text-[13px] shadow-sm backdrop-blur focus:border-brand focus:outline-none"
+          />
+          {query.trim() && (
+            <ul className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-lg" role="listbox" aria-label="Matching blocks">
+              {matches.length === 0 && <li className="px-3 py-2 text-[12.5px] text-muted">No block matches.</li>}
+              {matches.map((b) => (
+                <li key={b.id}>
+                  <button onClick={() => jumpTo(b)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] hover:bg-subtle" role="option" aria-selected={false}>
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: BLOCK_META[b.type].color }} aria-hidden />
+                    <span className="min-w-0 flex-1 truncate">{b.data.title || BLOCK_META[b.type].label}</span>
+                    <span className="shrink-0 text-[11px] text-muted">{BLOCK_META[b.type].label}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {phases.length > 0 && (
+          <div className="rounded-xl border border-line bg-surface/95 p-2 shadow-sm backdrop-blur">
+            <div className="px-1 pb-1 text-[11px] font-medium tracking-wide text-muted uppercase">Phases</div>
+            <ul className="space-y-0.5">
+              {phases.map((p) => {
+                const off = hiddenPhases.has(p.name);
+                return (
+                  <li key={p.name} className="flex items-center gap-1">
+                    <button
+                      onClick={() => !off && rf.fitView({ nodes: p.ids.map((id) => ({ id })), padding: 0.2, duration: 400, maxZoom: 1 })}
+                      className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 text-left text-[12.5px] hover:bg-subtle", off && "text-muted line-through")}
+                      title="Zoom to this phase"
+                    >
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: p.color }} aria-hidden />
+                      <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                      <span className="text-[11px] text-muted">{p.ids.length}</span>
+                    </button>
+                    <button
+                      onClick={() => setHiddenPhases((h) => (off ? new Set([...h].filter((x) => x !== p.name)) : new Set([...h, p.name])))}
+                      aria-label={off ? `Show phase ${p.name}` : `Collapse phase ${p.name}`}
+                      aria-pressed={off}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-muted hover:bg-subtle"
+                    >
+                      {off ? <EyeOff size={13} /> : <Eye size={13} />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </div>
 
       <div className="absolute top-4 left-1/2 z-10 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-2xl border border-line bg-surface/95 p-1.5 shadow-lg backdrop-blur">
         {!coOpen && (
@@ -377,7 +467,7 @@ function Canvas({
             updateScenario(scenario.id, (s) => ({ ...s, nodes: autoLayout(s.nodes, s.edges) }));
             setTimeout(() => rf.fitView({ padding: 0.2, duration: 400 }), 50);
           }}
-          title="Tidy layout"
+          title="Tidy: lay out the steps in rows, with branches stacked vertically"
           className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[13px] text-ink-2 hover:bg-subtle"
         >
           <Wand2 size={15} /> Tidy

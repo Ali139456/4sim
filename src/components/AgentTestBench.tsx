@@ -7,6 +7,7 @@ import { useStore } from "@/lib/store";
 import { getAgentLine } from "@/lib/ai/client";
 import type { Agent, AgentTest, Run, RunEvent, Scenario } from "@/lib/types";
 import { Avatar, Badge, Button, Typing, cn } from "@/components/ui";
+import { fmtDate } from "@/lib/format";
 
 /** Ready-made probes, each with what a good reply does. */
 const PROBES = [
@@ -195,7 +196,7 @@ export function AgentTestBench({ agent }: { agent: Agent }) {
                   <div className="truncate font-medium">{t.prompt}</div>
                   <div className="line-clamp-2 text-muted">{t.reply}</div>
                 </div>
-                <span className="shrink-0 text-[11px] text-muted">{new Date(t.at).toLocaleDateString()}</span>
+                <span className="shrink-0 text-[11px] text-muted">{fmtDate(t.at)}</span>
               </li>
             ))}
           </ul>

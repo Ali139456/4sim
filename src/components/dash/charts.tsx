@@ -1,6 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { fmtToday } from "@/lib/format";
+import type { T } from "@/lib/i18n";
 import { ArrowUpRight } from "lucide-react";
 import { Card, Delta, Progress, Sparkline } from "@/components/ui";
 
@@ -104,13 +106,30 @@ export function StatCard({
   );
 }
 
-export function greeting() {
+/** Time-of-day greeting with the first name, in the UI language. */
+export function greeting(t: T, name: string) {
   const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  return t(h < 12 ? "Good morning, {name}" : h < 18 ? "Good afternoon, {name}" : "Good evening, {name}", { name });
+}
+
+/**
+ * Put a styled node inside a translated sentence: `slot(t("{x} are live."), "{x}", <b>3</b>)`.
+ * The marker stays in the translation, so the word order can differ per language.
+ */
+export function slot(text: string, marker: string, node: ReactNode) {
+  const i = text.indexOf(marker);
+  if (i < 0) return text;
+  return (
+    <>
+      {text.slice(0, i)}
+      {node}
+      {text.slice(i + marker.length)}
+    </>
+  );
 }
 
 export function today() {
-  return new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  return fmtToday();
 }
 
 export const mean = (xs: number[]) => (xs.length ? xs.reduce((a, v) => a + v, 0) / xs.length : 0);

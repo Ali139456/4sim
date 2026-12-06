@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Search, Trash2, UserPlus } from "lucide-react";
 import { Modal } from "@/components/Modal";
 import { newUser, validateUser } from "@/lib/users";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, plural } from "@/lib/format";
 import { logRuns } from "@/lib/audit";
 import { useStore } from "@/lib/store";
 import { DEMO_ACCOUNTS, ROLE_META, isTestRun } from "@/lib/roles";
@@ -240,7 +240,7 @@ export default function UsersPage() {
                       label={`Delete ${r.name}'s results`}
                       className="h-8 w-8 text-muted hover:bg-danger-soft hover:text-danger"
                       onClick={() =>
-                        confirm(`Delete all ${r.runs} results for ${r.name}? Use this when someone asks for their data to be removed. This cannot be undone.`) &&
+                        confirm(`Delete all ${plural(r.runs, "result")} for ${r.name}? Use this when someone asks for their data to be removed. This cannot be undone.`) &&
                         (logRuns(runs.filter((x) => x.learner === r.name), "deleted", "Admin deleted all results"), deleteRuns(runs.filter((x) => x.learner === r.name).map((x) => x.id)))
                       }
                     >

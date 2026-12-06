@@ -18,24 +18,24 @@
 
   --ink: #111114;
   --ink-2: #3f3f46;
-  --muted: #71717a;
+  --muted: #67676f;
 
   --rail: #f4f4f7;
   --rail-2: #e9e9ee;
   --rail-ink: #3f3f46;
 
-  --brand: #5b5bf0;
-  --brand-strong: #4646d6;
+  --brand: #4a4ad6;
+  --brand-strong: #3b3bc0;
   --brand-soft: #ececfe;
 
-  --ai: #8b5cf6;
+  --ai: #6d3ae0;
   --ai-soft: #f3eefe;
 
-  --warn: #b45309;
+  --warn: #9a4507;
   --warn-soft: #fdf3e3;
-  --danger: #dc2626;
+  --danger: #c81e1e;
   --danger-soft: #fdecec;
-  --ok: #059669;
+  --ok: #036c4f;
   --ok-soft: #e3f7ef;
 
   --kpi-production: #5b5bf0;

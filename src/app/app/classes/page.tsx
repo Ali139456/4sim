@@ -53,7 +53,7 @@ export default function ClassesPage() {
               >
                 <div className="truncate text-[14px] font-medium">{c.name}</div>
                 <div className="text-[12px] text-muted">
-                  {c.members.length} learners · {c.assignments.length} assigned
+                  {plural(c.members.length, "learner")} · {c.assignments.length} assigned
                 </div>
               </button>
             ))}

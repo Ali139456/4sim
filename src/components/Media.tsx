@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Crosshair } from "lucide-react";
 import type { DecisionOption } from "@/lib/types";
 import { cn } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 /** Turn a YouTube, Vimeo or direct video link into something we can embed. */
 export function parseVideo(url?: string): { kind: "iframe" | "file"; src: string } | null {
@@ -18,6 +19,7 @@ export function parseVideo(url?: string): { kind: "iframe" | "file"; src: string
 }
 
 export function VideoEmbed({ url, className }: { url?: string; className?: string }) {
+  const t = useT();
   const v = parseVideo(url);
   if (!v) return null;
   return (
@@ -25,7 +27,7 @@ export function VideoEmbed({ url, className }: { url?: string; className?: strin
       {v.kind === "iframe" ? (
         <iframe
           src={v.src}
-          title="Video"
+          title={t("Video")}
           className="h-full w-full"
           allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
           allowFullScreen
@@ -45,6 +47,7 @@ export const isHotspot = (image: string | undefined, options: DecisionOption[] |
 
 /** Learner clicks on the picture; the nearest spot within reach is the choice (PRD M05). */
 export function HotspotPicker({ image, options, onChoose, disabled }: { image: string; options: DecisionOption[]; onChoose: (o: DecisionOption) => void; disabled?: boolean }) {
+  const t = useT();
   const [miss, setMiss] = useState<{ x: number; y: number } | null>(null);
   const [list, setList] = useState(false);
 
@@ -74,7 +77,7 @@ export function HotspotPicker({ image, options, onChoose, disabled }: { image: s
           <span className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full border-2 border-warn" style={{ left: `${miss.x}%`, top: `${miss.y}%` }} />
         )}
       </div>
-      {miss && <div className="text-[12.5px] text-warn">Nothing to act on there. Look again.</div>}
+      {miss && <div className="text-[12.5px] text-warn">{t("Nothing to act on there. Look again.")}</div>}
       <button onClick={() => setList((v) => !v)} className="text-[12px] text-muted underline hover:text-ink">
         {list ? "Hide the list" : "Can't use the picture? Choose from a list"}
       </button>
