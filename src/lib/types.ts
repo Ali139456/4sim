@@ -374,6 +374,8 @@ export interface Scenario {
   lang?: Lang;
   /** For translated copies: the scenario it was made from. */
   sourceId?: string;
+  /** Translated copies: a native speaker checks the text before it is published (round 5 task 13). */
+  translationReview?: { status: "needed" | "reviewed"; by?: string; at?: string };
   createdAt: string;
   updatedAt: string;
 }

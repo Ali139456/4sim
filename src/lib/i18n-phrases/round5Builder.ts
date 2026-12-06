@@ -75,6 +75,13 @@ export const round5Builder: PhraseGroup = {
       "Tiedoston osaamiset ovat vioittuneet.",
     "The media items in this file are damaged.":
       "Tiedoston mediatiedostot ovat vioittuneet.",
+    // Translation review flag (task 13)
+    "Needs native review": "Vaatii äidinkielisen tarkistuksen",
+    "Reviewed by a native speaker": "Äidinkielinen puhuja on tarkistanut",
+    "Publishing a translation needs a native speaker's check.":
+      "Käännöksen julkaiseminen vaatii äidinkielisen puhujan tarkistuksen.",
+    'Translated copy: tick "Reviewed by a native speaker" before you publish it.':
+      'Käännetty kopio: rastita "Äidinkielinen puhuja on tarkistanut" ennen kuin julkaiset sen.',
   },
   el: {
     'Ending "{title}" cannot be reached on any route.':
@@ -146,6 +153,12 @@ export const round5Builder: PhraseGroup = {
       "Οι ικανότητες στο αρχείο είναι κατεστραμμένες.",
     "The media items in this file are damaged.":
       "Τα πολυμέσα στο αρχείο είναι κατεστραμμένα.",
+    "Needs native review": "Χρειάζεται έλεγχο από φυσικό ομιλητή",
+    "Reviewed by a native speaker": "Ελέγχθηκε από φυσικό ομιλητή",
+    "Publishing a translation needs a native speaker's check.":
+      "Η δημοσίευση μιας μετάφρασης απαιτεί έλεγχο από φυσικό ομιλητή.",
+    'Translated copy: tick "Reviewed by a native speaker" before you publish it.':
+      'Μεταφρασμένο αντίγραφο: επιλέξτε "Ελέγχθηκε από φυσικό ομιλητή" πριν το δημοσιεύσετε.',
   },
   it: {
     'Ending "{title}" cannot be reached on any route.':
@@ -218,6 +231,12 @@ export const round5Builder: PhraseGroup = {
       "Le competenze in questo file sono danneggiate.",
     "The media items in this file are damaged.":
       "I contenuti multimediali in questo file sono danneggiati.",
+    "Needs native review": "Da rivedere da un madrelingua",
+    "Reviewed by a native speaker": "Rivisto da un madrelingua",
+    "Publishing a translation needs a native speaker's check.":
+      "Per pubblicare una traduzione serve il controllo di un madrelingua.",
+    'Translated copy: tick "Reviewed by a native speaker" before you publish it.':
+      'Copia tradotta: spunta "Rivisto da un madrelingua" prima di pubblicarla.',
   },
   sr: {
     'Ending "{title}" cannot be reached on any route.':
@@ -289,6 +308,12 @@ export const round5Builder: PhraseGroup = {
       "Kompetencije u ovoj datoteci su oštećene.",
     "The media items in this file are damaged.":
       "Medijske stavke u ovoj datoteci su oštećene.",
+    "Needs native review": "Potrebna provera izvornog govornika",
+    "Reviewed by a native speaker": "Proverio izvorni govornik",
+    "Publishing a translation needs a native speaker's check.":
+      "Za objavljivanje prevoda potrebna je provera izvornog govornika.",
+    'Translated copy: tick "Reviewed by a native speaker" before you publish it.':
+      'Prevedena kopija: označite "Proverio izvorni govornik" pre nego što je objavite.',
   },
   pt: {
     'Ending "{title}" cannot be reached on any route.':
@@ -362,5 +387,11 @@ export const round5Builder: PhraseGroup = {
       "As competências neste ficheiro estão danificadas.",
     "The media items in this file are damaged.":
       "Os itens multimédia neste ficheiro estão danificados.",
+    "Needs native review": "Precisa de revisão por um falante nativo",
+    "Reviewed by a native speaker": "Revisto por um falante nativo",
+    "Publishing a translation needs a native speaker's check.":
+      "Para publicar uma tradução é necessária a revisão de um falante nativo.",
+    'Translated copy: tick "Reviewed by a native speaker" before you publish it.':
+      'Cópia traduzida: assinale "Revisto por um falante nativo" antes de a publicar.',
   },
 };

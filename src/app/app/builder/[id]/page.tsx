@@ -45,6 +45,12 @@ import { useScenarioHistory } from "@/lib/history";
 import { useT } from "@/lib/i18n";
 import { autoLayout } from "@/lib/engine";
 import { analyzeRoutesCached, scenarioIssues } from "@/lib/routeAnalysis";
+import {
+  isTranslation,
+  nativeReview,
+  needsNativeReview,
+  reviewIssues,
+} from "@/lib/translateScenario";
 import { ACCURACY_TARGET, testAccuracy } from "@/lib/agentVersions";
 import type { Block, BlockType, Scenario } from "@/lib/types";
 import { Avatar, Badge, Button, Tabs, cn } from "@/components/ui";
@@ -101,7 +107,11 @@ function Builder({ id }: { id: string }) {
   const issues = useMemo(
     () =>
       scenario
-        ? scenarioIssues(scenario, analyzeRoutesCached(scenario), t)
+        ? [
+            // An unreviewed translation can't be published (round 5 task 13).
+            ...reviewIssues(scenario, t),
+            ...scenarioIssues(scenario, analyzeRoutesCached(scenario), t),
+          ]
         : [],
     [scenario, t],
   );
@@ -337,6 +347,38 @@ function Builder({ id }: { id: string }) {
         >
           <Play size={15} /> Test
         </Button>
+        {isTranslation(scenario) &&
+          (scenario.status === "draft" || scenario.live) && (
+            <label
+              className={cn(
+                "flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium",
+                needsNativeReview(scenario)
+                  ? "bg-warn-soft text-warn"
+                  : "bg-ok-soft text-ok",
+              )}
+              title={
+                scenario.translationReview?.by
+                  ? `${scenario.translationReview.by} · ${scenario.translationReview.at?.slice(0, 10) ?? ""}`
+                  : t(
+                      "Publishing a translation needs a native speaker's check.",
+                    )
+              }
+            >
+              <input
+                type="checkbox"
+                checked={!needsNativeReview(scenario)}
+                onChange={(e) =>
+                  updateScenario(scenario.id, {
+                    translationReview: nativeReview(
+                      e.target.checked,
+                      session.name,
+                    ),
+                  })
+                }
+              />
+              {t("Reviewed by a native speaker")}
+            </label>
+          )}
         {scenario.live ? (
           <>
             <Button

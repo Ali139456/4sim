@@ -13,7 +13,11 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { LANGS, useT } from "@/lib/i18n";
-import { applyTranslations, collectTexts } from "@/lib/translateScenario";
+import {
+  applyTranslations,
+  collectTexts,
+  needsNativeReview,
+} from "@/lib/translateScenario";
 import { translateScenarioTexts } from "@/lib/ai/client";
 import {
   KPI_KEYS,
@@ -802,7 +806,8 @@ function TranslateCard({ scenario }: { scenario: Scenario }) {
                 {c.title}
               </Link>{" "}
               <span className="text-muted">
-                ({c.status === "published" ? t("published") : t("draft")})
+                ({c.status === "published" ? t("published") : t("draft")}
+                {needsNativeReview(c) && ` · ${t("Needs native review")}`})
               </span>
             </li>
           ))}

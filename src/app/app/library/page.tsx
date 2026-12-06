@@ -18,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { Modal } from "@/components/Modal";
-import { pickForLanguage } from "@/lib/translateScenario";
+import { needsNativeReview, pickForLanguage } from "@/lib/translateScenario";
 import {
   BundleError,
   bundleFileName,
@@ -345,6 +345,12 @@ function Library() {
                         )}
                       />
                       {s.status === "published" ? t("published") : t("draft")}
+                    </Badge>
+                  )}
+                  {staff && needsNativeReview(s) && (
+                    <Badge tone="overlay">
+                      <span className="h-1.5 w-1.5 rounded-full bg-orange-400" />
+                      {t("Needs native review")}
                     </Badge>
                   )}
                 </div>
