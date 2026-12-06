@@ -1115,7 +1115,7 @@ function Room({ scenario }: { scenario: Scenario }) {
           >
             <ArrowLeft size={15} /> {t("library")}
           </Link>
-          <div className="absolute inset-x-0 bottom-0 mx-auto max-w-6xl px-4 pb-6 sm:px-8 lg:pr-[440px]">
+          <div className="absolute inset-x-0 bottom-0 mx-auto max-w-6xl px-4 pb-6 sm:px-8">
             <div className="flex flex-wrap gap-2">
               {[
                 scenario.category,
@@ -1145,7 +1145,7 @@ function Room({ scenario }: { scenario: Scenario }) {
 
         <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-16 sm:px-8 lg:grid-cols-[minmax(0,1fr)_360px]">
           {/* Right column first on small screens: start card and cast */}
-          <aside className="relative z-10 space-y-5 lg:sticky lg:top-6 lg:order-2 lg:-mt-[264px] lg:self-start">
+          <aside className="relative z-10 space-y-5 lg:sticky lg:top-6 lg:order-2 lg:self-start">
             <div className="relative overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-lg">
               <span
                 aria-hidden
