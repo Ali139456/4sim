@@ -3,6 +3,7 @@ import { debrief } from "./debrief";
 import { home } from "./home";
 import { paging } from "./paging";
 import { player } from "./player";
+import { round5Player } from "./round5Player";
 import { shared } from "./shared";
 import { staffClasses } from "./staffClasses";
 import { staffQuality } from "./staffQuality";
@@ -19,4 +20,5 @@ export const PHRASE_GROUPS: PhraseGroup[] = [
   staffClasses,
   staffQuality,
   paging,
+  round5Player,
 ];

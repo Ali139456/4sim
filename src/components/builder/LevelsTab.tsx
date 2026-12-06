@@ -14,6 +14,7 @@ import {
 import { useStore } from "@/lib/store";
 import { ADAPT_LABEL, DEFAULT_ADAPT_RULES, defaultLevels } from "@/lib/adapt";
 import { parseDataCsv } from "@/lib/dataPanel";
+import { levelSupportLines } from "@/lib/levelText";
 import {
   KPI_KEYS,
   type AdaptRule,
@@ -138,10 +139,15 @@ export function LevelsTab({ scenario }: { scenario: Scenario }) {
                     }
                   />
                   <span>
-                    <b>Support removed</b>: no Coach, no Advisor, no adaptation.
-                    A retention run is offered 7-14 days after the last run.
+                    <b>Remove all support</b> at this level
+                    {l.supportRemoved
+                      ? ". A retention run is offered 7-14 days after the last run."
+                      : ""}
                   </span>
                 </label>
+                <p className="text-[12px] text-muted">
+                  {levelSupportLines(l, scenario).join(" ")}
+                </p>
               </div>
             ))}
           </div>

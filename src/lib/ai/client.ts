@@ -22,6 +22,7 @@ import type {
 import { autoLayout, openAnswers } from "../engine";
 import { doubleMarked } from "../calibration";
 import type { AgentReplyInput, AssessResult, CoBuilderDraft } from "./server";
+import { noteAiCall, setAiConfigured } from "./health";
 
 export type AiMode = "live" | "offline";
 
@@ -38,8 +39,18 @@ let statusCache: Promise<AiStatus> | null = null;
 export function aiStatus() {
   if (!statusCache)
     statusCache = fetch("/api/ai/status")
-      .then((r) => r.json())
-      .catch(() => ({ configured: false, model: "" }));
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`status ${r.status}`);
+        const s = (await r.json()) as AiStatus;
+        setAiConfigured(Boolean(s.configured));
+        return s;
+      })
+      .catch(() => {
+        // Unknown, not "offline": ask again next time instead of caching the failure (round 5, task 17).
+        statusCache = null;
+        setAiConfigured(null);
+        return { configured: false, model: "" };
+      });
   return statusCache;
 }
 
@@ -108,7 +119,16 @@ export async function getAgentLine(args: {
   const status = await aiStatus();
   if (!status.configured) return { text: fallbackText, ai: false };
   // AI is on but this call failed: the scripted line is used and marked as a fallback (T7).
-  const failed: AgentLine = { text: fallbackText, ai: false, fallback: true };
+  const failedLine: AgentLine = {
+    text: fallbackText,
+    ai: false,
+    fallback: true,
+  };
+  // Every real call outcome feeds the "AI is offline" banner (round 5, task 17).
+  const fail = () => {
+    noteAiCall(false);
+    return failedLine;
+  };
 
   const payload: AgentReplyInput = {
     lang: args.lang,
@@ -159,7 +179,7 @@ export async function getAgentLine(args: {
         redactNames: args.redactNames ?? [],
       }),
     });
-    if (!res.ok) return failed;
+    if (!res.ok) return fail();
     type Done = {
       text: string;
       sources?: SourceRef[];
@@ -194,13 +214,14 @@ export async function getAgentLine(args: {
             soFar += msg.text;
             args.onText(soFar);
           } else if (msg.type === "done") json = msg;
-          else if (msg.type === "error") return failed;
+          else if (msg.type === "error") return fail();
         }
       }
-      if (!json) return failed;
+      if (!json) return fail();
     } else {
       json = (await res.json()) as Done;
     }
+    noteAiCall(true);
     return {
       text: args.noQuestion ? dropTrailingQuestions(json.text) : json.text,
       ai: true,
@@ -210,7 +231,7 @@ export async function getAgentLine(args: {
       trace: json.trace,
     };
   } catch {
-    return failed;
+    return fail();
   }
 }
 

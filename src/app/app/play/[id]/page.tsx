@@ -1,7 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
@@ -30,6 +38,7 @@ import { useStore } from "@/lib/store";
 import { playable } from "@/lib/scenarioIo";
 import { useT, type T } from "@/lib/i18n";
 import { aiStatus, getAgentLine, mapFreeText } from "@/lib/ai/client";
+import { aiBanner, getAiHealth, subscribeAiHealth } from "@/lib/ai/health";
 import {
   applyOption,
   applyStoryEvent,
@@ -119,6 +128,10 @@ import {
   ReflectionStep,
 } from "@/components/play/Reflection";
 import { learnerDocs } from "@/lib/docs";
+import { eventLine, eventMessage } from "@/lib/storyEvents";
+import { levelSupportLines } from "@/lib/levelText";
+import { playFeedback } from "@/lib/decisionFeedback";
+import { optionOrders, orderedOptions, shuffleOn } from "@/lib/optionOrder";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
@@ -196,7 +209,11 @@ function Room({ scenario }: { scenario: Scenario }) {
   const [typing, setTyping] = useState<string | null>(null);
   const [delta, setDelta] = useState<KpiDelta | null>(null);
   const [voice, setVoice] = useState(false);
-  const [aiLive, setAiLive] = useState(false);
+  // Follows real AI calls, not only the configuration check (round 5, task 17).
+  const aiMode = aiBanner(
+    useSyncExternalStore(subscribeAiHealth, getAiHealth, getAiHealth),
+  );
+  const aiLive = aiMode === "live";
   const [talkTo, setTalkTo] = useState<string>(scenario.cast[0]?.agentId ?? "");
   const [input, setInput] = useState("");
   const [preTest, setPreTest] = useState(false);
@@ -234,7 +251,7 @@ function Room({ scenario }: { scenario: Scenario }) {
   );
 
   useEffect(() => {
-    aiStatus().then((s) => setAiLive(s.configured));
+    aiStatus();
     return () => stopSpeaking();
   }, []);
   useEffect(() => {
@@ -417,7 +434,8 @@ function Room({ scenario }: { scenario: Scenario }) {
             kind: "event",
             eventId: ev.id,
             title: ev.title,
-            text: ev.text,
+            // The message card; older data kept it in the speaker-less character line (round 5, task 1).
+            text: eventMessage(ev),
             effects: ev.effects,
             ...(ev.audio ? { audio: ev.audio, caption: ev.audioCaption } : {}),
             at: now(),
@@ -426,8 +444,9 @@ function Room({ scenario }: { scenario: Scenario }) {
         );
         if (ev.effects && Object.values(ev.effects).some(Boolean))
           setDelta(kpiChange(cur.kpis, applied.kpis));
-        if (ev.agentId && ev.line)
-          await voiceLine(ev.agentId, { intent: ev.line, fallback: ev.line });
+        const line = eventLine(ev);
+        if (ev.agentId && line)
+          await voiceLine(ev.agentId, { intent: line, fallback: line });
         if (ev.insertBlockId) await playInserted(ev.insertBlockId);
       }
     } finally {
@@ -852,6 +871,10 @@ function Room({ scenario }: { scenario: Scenario }) {
       events: [...order, ...sys],
       agentVersions,
       ...(levels.length > 1 || retention ? { level: lv } : {}),
+      // Seeded per run and stored, so a reload shows the same order (round 5, task 19).
+      ...(shuffleOn(scenario)
+        ? { optionOrder: optionOrders(scenario, r.id) }
+        : {}),
       ...(retention ? { mode: "retention" as const } : {}),
       ...(members.length >= 2 ? { team: members } : {}),
       ...(pre ? { surveys: { pre } } : {}),
@@ -876,6 +899,16 @@ function Room({ scenario }: { scenario: Scenario }) {
       },
       applied,
     );
+    // The option's feedback, shown now or only in the debrief, by level (round 5, task 18).
+    const fb = playFeedback(scenario, r, o);
+    if (fb)
+      push({
+        kind: "feedback_shown",
+        blockId: b.id,
+        optionId: o.id,
+        text: fb,
+        at: now(),
+      });
     setDelta(kpiChange(r.kpis, applied.kpis));
     advanceFrom(nextId(scenario, b.id, o.id));
   }
@@ -1161,9 +1194,15 @@ function Room({ scenario }: { scenario: Scenario }) {
                 </div>
                 <div className="mt-3 grid grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-subtle/50 text-center">
                   {[
-                    [scenario.minutes, t("Minutes")],
-                    [nDecisions, t("Decisions")],
-                    [nQuestions, t("Written answers")],
+                    [
+                      scenario.minutes,
+                      t.n(scenario.minutes, "Minute", "Minutes"),
+                    ],
+                    [nDecisions, t.n(nDecisions, "Decision", "Decisions")],
+                    [
+                      nQuestions,
+                      t.n(nQuestions, "Written answer", "Written answers"),
+                    ],
                   ].map(([v, l]) => (
                     <div key={String(l)} className="px-2 py-2.5">
                       <div className="text-[20px] leading-none font-semibold tabular-nums">
@@ -1239,6 +1278,14 @@ function Room({ scenario }: { scenario: Scenario }) {
                         );
                       })}
                     </div>
+                    <p className="mt-1.5 text-[11.5px] text-muted">
+                      {levelSupportLines(
+                        levelSetting(scenario, level),
+                        scenario,
+                      )
+                        .map((x) => t(x))
+                        .join(" ")}
+                    </p>
                     {suggested.level > 1 && !levelPicked && (
                       <p className="mt-1.5 text-[11.5px] text-muted">
                         {t("Suggested start: level {n}.", {
@@ -1331,7 +1378,7 @@ function Room({ scenario }: { scenario: Scenario }) {
                 </div>
                 <p className="mt-3 flex items-start gap-1.5 text-[12px] leading-snug text-muted">
                   <Sparkles size={13} className="mt-0.5 shrink-0 text-ai" />
-                  {aiLive
+                  {aiMode !== "offline"
                     ? t(
                         "The characters are AI, not real people. Your decisions are scored by fixed rules; written answers are checked by AI and confirmed by your trainer.",
                       )
@@ -1721,7 +1768,7 @@ function Room({ scenario }: { scenario: Scenario }) {
                   items={items}
                   seed={`${me}:${run.id}`}
                   onDone={saveSurveys}
-                  onSkip={() => saveSurveys({ skipped: true })}
+                  onSkip={(p) => saveSurveys({ ...p, skipped: true })}
                 />
               </div>
             )}
@@ -1832,7 +1879,7 @@ function Room({ scenario }: { scenario: Scenario }) {
                       disabled={busy}
                     />
                   ) : (
-                    (waiting.data.options ?? []).map((o, i) => (
+                    orderedOptions(waiting, run).map((o, i) => (
                       <button
                         key={o.id}
                         onClick={() => choose(waiting, o)}
@@ -1898,6 +1945,7 @@ function Room({ scenario }: { scenario: Scenario }) {
                                 size="sm"
                                 disabled={!freeText.trim() || freeBusy}
                                 onClick={() => sayWhatYouDo(waiting)}
+                                aria-label={t("Send my decision")}
                               >
                                 {freeBusy ? (
                                   <Typing />
@@ -2145,10 +2193,12 @@ function Room({ scenario }: { scenario: Scenario }) {
             <span
               className={cn(
                 "h-2 w-2 rounded-full",
-                aiLive ? "bg-ok" : "bg-warn",
+                aiMode === "offline" ? "bg-warn" : "bg-ok",
               )}
             />
-            {aiLive ? t("AI characters live") : t("Scripted mode")}
+            {aiMode === "offline"
+              ? t("Scripted mode")
+              : t("AI characters live")}
           </div>
         </section>
       </aside>
@@ -2322,7 +2372,7 @@ function EventView({
             {advisor ?? t("AI Advisor")}
           </div>
           <div className="mt-0.5 text-[14px] text-ink-2">
-            {t("My recommendation: “{label}”.", { label: e.label })}
+            {t("My recommendation: “{label}”", { label: e.label })}
           </div>
           <div className="mt-0.5 text-[11.5px] text-muted">
             {t("The Advisor is an AI system in the story. It can be wrong.")}
@@ -2526,6 +2576,21 @@ function EventView({
       </div>
     );
   }
+  if (e.kind === "feedback_shown")
+    return (
+      <div className="animate-rise ml-auto flex max-w-[85%] items-start gap-2.5 rounded-2xl border border-brand/25 bg-brand-soft/50 px-4 py-3">
+        <Lightbulb size={16} className="mt-0.5 shrink-0 text-brand" />
+        <div className="min-w-0">
+          <div className="text-[11.5px] font-semibold tracking-wide text-brand uppercase">
+            {t("Feedback on your decision")}
+          </div>
+          <Markdown
+            text={e.text}
+            className="mt-0.5 text-[14px] leading-relaxed text-ink-2"
+          />
+        </div>
+      </div>
+    );
   if (e.kind === "decision")
     return (
       <div className="animate-rise flex flex-col items-end">

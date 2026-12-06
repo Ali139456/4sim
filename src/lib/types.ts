@@ -354,6 +354,8 @@ export interface Scenario {
   indicators?: Indicator[];
   /** Learners may ask the Coach for hints (PRD P09). Default on. */
   hintsAllowed?: boolean;
+  /** Shuffle decision options per run (round 5, task 19). Default on; false = authored order. */
+  shuffleOptions?: boolean;
   /** Agent versions this simulation was published (and tested) with (PRD A16). */
   agentVersions?: Record<string, number>;
   /** Levels 1-3 with their difficulty levers (PRD S12). Missing = one level as authored. */
@@ -542,6 +544,14 @@ export type RunEvent =
     }
   /** Support changed during the run (PRD AD02). */
   | { kind: "adapt"; rule: string; support: HintMode; at: string }
+  /** The chosen option's feedback was shown during play (round 5, task 18). */
+  | {
+      kind: "feedback_shown";
+      blockId: string;
+      optionId: string;
+      text: string;
+      at: string;
+    }
   /** The order the options of a test were shown in (per learner shuffle). */
   | {
       kind: "test_order";
@@ -590,6 +600,8 @@ export interface Run {
   level?: 1 | 2 | 3;
   /** Seed of the AI Advisor's wrong-advice selection for this run (older runs fall back to `id`). */
   advisorSeed?: string;
+  /** Decision options as this run showed them: block id -> option ids in display order (round 5, task 19). */
+  optionOrder?: Record<string, string[]>;
   /** A retention run 7-14 days after the last one, with support removed (PRD AD04). */
   mode?: "retention";
   /** Team mode: the learners playing together at one screen (PRD P16). */

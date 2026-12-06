@@ -45,6 +45,7 @@ import {
 } from "@/components/debrief/Growth";
 import { summativeAllowed } from "@/lib/calibration";
 import { DIRECTOR_TAG } from "@/lib/director";
+import { optionLetter } from "@/lib/optionOrder";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { assessAndSave, rescored } from "@/lib/assess";
 import { isTestRun, pseudonyms, withResearchConsent } from "@/lib/roles";
@@ -690,7 +691,14 @@ export default function DebriefPage({
                       className="mt-0.5 shrink-0 text-ok"
                     />
                   )}
-                  {e.label}
+                  <span>
+                    {optionLetter(block, run, e.optionId) && (
+                      <span className="mr-1 font-mono text-muted">
+                        {optionLetter(block, run, e.optionId)}.
+                      </span>
+                    )}
+                    {e.label}
+                  </span>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1">
                   {KPI_KEYS.filter((k) => e.effects[k]).map((k) => (

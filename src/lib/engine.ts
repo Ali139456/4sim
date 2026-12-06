@@ -21,6 +21,8 @@ import type {
   StoryEvent,
 } from "./types";
 import { DEFAULT_GRADING, KPI_KEYS } from "./types";
+import { eventHasMessage } from "./storyEvents";
+import { optionPositionBias, shuffleOn } from "./optionOrder";
 
 export const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 
@@ -535,6 +537,11 @@ export function validateScenario(s: Scenario): Issue[] {
         level: "error",
         text: `Event "${ev.title}" waits for a choice that no longer exists.`,
       });
+    if (!eventHasMessage(ev))
+      issues.push({
+        level: "error",
+        text: `Event "${ev.title}" has no message for the learner. Write a message, or a line a character says.`,
+      });
     if (ev.agentId && ev.line && !castIds.has(ev.agentId))
       issues.push({
         level: "warning",
@@ -554,6 +561,14 @@ export function validateScenario(s: Scenario): Issue[] {
         });
     }
   }
+
+  // The best option written in the same place too often (round 5, task 19).
+  const bias = optionPositionBias(s);
+  if (bias)
+    issues.push({
+      level: "warning",
+      text: `The highest-scoring option is option ${String.fromCharCode(65 + bias.position)} in ${Math.round(bias.share * 100)}% of decisions. Mix up the order${shuffleOn(s) ? " (learners see the options shuffled, but the debrief and exports use your order)" : ', or turn on "Shuffle answer options"'}.`,
+    });
 
   // Uneven routes (PRD B38): one successful route is worth far more than another.
   const budget = routeBudget(s);

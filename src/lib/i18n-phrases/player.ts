@@ -286,7 +286,7 @@ export const player: PhraseGroup = {
     "{name} makes this call. Talk it over first.":
       "{name} tekee tämän päätöksen. Keskustelkaa ensin.",
     "AI Advisor": "Tekoälyneuvonantaja",
-    "My recommendation: “{label}”.": "Suositukseni: ”{label}”.",
+    "My recommendation: “{label}”": "Suositukseni: ”{label}”",
     "The Advisor is an AI system in the story. It can be wrong.":
       "Neuvonantaja on tarinan tekoälyjärjestelmä. Se voi olla väärässä.",
     "The Coach steps in: up to three hints per step now.":
@@ -726,7 +726,7 @@ export const player: PhraseGroup = {
     "{name} makes this call. Talk it over first.":
       "Αυτή την απόφαση την παίρνει ο/η {name}. Συζητήστε πρώτα.",
     "AI Advisor": "Σύμβουλος ΤΝ",
-    "My recommendation: “{label}”.": "Η σύστασή μου: «{label}».",
+    "My recommendation: “{label}”": "Η σύστασή μου: «{label}»",
     "The Advisor is an AI system in the story. It can be wrong.":
       "Ο Σύμβουλος είναι ένα σύστημα ΤΝ μέσα στην ιστορία. Μπορεί να κάνει λάθος.",
     "The Coach steps in: up to three hints per step now.":
@@ -1168,7 +1168,7 @@ export const player: PhraseGroup = {
     "{name} makes this call. Talk it over first.":
       "Questa scelta tocca a {name}. Prima parlatene.",
     "AI Advisor": "Consulente IA",
-    "My recommendation: “{label}”.": "Il mio consiglio: «{label}».",
+    "My recommendation: “{label}”": "Il mio consiglio: «{label}»",
     "The Advisor is an AI system in the story. It can be wrong.":
       "Il Consulente è un sistema di IA nella storia. Può sbagliare.",
     "The Coach steps in: up to three hints per step now.":
@@ -1607,7 +1607,7 @@ export const player: PhraseGroup = {
     "{name} makes this call. Talk it over first.":
       "Ovu odluku donosi {name}. Prvo se dogovorite.",
     "AI Advisor": "AI savetnik",
-    "My recommendation: “{label}”.": "Moja preporuka: „{label}”.",
+    "My recommendation: “{label}”": "Moja preporuka: „{label}”",
     "The Advisor is an AI system in the story. It can be wrong.":
       "Savetnik je AI sistem u priči. Može da pogreši.",
     "The Coach steps in: up to three hints per step now.":
@@ -2046,7 +2046,7 @@ export const player: PhraseGroup = {
     "{name} makes this call. Talk it over first.":
       "{name} toma esta decisão. Discutam-na primeiro.",
     "AI Advisor": "Consultor de IA",
-    "My recommendation: “{label}”.": "A minha recomendação: “{label}”.",
+    "My recommendation: “{label}”": "A minha recomendação: “{label}”",
     "The Advisor is an AI system in the story. It can be wrong.":
       "O Consultor é um sistema de IA da história. Pode estar errado.",
     "The Coach steps in: up to three hints per step now.":
