@@ -18,6 +18,7 @@ import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { ERROR_TYPES, adviceSummary, errorsInRun } from "@/lib/adapt";
 import type { Run, Scenario } from "@/lib/types";
+import { MdInline } from "@/components/Markdown";
 import { Badge, Button, Card, Input, Textarea, cn } from "../ui";
 
 export function AdvisorCard({
@@ -59,7 +60,8 @@ export function AdvisorCard({
                 <XCircle size={16} className="mt-0.5 shrink-0 text-danger" />
               )}
               <span>
-                “{advice.label}”:{" "}
+                “<MdInline text={advice.label} />
+                ”:{" "}
                 {advice.right
                   ? t("the advice was right")
                   : t("the advice was wrong")}
@@ -110,12 +112,16 @@ export function ErrorTypesCard({
         {errors.map((e, i) => (
           <li key={i}>
             <b>{t(ERROR_TYPES.find((x) => x.value === e.type)!.label)}</b>: “
-            {e.label}”
+            <MdInline text={e.label} />”
             <span className="text-muted">
               {" "}
               · {t(ERROR_TYPES.find((x) => x.value === e.type)!.hint)}
             </span>
-            {e.feedback && <div className="text-ink-2">{e.feedback}</div>}
+            {e.feedback && (
+              <div className="text-ink-2">
+                <MdInline text={e.feedback} />
+              </div>
+            )}
           </li>
         ))}
       </ul>
