@@ -92,9 +92,7 @@ export function OutlineTab({
                           </span>
                           <button
                             className="text-brand hover:underline"
-                            onClick={() =>
-                              tagFactor(`${x.factor.code} ${x.factor.name}`)
-                            }
+                            onClick={() => tagFactor(x.factor.code)}
                           >
                             Tag it
                           </button>

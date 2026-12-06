@@ -15,6 +15,7 @@ import { useStore } from "@/lib/store";
 import { authHeader, runCoBuilder } from "@/lib/ai/client";
 import { useSpeechInput } from "@/lib/speech";
 import type { Scenario } from "@/lib/types";
+import { factorCodes } from "@/lib/migrations";
 import { factorsInDraft, suggestImprovements } from "@/lib/coverage";
 import {
   checkDraft,
@@ -162,12 +163,8 @@ export function CoBuilderPanel({
           !patch.competencies.includes(n.data.competencyId)
         )
           patch.competencies.push(n.data.competencyId);
-      patch.factors = (patch.factors ?? []).map((code) => {
-        const f = factorLib.find(
-          (x) => x.code === code || `${x.code} ${x.name}` === code,
-        );
-        return f ? `${f.code} ${f.name}` : code;
-      });
+      // Factor codes only (round 5 task 11); names come from the library.
+      patch.factors = factorCodes(patch.factors ?? [], factorLib);
       patch.testItems = spreadCorrect(patch.testItems ?? []);
       // An attached file becomes a draft knowledge document, linked to the people who'd know it.
       let docNote = "";

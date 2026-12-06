@@ -1135,7 +1135,7 @@ function FrameworkPicker({ scenario }: { scenario: Scenario }) {
                   key={f.id}
                   onClick={() => {
                     updateScenario(scenario.id, {
-                      factors: [...scenario.factors, `${f.code} ${f.name}`],
+                      factors: [...scenario.factors, f.code],
                     });
                     setQ("");
                   }}
