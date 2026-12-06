@@ -66,9 +66,15 @@ const latestRun = (page: Page, id: string) =>
 async function play(
   page: Page,
   id: string,
-  opts: { level: 1 | 2; post: "answer" | "answer-then-skip" },
+  opts: {
+    level: 1 | 2;
+    post: "answer" | "answer-then-skip";
+    /** Move the clock forward this far once the story is under way (minute-triggered events). */
+    skipAhead?: string;
+  },
 ) {
   const best = bestLabels(id);
+  if (opts.skipAhead) await page.clock.install();
   await page.goto(`/app/play/${id}`);
   await page
     .getByRole("radiogroup", { name: "Level" })
@@ -79,6 +85,7 @@ async function play(
 
   const reflection = page.getByText("Look back before you see your result");
   let questions = 0;
+  let decisions = 0;
   for (let step = 0; step < 500; step++) {
     if (await reflection.isVisible().catch(() => false)) break;
     const startSim = page.getByRole("button", { name: "Start the simulation" });
@@ -99,7 +106,16 @@ async function play(
         .getByRole("button", { name: "Submit answer" })
         .click();
       await expect(answerBox).toBeHidden();
-    } else if (await options.first().isVisible().catch(() => false)) {
+    } else if (
+      await options
+        .first()
+        .isVisible()
+        .catch(() => false)
+    ) {
+      if (opts.skipAhead && ++decisions === 2) {
+        await page.clock.fastForward(opts.skipAhead);
+        await page.waitForTimeout(1500);
+      }
       const texts = await options.allInnerTexts();
       const i = texts.findIndex((x) => best.some((b) => x.includes(b)));
       await options
@@ -170,7 +186,7 @@ test("ammonia leak: level 1 → trainer approves → level 2 unlocked", async ({
 
   // 1. Learner, Level 1.
   await signIn(page, "learner");
-  await play(page, id, { level: 1, post: "answer" });
+  await play(page, id, { level: 1, post: "answer", skipAhead: "05:00" });
   const run = await latestRun(page, id);
   expect(run.level).toBe(1);
   // The event's message reached the learner (task 1).
@@ -192,9 +208,14 @@ test("ammonia leak: level 1 → trainer approves → level 2 unlocked", async ({
   await page.goto(`/app/results/${runId}`);
   const accept = page.getByRole("button", { name: /Accept all AI marks/ });
   if (await accept.isVisible().catch(() => false)) await accept.click();
+  else {
+    // Scripted test mode has no AI marks: the trainer marks each open answer.
+    const met = page.getByRole("button", { name: "Met", exact: true });
+    for (const b of await met.all()) await b.click();
+  }
   await page
     .getByRole("button", { name: "Approve and release to learner" })
-    .click();
+    .click({ timeout: 15_000 });
   const dlg = page.getByRole("dialog");
   if (await dlg.isVisible({ timeout: 2000 }).catch(() => false))
     await dlg.getByRole("button").last().click();
@@ -203,7 +224,7 @@ test("ammonia leak: level 1 → trainer approves → level 2 unlocked", async ({
   // The learner's home counts it as confirmed (task 5).
   await signOut(page);
   await signIn(page, "learner");
-  await expect(page.getByText(/1 confirmed/).first()).toBeVisible();
+  await expect(page.getByText("1 run · confirmed").first()).toBeVisible();
 
   // 3. Level 2 is unlocked and its card describes it correctly (task 3).
   await page.goto(`/app/play/${id}`);
