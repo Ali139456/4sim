@@ -2,17 +2,43 @@
 
 import { nanoid } from "nanoid";
 import { useState } from "react";
-import { AlertTriangle, ChevronDown, Copy, ImageUp, Plus, Trash2, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ChevronDown,
+  Copy,
+  ImageUp,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useStore } from "@/lib/store";
-import { KPI_KEYS, type Block, type BlockData, type ConditionSubject, type DecisionOption, type Scenario } from "@/lib/types";
+import {
+  KPI_KEYS,
+  type Block,
+  type BlockData,
+  type ConditionSubject,
+  type DecisionOption,
+  type Emotion,
+  type ErrorType,
+  type Scenario,
+} from "@/lib/types";
 import { fileToCover } from "../Cover";
 import { MediaPicker } from "../MediaPicker";
 import { HotspotEditor, parseVideo } from "../Media";
+import { EMOTIONS, ERROR_TYPES } from "@/lib/adapt";
 import { Button, Field, IconButton, Input, Textarea, cn } from "../ui";
 import { MdTextarea } from "../MdTextarea";
 import { BLOCK_META } from "./nodes";
 
-export function Inspector({ scenario, block, onClose }: { scenario: Scenario; block: Block; onClose: () => void }) {
+export function Inspector({
+  scenario,
+  block,
+  onClose,
+}: {
+  scenario: Scenario;
+  block: Block;
+  onClose: () => void;
+}) {
   const agents = useStore((s) => s.agents);
   const session = useStore((s) => s.session);
   const updateScenario = useStore((s) => s.updateScenario);
@@ -22,26 +48,44 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
   const setData = (patch: Partial<BlockData>) =>
     updateScenario(scenario.id, (s) => ({
       ...s,
-      nodes: s.nodes.map((n) => (n.id === block.id ? { ...n, data: { ...n.data, ...patch } } : n)),
+      nodes: s.nodes.map((n) =>
+        n.id === block.id ? { ...n, data: { ...n.data, ...patch } } : n,
+      ),
     }));
 
   const setOption = (id: string, patch: Partial<DecisionOption>) =>
-    setData({ options: (d.options ?? []).map((o) => (o.id === id ? { ...o, ...patch } : o)) });
+    setData({
+      options: (d.options ?? []).map((o) =>
+        o.id === id ? { ...o, ...patch } : o,
+      ),
+    });
 
   const removeOption = (id: string) =>
     updateScenario(scenario.id, (s) => ({
       ...s,
       nodes: s.nodes.map((n) =>
-        n.id === block.id ? { ...n, data: { ...n.data, options: (n.data.options ?? []).filter((o) => o.id !== id) } } : n,
+        n.id === block.id
+          ? {
+              ...n,
+              data: {
+                ...n.data,
+                options: (n.data.options ?? []).filter((o) => o.id !== id),
+              },
+            }
+          : n,
       ),
-      edges: s.edges.filter((e) => !(e.source === block.id && e.sourceHandle === id)),
+      edges: s.edges.filter(
+        (e) => !(e.source === block.id && e.sourceHandle === id),
+      ),
     }));
 
   const removeBlock = () => {
     updateScenario(scenario.id, (s) => ({
       ...s,
       nodes: s.nodes.filter((n) => n.id !== block.id),
-      edges: s.edges.filter((e) => e.source !== block.id && e.target !== block.id),
+      edges: s.edges.filter(
+        (e) => e.source !== block.id && e.target !== block.id,
+      ),
     }));
     onClose();
   };
@@ -56,29 +100,48 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
           ...block,
           id,
           position: { x: block.position.x + 40, y: block.position.y + 120 },
-          data: { ...block.data, title: `${block.data.title ?? meta.label} (copy)`, options: block.data.options?.map((o) => ({ ...o, id: nanoid(6) })) },
+          data: {
+            ...block.data,
+            title: `${block.data.title ?? meta.label} (copy)`,
+            options: block.data.options?.map((o) => ({ ...o, id: nanoid(6) })),
+          },
         },
       ],
     }));
   };
 
-  const castAgents = scenario.cast.map((c) => agents.find((a) => a.id === c.agentId)).filter(Boolean);
-  const otherAgents = agents.filter((a) => !scenario.cast.some((c) => c.agentId === a.id));
+  const castAgents = scenario.cast
+    .map((c) => agents.find((a) => a.id === c.agentId))
+    .filter(Boolean);
+  const otherAgents = agents.filter(
+    (a) => !scenario.cast.some((c) => c.agentId === a.id),
+  );
 
   return (
     <aside className="absolute inset-y-0 right-0 z-30 flex min-h-0 w-full flex-col border-l border-line bg-surface shadow-xl sm:w-[340px] md:static md:z-auto md:shrink-0 md:shadow-none">
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-line px-4">
-        <div className="flex items-center gap-2 text-[13px] font-semibold" style={{ color: meta.color }}>
+        <div
+          className="flex items-center gap-2 text-[13px] font-semibold"
+          style={{ color: meta.color }}
+        >
           <meta.icon size={15} /> {meta.label}
         </div>
         <div className="flex items-center gap-0.5">
           {block.type !== "start" && (
-            <IconButton label="Duplicate block" onClick={duplicateBlock} className="text-muted hover:text-ink">
+            <IconButton
+              label="Duplicate block"
+              onClick={duplicateBlock}
+              className="text-muted hover:text-ink"
+            >
               <Copy size={15} />
             </IconButton>
           )}
           {block.type !== "start" && (
-            <IconButton label="Delete block" onClick={removeBlock} className="text-muted hover:bg-danger-soft hover:text-danger">
+            <IconButton
+              label="Delete block"
+              onClick={removeBlock}
+              className="text-muted hover:bg-danger-soft hover:text-danger"
+            >
               <Trash2 size={16} />
             </IconButton>
           )}
@@ -91,26 +154,59 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <p className="text-[12px] text-muted">{meta.hint}</p>
         {d.needsCheck && (
-          <div className={cn("rounded-xl border p-3 text-[12.5px]", d.checkedBy ? "border-ok/30 bg-ok-soft" : "border-warn/40 bg-warn-soft")}>
-            <div className={cn("flex items-center gap-1.5 font-semibold", d.checkedBy ? "text-ok" : "text-warn")}>
-              <AlertTriangle size={14} /> {d.checkedBy ? "Checked by an expert" : "Needs expert check"}
+          <div
+            className={cn(
+              "rounded-xl border p-3 text-[12.5px]",
+              d.checkedBy
+                ? "border-ok/30 bg-ok-soft"
+                : "border-warn/40 bg-warn-soft",
+            )}
+          >
+            <div
+              className={cn(
+                "flex items-center gap-1.5 font-semibold",
+                d.checkedBy ? "text-ok" : "text-warn",
+              )}
+            >
+              <AlertTriangle size={14} />{" "}
+              {d.checkedBy ? "Checked by an expert" : "Needs expert check"}
             </div>
-            <p className="mt-1 text-ink-2">The Co-Builder added a fact it had no source for: {d.needsCheck}</p>
+            <p className="mt-1 text-ink-2">
+              The Co-Builder added a fact it had no source for: {d.needsCheck}
+            </p>
             {d.checkedBy ? (
               <div className="mt-2 flex items-center justify-between gap-2 text-muted">
                 <span>
-                  {d.checkedBy.by}, {new Date(d.checkedBy.at).toLocaleDateString()}
+                  {d.checkedBy.by},{" "}
+                  {new Date(d.checkedBy.at).toLocaleDateString()}
                 </span>
-                <button className="text-brand hover:underline" onClick={() => setData({ checkedBy: undefined })}>
+                <button
+                  className="text-brand hover:underline"
+                  onClick={() => setData({ checkedBy: undefined })}
+                >
                   Undo
                 </button>
               </div>
             ) : (
               <div className="mt-2 flex flex-wrap gap-1.5">
-                <Button size="sm" variant="primary" onClick={() => setData({ checkedBy: { by: session?.name ?? "Educator", at: new Date().toISOString() } })}>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() =>
+                    setData({
+                      checkedBy: {
+                        by: session?.name ?? "Educator",
+                        at: new Date().toISOString(),
+                      },
+                    })
+                  }
+                >
                   I checked it, it&rsquo;s correct
                 </Button>
-                <Button size="sm" onClick={() => setData({ needsCheck: undefined })}>
+                <Button
+                  size="sm"
+                  onClick={() => setData({ needsCheck: undefined })}
+                >
                   Not a fact, remove flag
                 </Button>
               </div>
@@ -118,13 +214,30 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
           </div>
         )}
         <Field label="Title">
-          <Input value={d.title ?? ""} onChange={(e) => setData({ title: e.target.value })} />
+          <Input
+            value={d.title ?? ""}
+            onChange={(e) => setData({ title: e.target.value })}
+          />
         </Field>
         {block.type !== "start" && (
-          <Field label="Phase" hint="Group long scenarios into phases (e.g. D3 Containment). Phases get a colour and can be shown or hidden.">
-            <Input list="phase-names" value={d.phase ?? ""} placeholder="No phase" onChange={(e) => setData({ phase: e.target.value || undefined })} />
+          <Field
+            label="Phase"
+            hint="Group long scenarios into phases (e.g. D3 Containment). Phases get a colour and can be shown or hidden."
+          >
+            <Input
+              list="phase-names"
+              value={d.phase ?? ""}
+              placeholder="No phase"
+              onChange={(e) => setData({ phase: e.target.value || undefined })}
+            />
             <datalist id="phase-names">
-              {[...new Set(scenario.nodes.map((n) => n.data.phase?.trim()).filter(Boolean))].map((p) => (
+              {[
+                ...new Set(
+                  scenario.nodes
+                    .map((n) => n.data.phase?.trim())
+                    .filter(Boolean),
+                ),
+              ].map((p) => (
                 <option key={p} value={p} />
               ))}
             </datalist>
@@ -132,10 +245,19 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
         )}
 
         {(block.type === "agent" || block.type === "question") && (
-          <Field label="Speaker" hint={castAgents.length === 0 ? "Add characters in the Cast tab first." : undefined}>
+          <Field
+            label="Speaker"
+            hint={
+              castAgents.length === 0
+                ? "Add characters in the Cast tab first."
+                : undefined
+            }
+          >
             <select
               value={d.agentId ?? ""}
-              onChange={(e) => setData({ agentId: e.target.value || undefined })}
+              onChange={(e) =>
+                setData({ agentId: e.target.value || undefined })
+              }
               className="h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-3 text-sm"
             >
               <option value="">Choose a character…</option>
@@ -174,46 +296,173 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
                         ? "What the learner sees"
                         : "Narration"
             }
-            hint={block.type === "agent" ? "Used as-is when AI is off, and as a guide when AI voices the character." : block.type === "message" || block.type === "scene" ? "Over 60 words: learners read it and press Continue." : undefined}
+            hint={
+              block.type === "agent"
+                ? "Used as-is when AI is off, and as a guide when AI voices the character."
+                : block.type === "message" || block.type === "scene"
+                  ? "Over 60 words: learners read it and press Continue."
+                  : undefined
+            }
           >
-            {block.type === "message" || block.type === "scene" || block.type === "end" || block.type === "decision" ? (
-              <MdTextarea rows={block.type === "decision" ? 2 : 5} value={d.text ?? ""} onChange={(e) => setData({ text: e.target.value })} aria-label="Text" />
+            {block.type === "message" ||
+            block.type === "scene" ||
+            block.type === "end" ||
+            block.type === "decision" ? (
+              <MdTextarea
+                rows={block.type === "decision" ? 2 : 5}
+                value={d.text ?? ""}
+                onChange={(e) => setData({ text: e.target.value })}
+                aria-label="Text"
+              />
             ) : (
-              <Textarea rows={4} value={d.text ?? ""} onChange={(e) => setData({ text: e.target.value })} aria-label="Text" />
+              <Textarea
+                rows={4}
+                value={d.text ?? ""}
+                onChange={(e) => setData({ text: e.target.value })}
+                aria-label="Text"
+              />
             )}
           </Group>
         )}
 
         {block.type === "agent" && (
-          <Field label="Direction for the AI" hint="What this character is trying to say or do at this moment.">
-            <Textarea rows={2} value={d.intent ?? ""} onChange={(e) => setData({ intent: e.target.value })} />
+          <Field
+            label="Direction for the AI"
+            hint="What this character is trying to say or do at this moment."
+          >
+            <Textarea
+              rows={2}
+              value={d.intent ?? ""}
+              onChange={(e) => setData({ intent: e.target.value })}
+            />
           </Field>
+        )}
+        {block.type === "agent" && (
+          <Field
+            label="Emotion"
+            hint="Changes the portrait's expression and the voice's tone. Automatic follows the character's stress."
+          >
+            <select
+              value={d.emotion ?? ""}
+              onChange={(e) =>
+                setData({
+                  emotion: (e.target.value || undefined) as Emotion | undefined,
+                })
+              }
+              className="h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-3 text-sm capitalize"
+            >
+              <option value="">Automatic (from stress)</option>
+              {EMOTIONS.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {(block.type === "message" || block.type === "scene") && (
+          <div className="space-y-2">
+            <Field
+              label="Audio clip (optional)"
+              hint="Plays with this block; the caption is always shown for people who can't listen."
+            >
+              <div className="flex gap-2">
+                <Input
+                  value={d.audio ?? ""}
+                  placeholder="https://… .mp3"
+                  onChange={(e) =>
+                    setData({ audio: e.target.value || undefined })
+                  }
+                />
+                <MediaPicker
+                  kind="audio"
+                  onPick={(url) => setData({ audio: url })}
+                />
+              </div>
+            </Field>
+            {d.audio && (
+              <Field label="Caption">
+                <Input
+                  value={d.audioCaption ?? ""}
+                  onChange={(e) =>
+                    setData({ audioCaption: e.target.value || undefined })
+                  }
+                  placeholder="[Alarm rings] Supervisor: Line 2 is down."
+                />
+              </Field>
+            )}
+          </div>
         )}
 
         {block.type === "question" && (
           <>
-            <Field label="What a good answer contains" hint="Used for the debrief and for trainer review.">
-              <Textarea rows={3} value={d.rubric ?? ""} onChange={(e) => setData({ rubric: e.target.value })} />
+            <Field
+              label="What a good answer contains"
+              hint="Used for the debrief and for trainer review."
+            >
+              <Textarea
+                rows={3}
+                value={d.rubric ?? ""}
+                onChange={(e) => setData({ rubric: e.target.value })}
+              />
             </Field>
-            <CompetencySelect scenario={scenario} value={d.competencyId} onChange={(competencyId) => setData({ competencyId })} />
+            <CompetencySelect
+              scenario={scenario}
+              value={d.competencyId}
+              onChange={(competencyId) => setData({ competencyId })}
+            />
             <Field label="Must mention (comma separated)">
               <Input
                 value={(d.mustMention ?? []).join(", ")}
-                onChange={(e) => setData({ mustMention: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })}
+                onChange={(e) =>
+                  setData({
+                    mustMention: e.target.value
+                      .split(",")
+                      .map((x) => x.trim())
+                      .filter(Boolean),
+                  })
+                }
               />
             </Field>
           </>
         )}
 
-        {block.type === "condition" && <ConditionFields scenario={scenario} block={block} setData={setData} />}
+        {block.type === "condition" && (
+          <ConditionFields
+            scenario={scenario}
+            block={block}
+            setData={setData}
+          />
+        )}
 
-        {block.type === "scene" && <ScenePicture image={d.image} onChange={(image) => setData({ image })} />}
+        {block.type === "scene" && (
+          <ScenePicture
+            image={d.image}
+            onChange={(image) => setData({ image })}
+          />
+        )}
 
         {(block.type === "scene" || block.type === "message") && (
-          <Field label="Video (optional)" hint={d.video && !parseVideo(d.video) ? "Use a YouTube or Vimeo link, or an https link to an .mp4 file." : "YouTube, Vimeo or an https link to an .mp4 file."}>
+          <Field
+            label="Video (optional)"
+            hint={
+              d.video && !parseVideo(d.video)
+                ? "Use a YouTube or Vimeo link, or an https link to an .mp4 file."
+                : "YouTube, Vimeo or an https link to an .mp4 file."
+            }
+          >
             <div className="space-y-2">
-              <Input value={d.video ?? ""} onChange={(e) => setData({ video: e.target.value || undefined })} placeholder="https://www.youtube.com/watch?v=…" />
-              <MediaPicker kind="video" onPick={(video) => setData({ video })} />
+              <Input
+                value={d.video ?? ""}
+                onChange={(e) =>
+                  setData({ video: e.target.value || undefined })
+                }
+                placeholder="https://www.youtube.com/watch?v=…"
+              />
+              <MediaPicker
+                kind="video"
+                onPick={(video) => setData({ video })}
+              />
             </div>
           </Field>
         )}
@@ -228,7 +477,11 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
               preview={false}
             />
             {d.image && (d.options ?? []).length > 0 && (
-              <HotspotEditor image={d.image} options={d.options ?? []} onPlace={(id, x, y) => setOption(id, { x, y })} />
+              <HotspotEditor
+                image={d.image}
+                options={d.options ?? []}
+                onPlace={(id, x, y) => setOption(id, { x, y })}
+              />
             )}
           </div>
         )}
@@ -242,7 +495,9 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
                   onClick={() => setData({ outcome: o })}
                   className={cn(
                     "h-9 rounded-lg border text-[13px] capitalize",
-                    (d.outcome ?? "partial") === o ? "border-brand bg-brand text-white" : "border-line hover:border-line-strong",
+                    (d.outcome ?? "partial") === o
+                      ? "border-brand bg-brand text-white"
+                      : "border-line hover:border-line-strong",
                   )}
                 >
                   {o}
@@ -252,37 +507,83 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
           </Field>
         )}
 
-        {(block.type === "decision" || block.type === "question") && <HintsField hints={d.hints} onChange={(hints) => setData({ hints })} />}
+        {(block.type === "decision" || block.type === "question") && (
+          <HintsField
+            hints={d.hints}
+            onChange={(hints) => setData({ hints })}
+          />
+        )}
 
         {block.type === "decision" && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[13px] font-medium text-ink-2">Options</span>
+              <span className="text-[13px] font-medium text-ink-2">
+                Options
+              </span>
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => setData({ options: [...(d.options ?? []), { id: `o-${nanoid(5)}`, label: "New option", effects: {} }] })}
+                onClick={() =>
+                  setData({
+                    options: [
+                      ...(d.options ?? []),
+                      {
+                        id: `o-${nanoid(5)}`,
+                        label: "New option",
+                        effects: {},
+                      },
+                    ],
+                  })
+                }
               >
                 <Plus size={14} /> Add
               </Button>
             </div>
             {(d.options ?? []).map((o, i) => (
-              <div key={o.id} className={cn("space-y-2.5 rounded-xl border p-3", o.safetyCritical ? "border-danger/40 bg-danger-soft/40" : "border-line")}>
+              <div
+                key={o.id}
+                className={cn(
+                  "space-y-2.5 rounded-xl border p-3",
+                  o.safetyCritical
+                    ? "border-danger/40 bg-danger-soft/40"
+                    : "border-line",
+                )}
+              >
                 <div className="flex items-start gap-2">
-                  <span className="mt-2 text-[12px] font-semibold text-muted">{String.fromCharCode(65 + i)}</span>
-                  <Textarea rows={2} value={o.label} onChange={(e) => setOption(o.id, { label: e.target.value })} className="text-[13px]" />
-                  <IconButton label="Remove option" onClick={() => removeOption(o.id)} className="mt-1 h-8 w-8 hover:text-danger">
+                  <span className="mt-2 text-[12px] font-semibold text-muted">
+                    {String.fromCharCode(65 + i)}
+                  </span>
+                  <Textarea
+                    rows={2}
+                    value={o.label}
+                    onChange={(e) => setOption(o.id, { label: e.target.value })}
+                    className="text-[13px]"
+                  />
+                  <IconButton
+                    label="Remove option"
+                    onClick={() => removeOption(o.id)}
+                    className="mt-1 h-8 w-8 hover:text-danger"
+                  >
                     <Trash2 size={14} />
                   </IconButton>
                 </div>
                 <div className="grid grid-cols-4 gap-1.5">
                   {KPI_KEYS.map((k) => (
                     <label key={k} className="text-center">
-                      <span className="block text-[10.5px] capitalize text-muted">{k}</span>
+                      <span className="block text-[10.5px] capitalize text-muted">
+                        {k}
+                      </span>
                       <input
                         type="number"
                         value={o.effects[k] ?? 0}
-                        onChange={(e) => setOption(o.id, { effects: { ...o.effects, [k]: Number(e.target.value) } })}
+                        onChange={(e) =>
+                          setOption(o.id, {
+                            effects: {
+                              ...o.effects,
+                              [k]: Number(e.target.value),
+                            },
+                          })
+                        }
                         className={cn(
                           "h-8 w-full rounded-lg border border-line bg-surface text-center font-mono text-[13px]",
                           (o.effects[k] ?? 0) > 0 && "text-ok",
@@ -293,16 +594,50 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
                   ))}
                 </div>
                 <label className="flex items-center gap-2 text-[12.5px]">
-                  <input type="checkbox" checked={Boolean(o.safetyCritical)} onChange={(e) => setOption(o.id, { safetyCritical: e.target.checked })} />
-                  <AlertTriangle size={13} className="text-danger" /> Breaks a safety-critical rule
+                  <input
+                    type="checkbox"
+                    checked={Boolean(o.safetyCritical)}
+                    onChange={(e) =>
+                      setOption(o.id, { safetyCritical: e.target.checked })
+                    }
+                  />
+                  <AlertTriangle size={13} className="text-danger" /> Breaks a
+                  safety-critical rule
                 </label>
                 <Input
                   placeholder="Debrief feedback for this choice"
                   value={o.feedback ?? ""}
-                  onChange={(e) => setOption(o.id, { feedback: e.target.value })}
+                  onChange={(e) =>
+                    setOption(o.id, { feedback: e.target.value })
+                  }
                   className="h-9 text-[13px]"
                 />
-                <MoreEffects scenario={scenario} option={o} onChange={(patch) => setOption(o.id, patch)} />
+                <select
+                  aria-label="Error type"
+                  value={o.errorType ?? ""}
+                  onChange={(e) =>
+                    setOption(o.id, {
+                      errorType: (e.target.value || undefined) as
+                        ErrorType | undefined,
+                    })
+                  }
+                  className="h-9 w-full rounded-lg border border-line bg-surface px-2 text-[12.5px]"
+                  title={ERROR_TYPES.find((x) => x.value === o.errorType)?.hint}
+                >
+                  <option value="">
+                    No error type (good or neutral choice)
+                  </option>
+                  {ERROR_TYPES.map((x) => (
+                    <option key={x.value} value={x.value}>
+                      {x.label}: {x.hint.toLowerCase()}
+                    </option>
+                  ))}
+                </select>
+                <MoreEffects
+                  scenario={scenario}
+                  option={o}
+                  onChange={(patch) => setOption(o.id, patch)}
+                />
               </div>
             ))}
           </div>
@@ -311,28 +646,49 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
 
       {block.type !== "start" && (
         <div className="shrink-0 border-t border-line p-3">
-          <Button variant="ghost" className="w-full text-danger hover:bg-danger-soft" onClick={removeBlock}>
+          <Button
+            variant="ghost"
+            className="w-full text-danger hover:bg-danger-soft"
+            onClick={removeBlock}
+          >
             <Trash2 size={15} /> Delete block
           </Button>
-          <p className="mt-1 text-center text-[11px] text-muted">Tip: select a block or line and press Delete</p>
+          <p className="mt-1 text-center text-[11px] text-muted">
+            Tip: select a block or line and press Delete
+          </p>
         </div>
       )}
     </aside>
   );
 }
 
-const SELECT = "h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-2 text-sm";
+const SELECT =
+  "h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-2 text-sm";
 
 /** Condition block: what to check (PRD S08). */
-function ConditionFields({ scenario, block, setData }: { scenario: Scenario; block: Block; setData: (p: Partial<BlockData>) => void }) {
+function ConditionFields({
+  scenario,
+  block,
+  setData,
+}: {
+  scenario: Scenario;
+  block: Block;
+  setData: (p: Partial<BlockData>) => void;
+}) {
   const agents = useStore((s) => s.agents);
   const d = block.data;
   const subject = d.subject ?? "kpi";
   const vars = scenario.variables ?? [];
-  const options = scenario.nodes.filter((n) => n.type === "decision" && n.id !== block.id).flatMap((n) => (n.data.options ?? []).map((o) => ({ o, n })));
+  const options = scenario.nodes
+    .filter((n) => n.type === "decision" && n.id !== block.id)
+    .flatMap((n) => (n.data.options ?? []).map((o) => ({ o, n })));
   const opSelect = (
     <Field label="Is">
-      <select value={d.op ?? "<"} onChange={(e) => setData({ op: e.target.value as BlockData["op"] })} className={SELECT}>
+      <select
+        value={d.op ?? "<"}
+        onChange={(e) => setData({ op: e.target.value as BlockData["op"] })}
+        className={SELECT}
+      >
         <option value="<">&lt;</option>
         <option value=">=">≥</option>
         <option value="==">=</option>
@@ -341,13 +697,23 @@ function ConditionFields({ scenario, block, setData }: { scenario: Scenario; blo
   );
   const valueInput = (
     <Field label="Value">
-      <Input type="number" value={d.value ?? 50} onChange={(e) => setData({ value: Number(e.target.value) })} />
+      <Input
+        type="number"
+        value={d.value ?? 50}
+        onChange={(e) => setData({ value: Number(e.target.value) })}
+      />
     </Field>
   );
   return (
     <div className="space-y-3">
       <Field label="Check">
-        <select value={subject} onChange={(e) => setData({ subject: e.target.value as ConditionSubject })} className={SELECT}>
+        <select
+          value={subject}
+          onChange={(e) =>
+            setData({ subject: e.target.value as ConditionSubject })
+          }
+          className={SELECT}
+        >
           <option value="kpi">A KPI</option>
           <option value="var">A story variable</option>
           <option value="mood">A character&apos;s stress</option>
@@ -357,7 +723,13 @@ function ConditionFields({ scenario, block, setData }: { scenario: Scenario; blo
       {subject === "kpi" && (
         <div className="grid grid-cols-[1fr_70px_80px] gap-2">
           <Field label="KPI">
-            <select value={d.kpi ?? "production"} onChange={(e) => setData({ kpi: e.target.value as BlockData["kpi"] })} className={cn(SELECT, "capitalize")}>
+            <select
+              value={d.kpi ?? "production"}
+              onChange={(e) =>
+                setData({ kpi: e.target.value as BlockData["kpi"] })
+              }
+              className={cn(SELECT, "capitalize")}
+            >
               {KPI_KEYS.map((k) => (
                 <option key={k}>{k}</option>
               ))}
@@ -369,8 +741,15 @@ function ConditionFields({ scenario, block, setData }: { scenario: Scenario; blo
       )}
       {subject === "var" && (
         <div className="grid grid-cols-[1fr_70px_80px] gap-2">
-          <Field label="Variable" hint={vars.length ? undefined : "Add variables in the Scoring tab."}>
-            <select value={d.varKey ?? ""} onChange={(e) => setData({ varKey: e.target.value })} className={SELECT}>
+          <Field
+            label="Variable"
+            hint={vars.length ? undefined : "Add variables in the Scoring tab."}
+          >
+            <select
+              value={d.varKey ?? ""}
+              onChange={(e) => setData({ varKey: e.target.value })}
+              className={SELECT}
+            >
               <option value="">Choose…</option>
               {vars.map((v) => (
                 <option key={v.key} value={v.key}>
@@ -386,7 +765,11 @@ function ConditionFields({ scenario, block, setData }: { scenario: Scenario; blo
       {subject === "mood" && (
         <div className="grid grid-cols-[1fr_70px_80px] gap-2">
           <Field label="Character">
-            <select value={d.agentId ?? ""} onChange={(e) => setData({ agentId: e.target.value })} className={SELECT}>
+            <select
+              value={d.agentId ?? ""}
+              onChange={(e) => setData({ agentId: e.target.value })}
+              className={SELECT}
+            >
               <option value="">Choose…</option>
               {scenario.cast.map((c) => (
                 <option key={c.agentId} value={c.agentId}>
@@ -400,12 +783,20 @@ function ConditionFields({ scenario, block, setData }: { scenario: Scenario; blo
         </div>
       )}
       {subject === "chose" && (
-        <Field label="The learner chose" hint="YES if they picked this option at any point before this block.">
-          <select value={d.optionRef ?? ""} onChange={(e) => setData({ optionRef: e.target.value })} className={SELECT}>
+        <Field
+          label="The learner chose"
+          hint="YES if they picked this option at any point before this block."
+        >
+          <select
+            value={d.optionRef ?? ""}
+            onChange={(e) => setData({ optionRef: e.target.value })}
+            className={SELECT}
+          >
             <option value="">Choose an option…</option>
             {options.map(({ o, n }) => (
               <option key={o.id} value={o.id}>
-                {(n.data.title ?? "Decision").slice(0, 24)}: {o.label.slice(0, 50)}
+                {(n.data.title ?? "Decision").slice(0, 24)}:{" "}
+                {o.label.slice(0, 50)}
               </option>
             ))}
           </select>
@@ -416,16 +807,32 @@ function ConditionFields({ scenario, block, setData }: { scenario: Scenario; blo
 }
 
 /** Decision option: story variables and characters' stress it changes (PRD S07, S09). */
-function MoreEffects({ scenario, option, onChange }: { scenario: Scenario; option: DecisionOption; onChange: (p: Partial<DecisionOption>) => void }) {
+function MoreEffects({
+  scenario,
+  option,
+  onChange,
+}: {
+  scenario: Scenario;
+  option: DecisionOption;
+  onChange: (p: Partial<DecisionOption>) => void;
+}) {
   const agents = useStore((s) => s.agents);
   const vars = scenario.variables ?? [];
   const sets = option.sets ?? [];
-  const n = sets.length + Object.values(option.moods ?? {}).filter(Boolean).length;
+  const n =
+    sets.length + Object.values(option.moods ?? {}).filter(Boolean).length;
   const [open, setOpen] = useState(n > 0);
   return (
     <div>
-      <button onClick={() => setOpen((v) => !v)} className="flex items-center gap-1 text-[12px] font-medium text-muted hover:text-ink">
-        <ChevronDown size={13} className={cn("transition-transform", !open && "-rotate-90")} /> Variables and stress{n ? ` (${n})` : ""}
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1 text-[12px] font-medium text-muted hover:text-ink"
+      >
+        <ChevronDown
+          size={13}
+          className={cn("transition-transform", !open && "-rotate-90")}
+        />{" "}
+        Variables and stress{n ? ` (${n})` : ""}
       </button>
       {open && (
         <div className="mt-2 space-y-2">
@@ -433,7 +840,13 @@ function MoreEffects({ scenario, option, onChange }: { scenario: Scenario; optio
             <div key={i} className="grid grid-cols-[1fr_64px_56px_28px] gap-1">
               <select
                 value={c.key}
-                onChange={(e) => onChange({ sets: sets.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)) })}
+                onChange={(e) =>
+                  onChange({
+                    sets: sets.map((x, j) =>
+                      j === i ? { ...x, key: e.target.value } : x,
+                    ),
+                  })
+                }
                 className="h-8 rounded-lg border border-line bg-surface px-1.5 text-[12px]"
                 aria-label="Variable"
               >
@@ -446,7 +859,15 @@ function MoreEffects({ scenario, option, onChange }: { scenario: Scenario; optio
               </select>
               <select
                 value={c.op}
-                onChange={(e) => onChange({ sets: sets.map((x, j) => (j === i ? { ...x, op: e.target.value as "set" | "add" } : x)) })}
+                onChange={(e) =>
+                  onChange({
+                    sets: sets.map((x, j) =>
+                      j === i
+                        ? { ...x, op: e.target.value as "set" | "add" }
+                        : x,
+                    ),
+                  })
+                }
                 className="h-8 rounded-lg border border-line bg-surface px-1 text-[12px]"
                 aria-label="Set or add"
               >
@@ -456,31 +877,67 @@ function MoreEffects({ scenario, option, onChange }: { scenario: Scenario; optio
               <input
                 type="number"
                 value={c.value}
-                onChange={(e) => onChange({ sets: sets.map((x, j) => (j === i ? { ...x, value: Number(e.target.value) } : x)) })}
+                onChange={(e) =>
+                  onChange({
+                    sets: sets.map((x, j) =>
+                      j === i ? { ...x, value: Number(e.target.value) } : x,
+                    ),
+                  })
+                }
                 className="h-8 rounded-lg border border-line bg-surface text-center font-mono text-[12px]"
                 aria-label="Value"
               />
-              <IconButton label="Remove" onClick={() => onChange({ sets: sets.filter((_, j) => j !== i) })} className="h-8 w-7">
+              <IconButton
+                label="Remove"
+                onClick={() =>
+                  onChange({ sets: sets.filter((_, j) => j !== i) })
+                }
+                className="h-8 w-7"
+              >
                 <X size={13} />
               </IconButton>
             </div>
           ))}
           <button
             disabled={!vars.length}
-            onClick={() => onChange({ sets: [...sets, { key: vars[0]?.key ?? "", op: "set", value: 1 }] })}
+            onClick={() =>
+              onChange({
+                sets: [
+                  ...sets,
+                  { key: vars[0]?.key ?? "", op: "set", value: 1 },
+                ],
+              })
+            }
             className="text-[12px] text-brand hover:underline disabled:text-muted disabled:no-underline"
           >
-            {vars.length ? "+ Change a variable" : "Add variables in the Scoring tab first"}
+            {vars.length
+              ? "+ Change a variable"
+              : "Add variables in the Scoring tab first"}
           </button>
           {scenario.cast.length > 0 && (
             <div className="grid grid-cols-2 gap-1.5 pt-1">
               {scenario.cast.map((c) => (
-                <label key={c.agentId} className="flex items-center justify-between gap-1.5 text-[11.5px] text-muted">
-                  <span className="truncate">{agents.find((a) => a.id === c.agentId)?.name.split(" ")[0] ?? "?"} stress</span>
+                <label
+                  key={c.agentId}
+                  className="flex items-center justify-between gap-1.5 text-[11.5px] text-muted"
+                >
+                  <span className="truncate">
+                    {agents
+                      .find((a) => a.id === c.agentId)
+                      ?.name.split(" ")[0] ?? "?"}{" "}
+                    stress
+                  </span>
                   <input
                     type="number"
                     value={option.moods?.[c.agentId] ?? 0}
-                    onChange={(e) => onChange({ moods: { ...option.moods, [c.agentId]: Number(e.target.value) } })}
+                    onChange={(e) =>
+                      onChange({
+                        moods: {
+                          ...option.moods,
+                          [c.agentId]: Number(e.target.value),
+                        },
+                      })
+                    }
                     className={cn(
                       "h-7 w-14 rounded-md border border-line bg-surface text-center font-mono text-[12px]",
                       (option.moods?.[c.agentId] ?? 0) > 0 && "text-danger",
@@ -517,7 +974,11 @@ function ScenePicture({
       <div className="space-y-2">
         {image && preview && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={image} alt="" className="h-28 w-full rounded-lg object-cover" />
+          <img
+            src={image}
+            alt=""
+            className="h-28 w-full rounded-lg object-cover"
+          />
         )}
         <div className="flex flex-wrap items-center gap-2">
           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[12.5px] hover:bg-subtle">
@@ -531,7 +992,8 @@ function ScenePicture({
                 e.target.value = "";
                 if (!f) return;
                 setError("");
-                if (!f.type.startsWith("image/")) return setError("Please choose an image.");
+                if (!f.type.startsWith("image/"))
+                  return setError("Please choose an image.");
                 try {
                   onChange(await fileToCover(f, 1280));
                 } catch {
@@ -542,7 +1004,10 @@ function ScenePicture({
           </label>
           <MediaPicker kind="image" onPick={onChange} />
           {image && (
-            <button onClick={() => onChange(undefined)} className="text-[12.5px] text-muted hover:text-danger">
+            <button
+              onClick={() => onChange(undefined)}
+              className="text-[12.5px] text-muted hover:text-danger"
+            >
               Remove
             </button>
           )}
@@ -554,14 +1019,37 @@ function ScenePicture({
 }
 
 /** Open question: which competency the answer shows; its level descriptors guide the AI assessor (PRD F07). */
-function CompetencySelect({ scenario, value, onChange }: { scenario: Scenario; value?: string; onChange: (v: string | undefined) => void }) {
+function CompetencySelect({
+  scenario,
+  value,
+  onChange,
+}: {
+  scenario: Scenario;
+  value?: string;
+  onChange: (v: string | undefined) => void;
+}) {
   const competencies = useStore((s) => s.competencies);
-  const mine = competencies.filter((c) => scenario.competencies?.includes(c.id));
-  const others = competencies.filter((c) => !scenario.competencies?.includes(c.id));
+  const mine = competencies.filter((c) =>
+    scenario.competencies?.includes(c.id),
+  );
+  const others = competencies.filter(
+    (c) => !scenario.competencies?.includes(c.id),
+  );
   const cur = competencies.find((c) => c.id === value);
   return (
-    <Field label="Competency" hint={cur ? cur.levels.map((l) => l.label).join(" · ") : "Optional. The assessor then judges against its levels."}>
-      <select value={value ?? ""} onChange={(e) => onChange(e.target.value || undefined)} className={SELECT}>
+    <Field
+      label="Competency"
+      hint={
+        cur
+          ? cur.levels.map((l) => l.label).join(" · ")
+          : "Optional. The assessor then judges against its levels."
+      }
+    >
+      <select
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value || undefined)}
+        className={SELECT}
+      >
         <option value="">None</option>
         {mine.length > 0 && (
           <optgroup label="Trained in this simulation">
@@ -586,17 +1074,48 @@ function CompetencySelect({ scenario, value, onChange }: { scenario: Scenario; v
 
 /** Like Field, but a plain group: for controls that hold several buttons (a <label> would forward stray clicks). */
 /** Coach hints for this block, mildest first (PRD P09). Empty = the Coach writes them from the block. */
-function HintsField({ hints, onChange }: { hints?: string[]; onChange: (h: string[] | undefined) => void }) {
+function HintsField({
+  hints,
+  onChange,
+}: {
+  hints?: string[];
+  onChange: (h: string[] | undefined) => void;
+}) {
   const list = hints ?? [];
-  const set = (i: number, v: string) => onChange(list.map((x, k) => (k === i ? v : x)));
+  const set = (i: number, v: string) =>
+    onChange(list.map((x, k) => (k === i ? v : x)));
   return (
-    <Field label="Coach hints" hint={list.length ? "Learners unlock them one by one; every hint used is counted." : "None written: the Coach gives three generated hints (general, who to ask, specific)."}>
+    <Field
+      label="Coach hints"
+      hint={
+        list.length
+          ? "Learners unlock them one by one; every hint used is counted."
+          : "None written: the Coach gives three generated hints (general, who to ask, specific)."
+      }
+    >
       <div className="space-y-1.5">
         {list.map((h, i) => (
           <div key={i} className="flex items-start gap-1.5">
-            <span className="mt-2 w-4 shrink-0 text-right text-[11px] text-muted">{i + 1}</span>
-            <Textarea rows={2} value={h} onChange={(e) => set(i, e.target.value)} aria-label={`Hint ${i + 1}`} />
-            <IconButton label={`Remove hint ${i + 1}`} onClick={() => onChange(list.filter((_, k) => k !== i).length ? list.filter((_, k) => k !== i) : undefined)} className="text-muted hover:text-danger">
+            <span className="mt-2 w-4 shrink-0 text-right text-[11px] text-muted">
+              {i + 1}
+            </span>
+            <Textarea
+              rows={2}
+              value={h}
+              onChange={(e) => set(i, e.target.value)}
+              aria-label={`Hint ${i + 1}`}
+            />
+            <IconButton
+              label={`Remove hint ${i + 1}`}
+              onClick={() =>
+                onChange(
+                  list.filter((_, k) => k !== i).length
+                    ? list.filter((_, k) => k !== i)
+                    : undefined,
+                )
+              }
+              className="text-muted hover:text-danger"
+            >
               <Trash2 size={14} />
             </IconButton>
           </div>
@@ -611,7 +1130,15 @@ function HintsField({ hints, onChange }: { hints?: string[]; onChange: (h: strin
   );
 }
 
-function Group({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Group({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div role="group" aria-label={label} className="space-y-1.5">
       <span className="block text-[13px] font-medium text-ink-2">{label}</span>

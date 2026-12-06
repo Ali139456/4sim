@@ -4,17 +4,43 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { nanoid } from "nanoid";
-import type { AccessEntry, Agent, ComplianceRecord, Competency, Consent, Factor, GradingConfig, KnowledgeDoc, Lang, ManagedUser, MediaItem, RetentionRules, Run, Scenario, SchoolClass, Session } from "./types";
+import type {
+  AccessEntry,
+  Agent,
+  ComplianceRecord,
+  Competency,
+  Consent,
+  Factor,
+  GradingConfig,
+  KnowledgeDoc,
+  Lang,
+  ManagedUser,
+  MediaItem,
+  OpsRecord,
+  RetentionRules,
+  Run,
+  Scenario,
+  SchoolClass,
+  Session,
+} from "./types";
 import { DEFAULT_GRADING, DEFAULT_RETENTION } from "./types";
 import { versioned } from "./agentVersions";
 import { applyRetention } from "./retention";
-import { applyContentFixes as baseFixes, seedAgents, seedCompetencies, seedFactors, seedKnowledge, seedScenarios } from "./seed";
+import {
+  applyContentFixes as baseFixes,
+  seedAgents,
+  seedCompetencies,
+  seedFactors,
+  seedKnowledge,
+  seedScenarios,
+} from "./seed";
 import { migrateScenario } from "./migrations";
 import { applyVersioning, type ImportPlan } from "./scenarioIo";
 import { setGradingConfig } from "./engine";
 import { setFormatLang } from "./format";
 
-const applyContentFixes = (xs: Scenario[]) => baseFixes(xs).map(migrateScenario);
+const applyContentFixes = (xs: Scenario[]) =>
+  baseFixes(xs).map(migrateScenario);
 
 const now = () => new Date().toISOString();
 
@@ -43,6 +69,10 @@ interface State {
   retentionRanAt?: string;
   /** Who the controller is, for breach notifications (PRD G10). */
   controllerContact: string;
+  /** Site profile, calibration sets, AI evaluations, regression runs, translation samples. */
+  ops: OpsRecord[];
+  saveOps: (r: OpsRecord) => void;
+  deleteOps: (id: string) => void;
 
   saveMedia: (m: MediaItem) => void;
   deleteMedia: (id: string) => void;
@@ -51,7 +81,12 @@ interface State {
   setRetention: (r: Partial<RetentionRules>) => void;
   setControllerContact: (v: string) => void;
   /** Delete what is past its retention period. Returns what was removed. */
-  runRetention: (by: string) => { runs: number; chats: number; traces: number; access: number };
+  runRetention: (by: string) => {
+    runs: number;
+    chats: number;
+    traces: number;
+    access: number;
+  };
 
   setGrading: (g: Partial<GradingConfig>) => void;
   saveUser: (u: ManagedUser) => void;
@@ -61,7 +96,10 @@ interface State {
   setLang: (l: Lang) => void;
 
   createScenario: (partial?: Partial<Scenario>) => Scenario;
-  updateScenario: (id: string, patch: Partial<Scenario> | ((s: Scenario) => Scenario)) => void;
+  updateScenario: (
+    id: string,
+    patch: Partial<Scenario> | ((s: Scenario) => Scenario),
+  ) => void;
   deleteScenario: (id: string) => void;
   duplicateScenario: (id: string) => Scenario | null;
   /** Throw away the edits to a published scenario and go back to the published version. */
@@ -85,8 +123,13 @@ interface State {
   /** Record that someone handled a learner's data. Repeated views within 10 minutes count once. */
   logAccess: (e: Omit<AccessEntry, "id" | "at">) => void;
 
-  createClass: (c: Pick<SchoolClass, "name" | "owner"> & Partial<SchoolClass>) => SchoolClass;
-  updateClass: (id: string, patch: Partial<SchoolClass> | ((c: SchoolClass) => SchoolClass)) => void;
+  createClass: (
+    c: Pick<SchoolClass, "name" | "owner"> & Partial<SchoolClass>,
+  ) => SchoolClass;
+  updateClass: (
+    id: string,
+    patch: Partial<SchoolClass> | ((c: SchoolClass) => SchoolClass),
+  ) => void;
   deleteClass: (id: string) => void;
 
   saveFactor: (f: Factor) => void;
@@ -95,7 +138,25 @@ interface State {
   deleteCompetency: (id: string) => void;
 
   /** Replace everything with data loaded from Supabase. */
-  hydrateFromRemote: (data: Partial<Pick<State, "scenarios" | "agents" | "knowledge" | "runs" | "consents" | "access" | "classes" | "factors" | "competencies" | "media" | "compliance">>) => void;
+  hydrateFromRemote: (
+    data: Partial<
+      Pick<
+        State,
+        | "scenarios"
+        | "agents"
+        | "knowledge"
+        | "runs"
+        | "consents"
+        | "access"
+        | "classes"
+        | "factors"
+        | "competencies"
+        | "media"
+        | "compliance"
+        | "ops"
+      >
+    >,
+  ) => void;
   resetDemo: () => void;
 }
 
@@ -119,17 +180,45 @@ export const useStore = create<State>()(
       compliance: [],
       retention: DEFAULT_RETENTION,
       controllerContact: "",
+      ops: [],
+      saveOps: (r) =>
+        set({
+          ops: get().ops.some((x) => x.id === r.id)
+            ? get().ops.map((x) => (x.id === r.id ? r : x))
+            : [r, ...get().ops],
+        }),
+      deleteOps: (id) => set({ ops: get().ops.filter((x) => x.id !== id) }),
 
-      saveMedia: (m) => set({ media: get().media.some((x) => x.id === m.id) ? get().media.map((x) => (x.id === m.id ? m : x)) : [m, ...get().media] }),
-      deleteMedia: (id) => set({ media: get().media.filter((x) => x.id !== id) }),
-      saveCompliance: (r) => set({ compliance: get().compliance.some((x) => x.id === r.id) ? get().compliance.map((x) => (x.id === r.id ? r : x)) : [r, ...get().compliance] }),
-      deleteCompliance: (id) => set({ compliance: get().compliance.filter((x) => x.id !== id) }),
+      saveMedia: (m) =>
+        set({
+          media: get().media.some((x) => x.id === m.id)
+            ? get().media.map((x) => (x.id === m.id ? m : x))
+            : [m, ...get().media],
+        }),
+      deleteMedia: (id) =>
+        set({ media: get().media.filter((x) => x.id !== id) }),
+      saveCompliance: (r) =>
+        set({
+          compliance: get().compliance.some((x) => x.id === r.id)
+            ? get().compliance.map((x) => (x.id === r.id ? r : x))
+            : [r, ...get().compliance],
+        }),
+      deleteCompliance: (id) =>
+        set({ compliance: get().compliance.filter((x) => x.id !== id) }),
       setRetention: (r) => set({ retention: { ...get().retention, ...r } }),
       setControllerContact: (controllerContact) => set({ controllerContact }),
       runRetention: (by) => {
         const st = get();
-        const out = applyRetention({ runs: st.runs, access: st.access, consents: st.consents }, st.retention);
-        const removed = { runs: st.runs.length - out.runs.length, chats: out.chats, traces: out.traces, access: st.access.length - out.access.length };
+        const out = applyRetention(
+          { runs: st.runs, access: st.access, consents: st.consents },
+          st.retention,
+        );
+        const removed = {
+          runs: st.runs.length - out.runs.length,
+          chats: out.chats,
+          traces: out.traces,
+          access: st.access.length - out.access.length,
+        };
         const log: AccessEntry[] =
           removed.runs || removed.chats || removed.traces || removed.access
             ? [
@@ -144,7 +233,11 @@ export const useStore = create<State>()(
                 },
               ]
             : [];
-        set({ runs: out.runs, access: [...log, ...out.access], retentionRanAt: now() });
+        set({
+          runs: out.runs,
+          access: [...log, ...out.access],
+          retentionRanAt: now(),
+        });
         return removed;
       },
 
@@ -153,7 +246,12 @@ export const useStore = create<State>()(
         setGradingConfig(grading);
         set({ grading });
       },
-      saveUser: (u) => set({ users: get().users.some((x) => x.id === u.id) ? get().users.map((x) => (x.id === u.id ? u : x)) : [...get().users, u] }),
+      saveUser: (u) =>
+        set({
+          users: get().users.some((x) => x.id === u.id)
+            ? get().users.map((x) => (x.id === u.id ? u : x))
+            : [...get().users, u],
+        }),
 
       signIn: (session) => set({ session }),
       signOut: () => set({ session: null }),
@@ -175,7 +273,14 @@ export const useStore = create<State>()(
           status: "draft",
           kpis: { production: 70, quality: 70, safety: 70, morale: 70 },
           cast: [],
-          nodes: [{ id: "s", type: "start", position: { x: 0, y: 120 }, data: { title: "Start" } }],
+          nodes: [
+            {
+              id: "s",
+              type: "start",
+              position: { x: 0, y: 120 },
+              data: { title: "Start" },
+            },
+          ],
           edges: [],
           factors: [],
           createdAt: now(),
@@ -189,11 +294,20 @@ export const useStore = create<State>()(
         set({
           scenarios: get().scenarios.map((s) => {
             if (s.id !== id) return s;
-            const next = typeof patch === "function" ? patch(s) : { ...s, ...patch };
-            return { ...applyVersioning(s, next, typeof patch === "function" ? null : Object.keys(patch)), updatedAt: now() };
+            const next =
+              typeof patch === "function" ? patch(s) : { ...s, ...patch };
+            return {
+              ...applyVersioning(
+                s,
+                next,
+                typeof patch === "function" ? null : Object.keys(patch),
+              ),
+              updatedAt: now(),
+            };
           }),
         }),
-      deleteScenario: (id) => set({ scenarios: get().scenarios.filter((s) => s.id !== id) }),
+      deleteScenario: (id) =>
+        set({ scenarios: get().scenarios.filter((s) => s.id !== id) }),
       duplicateScenario: (id) => {
         const src = get().scenarios.find((s) => s.id === id);
         if (!src) return null;
@@ -213,7 +327,17 @@ export const useStore = create<State>()(
 
       discardDraft: (id) =>
         set({
-          scenarios: get().scenarios.map((s) => (s.id === id && s.live ? { ...s.live, id: s.id, status: "published", live: undefined, updatedAt: now() } : s)),
+          scenarios: get().scenarios.map((s) =>
+            s.id === id && s.live
+              ? {
+                  ...s.live,
+                  id: s.id,
+                  status: "published",
+                  live: undefined,
+                  updatedAt: now(),
+                }
+              : s,
+          ),
         }),
       importScenario: (p) => {
         set({
@@ -244,71 +368,160 @@ export const useStore = create<State>()(
         return a;
       },
       // Persona changes raise the agent's version and keep the old card (PRD A16).
-      updateAgent: (id, patch) => set({ agents: get().agents.map((a) => (a.id === id ? versioned(a, patch, get().session?.name) : a)) }),
+      updateAgent: (id, patch) =>
+        set({
+          agents: get().agents.map((a) =>
+            a.id === id ? versioned(a, patch, get().session?.name) : a,
+          ),
+        }),
       deleteAgent: (id) =>
         set({
           agents: get().agents.filter((a) => a.id !== id),
-          scenarios: get().scenarios.map((s) => ({ ...s, cast: s.cast.filter((c) => c.agentId !== id) })),
+          scenarios: get().scenarios.map((s) => ({
+            ...s,
+            cast: s.cast.filter((c) => c.agentId !== id),
+          })),
         }),
 
       addDoc: (doc) => {
-        const d: KnowledgeDoc = { ...doc, id: `kb-${nanoid(8)}`, createdAt: now() };
+        const d: KnowledgeDoc = {
+          ...doc,
+          id: `kb-${nanoid(8)}`,
+          createdAt: now(),
+        };
         set({ knowledge: [d, ...get().knowledge] });
         return d;
       },
-      updateDoc: (id, patch) => set({ knowledge: get().knowledge.map((d) => (d.id === id ? { ...d, ...patch } : d)) }),
+      updateDoc: (id, patch) =>
+        set({
+          knowledge: get().knowledge.map((d) =>
+            d.id === id ? { ...d, ...patch } : d,
+          ),
+        }),
       deleteDoc: (id) =>
         set({
           knowledge: get().knowledge.filter((d) => d.id !== id),
-          agents: get().agents.map((a) => ({ ...a, knowledgeIds: a.knowledgeIds.filter((k) => k !== id) })),
+          agents: get().agents.map((a) => ({
+            ...a,
+            knowledgeIds: a.knowledgeIds.filter((k) => k !== id),
+          })),
         }),
 
       saveRun: (run) => {
         const exists = get().runs.some((r) => r.id === run.id);
-        set({ runs: exists ? get().runs.map((r) => (r.id === run.id ? run : r)) : [run, ...get().runs] });
+        set({
+          runs: exists
+            ? get().runs.map((r) => (r.id === run.id ? run : r))
+            : [run, ...get().runs],
+        });
       },
-      updateRun: (id, patch) => set({ runs: get().runs.map((r) => (r.id === id ? { ...r, ...patch } : r)) }),
-      deleteRuns: (ids) => set({ runs: get().runs.filter((r) => !ids.includes(r.id)) }),
+      updateRun: (id, patch) =>
+        set({
+          runs: get().runs.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+        }),
+      deleteRuns: (ids) =>
+        set({ runs: get().runs.filter((r) => !ids.includes(r.id)) }),
 
       setConsent: (c) => {
         const id = `cs-${c.email.toLowerCase()}`;
         const old = get().consents.find((x) => x.id === id);
-        const next: Consent = { ...c, id, at: old?.at ?? now(), updatedAt: now() };
-        set({ consents: old ? get().consents.map((x) => (x.id === id ? next : x)) : [...get().consents, next] });
+        const next: Consent = {
+          ...c,
+          id,
+          at: old?.at ?? now(),
+          updatedAt: now(),
+        };
+        set({
+          consents: old
+            ? get().consents.map((x) => (x.id === id ? next : x))
+            : [...get().consents, next],
+        });
       },
       logAccess: (e) => {
         const recent = get().access.find(
-          (x) => x.by === e.by && x.runId === e.runId && x.action === e.action && x.learner === e.learner && Date.now() - Date.parse(x.at) < 600_000,
+          (x) =>
+            x.by === e.by &&
+            x.runId === e.runId &&
+            x.action === e.action &&
+            x.learner === e.learner &&
+            Date.now() - Date.parse(x.at) < 600_000,
         );
         if (recent) return;
-        set({ access: [{ ...e, id: `ax-${nanoid(10)}`, at: now() }, ...get().access].slice(0, 5000) });
+        set({
+          access: [
+            { ...e, id: `ax-${nanoid(10)}`, at: now() },
+            ...get().access,
+          ].slice(0, 5000),
+        });
       },
 
       createClass: (c) => {
-        const cls: SchoolClass = { members: [], assignments: [], ...c, id: `cl-${nanoid(8)}`, createdAt: now(), updatedAt: now() };
+        const cls: SchoolClass = {
+          members: [],
+          assignments: [],
+          ...c,
+          id: `cl-${nanoid(8)}`,
+          createdAt: now(),
+          updatedAt: now(),
+        };
         set({ classes: [cls, ...get().classes] });
         return cls;
       },
       updateClass: (id, patch) =>
         set({
-          classes: get().classes.map((c) => (c.id === id ? { ...(typeof patch === "function" ? patch(c) : { ...c, ...patch }), updatedAt: now() } : c)),
+          classes: get().classes.map((c) =>
+            c.id === id
+              ? {
+                  ...(typeof patch === "function"
+                    ? patch(c)
+                    : { ...c, ...patch }),
+                  updatedAt: now(),
+                }
+              : c,
+          ),
         }),
-      deleteClass: (id) => set({ classes: get().classes.filter((c) => c.id !== id) }),
+      deleteClass: (id) =>
+        set({ classes: get().classes.filter((c) => c.id !== id) }),
 
-      saveFactor: (f) => set({ factors: get().factors.some((x) => x.id === f.id) ? get().factors.map((x) => (x.id === f.id ? f : x)) : [...get().factors, f] }),
-      deleteFactor: (id) => set({ factors: get().factors.filter((x) => x.id !== id) }),
+      saveFactor: (f) =>
+        set({
+          factors: get().factors.some((x) => x.id === f.id)
+            ? get().factors.map((x) => (x.id === f.id ? f : x))
+            : [...get().factors, f],
+        }),
+      deleteFactor: (id) =>
+        set({ factors: get().factors.filter((x) => x.id !== id) }),
       saveCompetency: (c) =>
-        set({ competencies: get().competencies.some((x) => x.id === c.id) ? get().competencies.map((x) => (x.id === c.id ? c : x)) : [...get().competencies, c] }),
-      deleteCompetency: (id) => set({ competencies: get().competencies.filter((x) => x.id !== id) }),
+        set({
+          competencies: get().competencies.some((x) => x.id === c.id)
+            ? get().competencies.map((x) => (x.id === c.id ? c : x))
+            : [...get().competencies, c],
+        }),
+      deleteCompetency: (id) =>
+        set({ competencies: get().competencies.filter((x) => x.id !== id) }),
 
-      hydrateFromRemote: (data) => set((s) => ({ ...s, ...data, ...(data.scenarios ? { scenarios: applyContentFixes(data.scenarios) } : {}) })),
+      hydrateFromRemote: (data) =>
+        set((s) => ({
+          ...s,
+          ...data,
+          ...(data.scenarios
+            ? { scenarios: applyContentFixes(data.scenarios) }
+            : {}),
+        })),
       resetDemo: () =>
-        set({ scenarios: applyContentFixes(seedScenarios), agents: seedAgents, knowledge: seedKnowledge, factors: seedFactors, competencies: seedCompetencies, runs: [] }),
+        set({
+          scenarios: applyContentFixes(seedScenarios),
+          agents: seedAgents,
+          knowledge: seedKnowledge,
+          factors: seedFactors,
+          competencies: seedCompetencies,
+          runs: [],
+        }),
     }),
     {
       name: "4sim-store-v1",
       storage: createJSONStorage(() => localStorage),
-      version: 6,
+      version: 7,
       onRehydrateStorage: () => (state) => {
         setGradingConfig(state?.grading);
         if (state?.lang) setFormatLang(state.lang);
@@ -319,6 +532,7 @@ export const useStore = create<State>()(
         if (!s.users) s.users = [];
         if (!s.media) s.media = [];
         if (!s.compliance) s.compliance = [];
+        if (!s.ops) s.ops = [];
         if (!s.retention) s.retention = DEFAULT_RETENTION;
         if (s.controllerContact == null) s.controllerContact = "";
         if (s.scenarios) s.scenarios = applyContentFixes(s.scenarios);

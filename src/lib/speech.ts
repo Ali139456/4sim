@@ -11,7 +11,9 @@ type Recognition = {
   continuous: boolean;
   start: () => void;
   stop: () => void;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onresult:
+    | ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void)
+    | null;
   onend: (() => void) | null;
   onerror: (() => void) | null;
 };
@@ -19,7 +21,8 @@ type Recognition = {
 function getRecognitionCtor(): (new () => Recognition) | null {
   if (typeof window === "undefined") return null;
   const w = window as unknown as Record<string, unknown>;
-  return (w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null) as (new () => Recognition) | null;
+  return (w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null) as
+    (new () => Recognition) | null;
 }
 
 export function useSpeechInput(lang: Lang, onText: (text: string) => void) {
@@ -67,6 +70,8 @@ export interface SpeechHooks {
   /** A word starts: its position in the text (drives the talking character's lip-sync, PRD M03). */
   onWord?: (charIndex: number, charLength: number) => void;
   onEnd?: () => void;
+  /** Voice tone for the character's emotion (PRD M04). */
+  tone?: { rate: number; pitch: number };
 }
 
 export function speak(text: string, lang: Lang, hooks: SpeechHooks = {}) {
@@ -74,12 +79,19 @@ export function speak(text: string, lang: Lang, hooks: SpeechHooks = {}) {
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = SPEECH_LOCALE[lang];
-  const voice = window.speechSynthesis.getVoices().find((v) => v.lang.startsWith(SPEECH_LOCALE[lang].slice(0, 2)));
+  const voice = window.speechSynthesis
+    .getVoices()
+    .find((v) => v.lang.startsWith(SPEECH_LOCALE[lang].slice(0, 2)));
   if (voice) u.voice = voice;
+  if (hooks.tone) {
+    u.rate = hooks.tone.rate;
+    u.pitch = hooks.tone.pitch;
+  }
   u.onstart = () => hooks.onStart?.();
   u.onboundary = (e) => {
     if (e.name && e.name !== "word") return;
-    const len = e.charLength || (text.slice(e.charIndex).match(/^\S+/)?.[0].length ?? 1);
+    const len =
+      e.charLength || (text.slice(e.charIndex).match(/^\S+/)?.[0].length ?? 1);
     hooks.onWord?.(e.charIndex, len);
   };
   u.onend = () => hooks.onEnd?.();

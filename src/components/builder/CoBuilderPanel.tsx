@@ -1,12 +1,29 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FileText, Mic, MicOff, Paperclip, Send, Sparkles, Square, X } from "lucide-react";
+import {
+  FileText,
+  Mic,
+  MicOff,
+  Paperclip,
+  Send,
+  Sparkles,
+  Square,
+  X,
+} from "lucide-react";
 import { useStore } from "@/lib/store";
 import { authHeader, runCoBuilder } from "@/lib/ai/client";
 import { useSpeechInput } from "@/lib/speech";
 import type { Scenario } from "@/lib/types";
-import { checkDraft, docTitleFrom, guessDocKind, matchCompetency, parseLevelMinutes, spreadCorrect } from "@/lib/cobuild";
+import { factorsInDraft, suggestImprovements } from "@/lib/coverage";
+import {
+  checkDraft,
+  docTitleFrom,
+  guessDocKind,
+  matchCompetency,
+  parseLevelMinutes,
+  spreadCorrect,
+} from "@/lib/cobuild";
 import { Button, IconButton, Typing, cn } from "../ui";
 import { plural } from "@/lib/format";
 
@@ -18,7 +35,13 @@ const SUGGESTIONS = [
   "A new cobot is installed and the experienced operators don't trust it.",
 ];
 
-export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onClose: () => void }) {
+export function CoBuilderPanel({
+  scenario,
+  onClose,
+}: {
+  scenario: Scenario;
+  onClose: () => void;
+}) {
   const agents = useStore((s) => s.agents);
   const lang = useStore((s) => s.lang);
   const createAgent = useStore((s) => s.createAgent);
@@ -55,7 +78,9 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
   const abortRef = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const speech = useSpeechInput(lang, (t) => setInput((v) => (v ? `${v} ${t}` : t)));
+  const speech = useSpeechInput(lang, (t) =>
+    setInput((v) => (v ? `${v} ${t}` : t)),
+  );
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -70,7 +95,14 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
   async function send(text = input) {
     const instruction = text.trim();
     if (!instruction && !doc) return;
-    setMsgs((m) => [...m, { role: "user", text: instruction || `Build a simulation from ${doc?.name}`, meta: doc ? `📎 ${doc.name}` : undefined }]);
+    setMsgs((m) => [
+      ...m,
+      {
+        role: "user",
+        text: instruction || `Build a simulation from ${doc?.name}`,
+        meta: doc ? `📎 ${doc.name}` : undefined,
+      },
+    ]);
     setInput("");
     setBusy(true);
     const ctrl = new AbortController();
@@ -78,7 +110,9 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
     try {
       const res = await runCoBuilder({
         signal: ctrl.signal,
-        instruction: instruction || "Build a training simulation from the attached document.",
+        instruction:
+          instruction ||
+          "Build a training simulation from the attached document.",
         documentText: doc?.text,
         lang,
         agents,
@@ -93,43 +127,109 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
       // Level and length: what the request says, else the educator's choice in Details (T6).
       const asked = parseLevelMinutes(instruction);
       patch.level = asked.level ?? scenario.level ?? patch.level;
-      patch.minutes = asked.minutes ?? (scenario.nodes.length > 1 || scenario.minutes !== 15 ? scenario.minutes : patch.minutes);
+      patch.minutes =
+        asked.minutes ??
+        (scenario.nodes.length > 1 || scenario.minutes !== 15
+          ? scenario.minutes
+          : patch.minutes);
       // Frameworks: keep only known codes and ids; every question gets a competency.
       const compIds = new Set(competencyLib.map((c) => c.id));
-      patch.competencies = (patch.competencies ?? []).filter((id) => compIds.has(id));
-      const pool = competencyLib.filter((c) => patch.competencies!.includes(c.id));
+      patch.competencies = (patch.competencies ?? []).filter((id) =>
+        compIds.has(id),
+      );
+      const pool = competencyLib.filter((c) =>
+        patch.competencies!.includes(c.id),
+      );
       patch.nodes = patch.nodes.map((n) =>
-        n.type === "question" && !(n.data.competencyId && compIds.has(n.data.competencyId))
-          ? { ...n, data: { ...n.data, competencyId: matchCompetency(`${n.data.text ?? ""} ${n.data.rubric ?? ""}`, pool.length ? pool : competencyLib) } }
+        n.type === "question" &&
+        !(n.data.competencyId && compIds.has(n.data.competencyId))
+          ? {
+              ...n,
+              data: {
+                ...n.data,
+                competencyId: matchCompetency(
+                  `${n.data.text ?? ""} ${n.data.rubric ?? ""}`,
+                  pool.length ? pool : competencyLib,
+                ),
+              },
+            }
           : n,
       );
-      for (const n of patch.nodes) if (n.data.competencyId && !patch.competencies.includes(n.data.competencyId)) patch.competencies.push(n.data.competencyId);
+      for (const n of patch.nodes)
+        if (
+          n.data.competencyId &&
+          !patch.competencies.includes(n.data.competencyId)
+        )
+          patch.competencies.push(n.data.competencyId);
       patch.factors = (patch.factors ?? []).map((code) => {
-        const f = factorLib.find((x) => x.code === code || `${x.code} ${x.name}` === code);
+        const f = factorLib.find(
+          (x) => x.code === code || `${x.code} ${x.name}` === code,
+        );
         return f ? `${f.code} ${f.name}` : code;
       });
       patch.testItems = spreadCorrect(patch.testItems ?? []);
       // An attached file becomes a draft knowledge document, linked to the people who'd know it.
       let docNote = "";
       if (doc) {
-        const kd = addDoc({ title: docTitleFrom(doc.name, doc.text), kind: guessDocKind(doc.name, doc.text), content: doc.text, approved: false, status: "draft", learnerVisible: false });
-        const users = res.documentUsers.length ? res.documentUsers : patch.cast.map((c) => c.agentId);
-        patch.cast = patch.cast.map((c) => (users.includes(c.agentId) ? { ...c, knowledgeIds: [...new Set([...(c.knowledgeIds ?? []), kd.id])] } : c));
-        (patch as Partial<Scenario>).documents = [...new Set([...(scenario.documents ?? []), kd.id])];
-        const names = users.map((id) => allAgents.find((a) => a.id === id)?.name).filter(Boolean);
+        const kd = addDoc({
+          title: docTitleFrom(doc.name, doc.text),
+          kind: guessDocKind(doc.name, doc.text),
+          content: doc.text,
+          approved: false,
+          status: "draft",
+          learnerVisible: false,
+        });
+        const users = res.documentUsers.length
+          ? res.documentUsers
+          : patch.cast.map((c) => c.agentId);
+        patch.cast = patch.cast.map((c) =>
+          users.includes(c.agentId)
+            ? {
+                ...c,
+                knowledgeIds: [...new Set([...(c.knowledgeIds ?? []), kd.id])],
+              }
+            : c,
+        );
+        (patch as Partial<Scenario>).documents = [
+          ...new Set([...(scenario.documents ?? []), kd.id]),
+        ];
+        const names = users
+          .map((id) => allAgents.find((a) => a.id === id)?.name)
+          .filter(Boolean);
         docNote = ` I added "${kd.title}" to the knowledge base as a draft (${kd.kind}) and linked it to ${names.join(", ") || "the scenario"}. Approve it in the Knowledge base so the characters can use it.`;
       }
       updateScenario(scenario.id, patch);
-      const issues = checkDraft({ ...scenario, ...patch }, allAgents, doc?.text ?? "");
+      const issues = checkDraft(
+        { ...scenario, ...patch },
+        allAgents,
+        doc?.text ?? "",
+      );
       const verdict = issues.length
         ? ` Before you publish, check: ${issues.slice(0, 6).join(" ")}${issues.length > 6 ? ` (+${issues.length - 6} more)` : ""}`
         : " Ready: every question has a rubric and a competency, everyone in the cast speaks, and there are test items.";
-      const decisions = res.patch.nodes.filter((n) => n.type === "decision").length;
+      const decisions = res.patch.nodes.filter(
+        (n) => n.type === "decision",
+      ).length;
+      // What the draft trains and how to make it better (PRD B10).
+      const merged = { ...scenario, ...patch } as Scenario;
+      const trains = factorsInDraft(merged, factorLib);
+      const ideas = suggestImprovements(merged);
+      const review =
+        (trains.length
+          ? `
+
+This simulation trains: ${trains.map((x) => `${x.factor.code} ${x.factor.name}${x.tagged ? "" : " (found in the text, not tagged yet)"}`).join("; ")}.`
+          : "") +
+        (ideas.length
+          ? `
+
+To improve it: ${ideas.map((x, i) => `${i + 1}. ${x}`).join(" ")}`
+          : "");
       setMsgs((m) => [
         ...m,
         {
           role: "ai",
-          text: res.reply + docNote + verdict,
+          text: res.reply + docNote + verdict + review,
           meta: `Level ${patch.level} · ${patch.minutes} min · ${plural(res.patch.nodes.length, "block")} · ${plural(decisions, "decision")} · ${plural((patch.testItems ?? []).length, "test item")} · ${plural(res.patch.cast.length, "character")}${
             res.newAgents.length ? ` (${res.newAgents.length} new)` : ""
           }${res.mode === "offline" ? " · template mode" : ""} · Undo in the top bar reverts this draft while this tab stays open`,
@@ -147,7 +247,9 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
             : e instanceof Error && !/fetch|network/i.test(e.message)
               ? e.message
               : "I couldn't reach the AI. Check your connection and try again.",
-          meta: cancelled ? undefined : "Nothing was changed. Your request is still in the box below.",
+          meta: cancelled
+            ? undefined
+            : "Nothing was changed. Your request is still in the box below.",
         },
       ]);
       if (!cancelled) setInput(instruction);
@@ -166,12 +268,22 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
     try {
       const body = new FormData();
       body.append("file", f);
-      const res = await fetch("/api/extract", { method: "POST", body, headers: await authHeader() });
+      const res = await fetch("/api/extract", {
+        method: "POST",
+        body,
+        headers: await authHeader(),
+      });
       const out = await res.json();
       if (!res.ok || !out.text) throw new Error(out.error || "unreadable");
       setDoc({ name: f.name, text: String(out.text).slice(0, 60_000) });
     } catch {
-      setMsgs((m) => [...m, { role: "ai", text: "I couldn't read that file. Try a .txt, .md, .pdf or .docx file, or paste the text here." }]);
+      setMsgs((m) => [
+        ...m,
+        {
+          role: "ai",
+          text: "I couldn't read that file. Try a .txt, .md, .pdf or .docx file, or paste the text here.",
+        },
+      ]);
     }
   }
 
@@ -189,7 +301,11 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => confirm("Clear this conversation? The simulation itself is not changed.") && setMsgs((m) => m.slice(0, 1))}
+              onClick={() =>
+                confirm(
+                  "Clear this conversation? The simulation itself is not changed.",
+                ) && setMsgs((m) => m.slice(0, 1))
+              }
             >
               Clear chat
             </Button>
@@ -202,15 +318,32 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
 
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
         {msgs.map((m, i) => (
-          <div key={i} className={cn("animate-rise flex", m.role === "user" && "justify-end")}>
+          <div
+            key={i}
+            className={cn(
+              "animate-rise flex",
+              m.role === "user" && "justify-end",
+            )}
+          >
             <div
               className={cn(
-                "max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed",
-                m.role === "user" ? "rounded-br-md bg-brand text-white" : "rounded-bl-md bg-subtle text-ink",
+                "max-w-[88%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed",
+                m.role === "user"
+                  ? "rounded-br-md bg-brand text-white"
+                  : "rounded-bl-md bg-subtle text-ink",
               )}
             >
               {m.text}
-              {m.meta && <div className={cn("mt-1.5 text-[11.5px]", m.role === "user" ? "text-white/60" : "text-ai")}>{m.meta}</div>}
+              {m.meta && (
+                <div
+                  className={cn(
+                    "mt-1.5 text-[11.5px]",
+                    m.role === "user" ? "text-white/60" : "text-ai",
+                  )}
+                >
+                  {m.meta}
+                </div>
+              )}
             </div>
           </div>
         ))}
@@ -219,13 +352,24 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
             <div className="flex items-center gap-2">
               <Typing />
               <span className="flex-1">
-                {elapsed < 8 ? "Reading your request…" : elapsed < 25 ? "Writing the characters and their hidden knowledge…" : elapsed < 50 ? "Building blocks, decisions and links…" : elapsed < 90 ? "Checking and repairing the draft…" : "Still working: the AI is busy, trying again…"}
+                {elapsed < 8
+                  ? "Reading your request…"
+                  : elapsed < 25
+                    ? "Writing the characters and their hidden knowledge…"
+                    : elapsed < 50
+                      ? "Building blocks, decisions and links…"
+                      : elapsed < 90
+                        ? "Checking and repairing the draft…"
+                        : "Still working: the AI is busy, trying again…"}
               </span>
               <span className="font-mono text-[12px]">{elapsed}s</span>
             </div>
             <div className="mt-2 flex items-center justify-between text-[11.5px] text-ai/80">
               <span>Usually 30–60 seconds.</span>
-              <button onClick={() => abortRef.current?.abort()} className="inline-flex items-center gap-1 rounded-md border border-ai/30 px-2 py-0.5 font-medium hover:bg-surface">
+              <button
+                onClick={() => abortRef.current?.abort()}
+                className="inline-flex items-center gap-1 rounded-md border border-ai/30 px-2 py-0.5 font-medium hover:bg-surface"
+              >
                 <Square size={10} /> Cancel
               </button>
             </div>
@@ -234,7 +378,11 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
         {msgs.length === 1 && scenario.nodes.length <= 1 && (
           <div className="space-y-2 pt-1">
             {SUGGESTIONS.map((s) => (
-              <button key={s} onClick={() => send(s)} className="w-full rounded-xl border border-line p-3 text-left text-[13px] text-ink-2 hover:border-ai/50 hover:bg-ai-soft/50">
+              <button
+                key={s}
+                onClick={() => send(s)}
+                className="w-full rounded-xl border border-line p-3 text-left text-[13px] text-ink-2 hover:border-ai/50 hover:bg-ai-soft/50"
+              >
                 {s}
               </button>
             ))}
@@ -264,26 +412,48 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
               }
             }}
             rows={3}
-            placeholder={speech.listening ? "Listening…" : "Describe a situation or ask for a change…"}
+            placeholder={
+              speech.listening
+                ? "Listening…"
+                : "Describe a situation or ask for a change…"
+            }
             className="block w-full resize-none rounded-t-xl bg-transparent px-3 pt-2.5 text-[13.5px] focus:outline-none"
           />
           <div className="flex items-center justify-between px-2 pb-2">
             <div className="flex items-center">
-              <input ref={fileRef} type="file" accept=".txt,.md,.csv,.json,text/*,.pdf,.docx" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
-              <IconButton label="Attach document" onClick={() => fileRef.current?.click()}>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".txt,.md,.csv,.json,text/*,.pdf,.docx"
+                hidden
+                onChange={(e) =>
+                  e.target.files?.[0] && onFile(e.target.files[0])
+                }
+              />
+              <IconButton
+                label="Attach document"
+                onClick={() => fileRef.current?.click()}
+              >
                 <Paperclip size={16} />
               </IconButton>
               {speech.supported && (
                 <IconButton
                   label={speech.listening ? "Stop listening" : "Speak"}
                   onClick={speech.listening ? speech.stop : speech.start}
-                  className={speech.listening ? "bg-danger-soft text-danger" : ""}
+                  className={
+                    speech.listening ? "bg-danger-soft text-danger" : ""
+                  }
                 >
                   {speech.listening ? <MicOff size={16} /> : <Mic size={16} />}
                 </IconButton>
               )}
             </div>
-            <Button size="sm" variant="ai" disabled={busy || (!input.trim() && !doc)} onClick={() => send()}>
+            <Button
+              size="sm"
+              variant="ai"
+              disabled={busy || (!input.trim() && !doc)}
+              onClick={() => send()}
+            >
               <Send size={14} /> Build
             </Button>
           </div>

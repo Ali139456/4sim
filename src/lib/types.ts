@@ -67,7 +67,8 @@ export interface AgentTest {
 }
 
 /** A learner or trainer flagged an AI line as a problem (PRD A13-A15). */
-export type FlagReason = "wrong" | "character" | "unsafe" | "inappropriate" | "other";
+export type FlagReason =
+  "wrong" | "character" | "unsafe" | "inappropriate" | "other";
 export interface RunFlag {
   /** Index of the flagged event in `events`. */
   event: number;
@@ -116,7 +117,12 @@ export interface DecisionOption {
   r?: number;
   /** Change characters' stress (agentId -> delta; + = more stressed) (PRD S09). */
   moods?: Record<string, number>;
+  /** Kind of human error this option stands for, shown in the debrief (PRD S35). */
+  errorType?: ErrorType;
 }
+
+/** Error types used to tag wrong options (PRD S35): skill-based slip, wrong decision, missed cue, rule broken. */
+export type ErrorType = "skill" | "decision" | "perceptual" | "violation";
 
 /** A named number the author tracks through the story, e.g. "trust_jari" or "reported_incident" (0/1). */
 export interface ScenarioVar {
@@ -158,8 +164,15 @@ export interface BlockData {
   needsCheck?: string;
   /** An expert confirmed the facts in this block. */
   checkedBy?: { by: string; at: string };
+  /** Agent lines: how the character feels here; changes the portrait and the voice (PRD M04). Missing = from stress. */
+  emotion?: Emotion;
+  /** Narration and scene blocks: an audio clip with its caption (PRD M07). */
+  audio?: string;
+  audioCaption?: string;
   [key: string]: unknown;
 }
+
+export type Emotion = "neutral" | "stressed" | "angry" | "tired" | "relieved";
 
 export interface Block {
   id: string;
@@ -201,8 +214,10 @@ export interface Competency {
 }
 
 export type ScenarioStatus = "draft" | "published";
-export type Category = "Safety" | "Quality" | "Lean" | "Human factors" | "Ergonomics";
-export type Art = "line" | "warehouse" | "cobot" | "mezzanine" | "lab" | "packing";
+export type Category =
+  "Safety" | "Quality" | "Lean" | "Human factors" | "Ergonomics";
+export type Art =
+  "line" | "warehouse" | "cobot" | "mezzanine" | "lab" | "packing";
 
 /** When a story event fires (PRD S11). */
 export interface EventTrigger {
@@ -231,6 +246,50 @@ export interface StoryEvent {
   insertBlockId?: string;
   /** Can fire again later (default: once per run). */
   repeat?: boolean;
+  /** An audio clip played when the event fires, with its caption (PRD M07). */
+  audio?: string;
+  audioCaption?: string;
+  /** Adds a point to the data panel (PRD M08): one value per series. */
+  data?: { label: string; values: number[] };
+  /** Only fires at these levels (PRD S12: an extra factor at higher levels). Missing = every level. */
+  levels?: (1 | 2 | 3)[];
+}
+
+/** Difficulty settings of one level (PRD S12, A42). */
+export interface LevelSetting {
+  level: 1 | 2 | 3;
+  /** Minutes; the run ends at the next decision once time is up. Missing = no limit. */
+  timeLimit?: number;
+  /** How much the Coach helps: three hints, the first hint only, or none (PRD A42). */
+  hints: HintMode;
+  /** "Support removed": no Coach, no Advisor, no case documents hints (PRD AD04). */
+  supportRemoved?: boolean;
+}
+export type HintMode = "full" | "partial" | "none";
+
+/** Rule-based adaptation the educator can edit (PRD AD02, AD03). */
+export interface AdaptRule {
+  id: string;
+  when: "safety_breach" | "kpi_below" | "hints_used" | "good_streak" | "slow";
+  kpi?: KpiKey;
+  value?: number;
+  then: "more_support" | "less_support" | "fire_event";
+  eventId?: string;
+}
+
+/** A chart the learner sees during play, from an uploaded CSV; events can add points (PRD M08). */
+export interface DataPanel {
+  title: string;
+  chart: "line" | "bar";
+  labels: string[];
+  series: { name: string; values: number[] }[];
+}
+
+/** An in-world AI Advisor whose advice is sometimes wrong (PRD A44). */
+export interface AdvisorSetting {
+  name: string;
+  /** Share of decisions where the advice is wrong, 0-100. */
+  wrongRate: number;
 }
 
 /** An observable behaviour, checked against what the learner did (PRD AS04). */
@@ -272,7 +331,13 @@ export interface Scenario {
   /** Multiple-choice knowledge test, asked before and after the simulation (PRD R10). */
   testItems?: TestItem[];
   /** Which research questionnaires to ask. Missing = defaults (see lib/surveys). */
-  research?: { pre?: boolean; post?: boolean; sus?: boolean; tlx?: boolean; motivation?: boolean };
+  research?: {
+    pre?: boolean;
+    post?: boolean;
+    sus?: boolean;
+    tlx?: boolean;
+    motivation?: boolean;
+  };
   /** Narration pace: learner-controlled ("Continue" on long blocks, default) or auto (reading-time pause). */
   pacing?: "learner" | "auto";
   /** Extra knowledge documents linked to the whole scenario (besides the cast's). */
@@ -289,6 +354,14 @@ export interface Scenario {
   hintsAllowed?: boolean;
   /** Agent versions this simulation was published (and tested) with (PRD A16). */
   agentVersions?: Record<string, number>;
+  /** Levels 1-3 with their difficulty levers (PRD S12). Missing = one level as authored. */
+  levels?: LevelSetting[];
+  /** Adaptation rules applied during play (PRD AD02, AD03). */
+  adaptRules?: AdaptRule[];
+  /** Data panel shown during play (PRD M08). */
+  dataPanel?: DataPanel;
+  /** In-world AI Advisor (PRD A44). */
+  advisor?: AdvisorSetting;
   /** Content version: raised when a published scenario is edited; runs keep the version they played. */
   version?: number;
   /** While a new version of a published scenario is edited: the published copy learners still play. */
@@ -336,8 +409,23 @@ export interface KnowledgeDoc {
   createdAt: string;
 }
 
-export type KnowledgeKind = "SOP" | "Standard" | "Incident report" | "Manual" | "Note" | "Case file" | "Data / records";
-export const KNOWLEDGE_KINDS: KnowledgeKind[] = ["SOP", "Standard", "Incident report", "Manual", "Note", "Case file", "Data / records"];
+export type KnowledgeKind =
+  | "SOP"
+  | "Standard"
+  | "Incident report"
+  | "Manual"
+  | "Note"
+  | "Case file"
+  | "Data / records";
+export const KNOWLEDGE_KINDS: KnowledgeKind[] = [
+  "SOP",
+  "Standard",
+  "Incident report",
+  "Manual",
+  "Note",
+  "Case file",
+  "Data / records",
+];
 
 /** A passage from a knowledge document that a character's reply is based on. */
 export interface SourceRef {
@@ -376,7 +464,17 @@ export interface AiTrace {
 }
 
 export type RunEvent =
-  | { kind: "narration"; blockId: string; text: string; at: string; scene?: string; image?: string; video?: string }
+  | {
+      kind: "narration";
+      blockId: string;
+      text: string;
+      at: string;
+      scene?: string;
+      image?: string;
+      video?: string;
+      audio?: string;
+      caption?: string;
+    }
   | {
       kind: "agent";
       blockId?: string;
@@ -399,6 +497,8 @@ export type RunEvent =
       label: string;
       effects: KpiDelta;
       safetyCritical?: boolean;
+      /** Team mode: who made the call (PRD P16). */
+      by?: string;
       at: string;
     }
   | { kind: "system"; text: string; at: string }
@@ -409,11 +509,44 @@ export type RunEvent =
   /** The learner asked the Coach for a hint (PRD P09). */
   | { kind: "hint"; blockId: string; level: number; text: string; at: string }
   /** A story event fired (PRD S11). */
-  | { kind: "event"; eventId: string; title: string; text?: string; effects?: KpiDelta; at: string }
+  | {
+      kind: "event";
+      eventId: string;
+      title: string;
+      text?: string;
+      effects?: KpiDelta;
+      audio?: string;
+      caption?: string;
+      at: string;
+    }
   /** The learner typed what they would do; it was matched to an option (PRD A25). */
-  | { kind: "intent"; blockId: string; text: string; optionId: string | null; confidence: number; confirmed: boolean; at: string }
+  | {
+      kind: "intent";
+      blockId: string;
+      text: string;
+      optionId: string | null;
+      confidence: number;
+      confirmed: boolean;
+      at: string;
+    }
+  /** The AI Advisor recommended an option; `right` says whether the advice was good (PRD A44). */
+  | {
+      kind: "advice";
+      blockId: string;
+      optionId: string;
+      label: string;
+      right: boolean;
+      at: string;
+    }
+  /** Support changed during the run (PRD AD02). */
+  | { kind: "adapt"; rule: string; support: HintMode; at: string }
   /** The order the options of a test were shown in (per learner shuffle). */
-  | { kind: "test_order"; phase: "pre" | "post"; order: number[][]; at: string };
+  | {
+      kind: "test_order";
+      phase: "pre" | "post";
+      order: number[][];
+      at: string;
+    };
 
 export interface Run {
   id: string;
@@ -439,21 +572,55 @@ export interface Run {
   /** Reflection answers given after the last block. */
   reflection?: { prompt: string; text: string; at: string }[];
   /** Retention check: the test items again some days after the run (T16). */
-  retention?: { answers: number[]; score: number; at: string; daysAfter: number };
+  retention?: {
+    answers: number[];
+    score: number;
+    at: string;
+    daysAfter: number;
+  };
   /** Agent persona versions used in this run (PRD A16). */
   agentVersions?: Record<string, number>;
   /** The scenario version this run played. */
   scenarioVersion?: number;
   /** Language the learner played in. */
   lang?: Lang;
+  /** Level played (PRD S12). */
+  level?: 1 | 2 | 3;
+  /** A retention run 7-14 days after the last one, with support removed (PRD AD04). */
+  mode?: "retention";
+  /** Team mode: the learners playing together at one screen (PRD P16). */
+  team?: string[];
+  /** Supervisor transfer survey, only with the learner's consent (PRD AS10). */
+  transfer?: TransferSurvey;
+  /** Supervisor corrections of character replies (PRD A13), keyed by event index. */
+  corrections?: Record<
+    string,
+    { text: string; by: string; at: string; docId?: string }
+  >;
   /** Trainer review trail (who approved, when, and any score change with its reason). */
   approvedBy?: string;
   approvedAt?: string;
-  scoreChange?: { from: number; to: number; reason: string; by: string; at: string };
+  scoreChange?: {
+    from: number;
+    to: number;
+    reason: string;
+    by: string;
+    at: string;
+  };
   trainerNote?: string;
   /** Trainer's marking: keyed by the event's index in `events`. */
   assessment?: {
-    answers?: Record<string, { rating?: Rating; comment?: string; /** Required when the trainer's mark differs from the AI's. */ reason?: string; /** The trainer accepted the AI's mark as is (its numeric score is kept). */ acceptedAi?: boolean; by?: string; at?: string }>;
+    answers?: Record<
+      string,
+      {
+        rating?: Rating;
+        comment?: string;
+        /** Required when the trainer's mark differs from the AI's. */ reason?: string;
+        /** The trainer accepted the AI's mark as is (its numeric score is kept). */ acceptedAi?: boolean;
+        by?: string;
+        at?: string;
+      }
+    >;
     decisions?: Record<string, string>;
     grade?: Grade;
     /** AI assessor's suggestion per open answer (same keys as `answers`). The trainer's rating wins. */
@@ -465,9 +632,23 @@ export interface Run {
   audit?: { at: string; by: string; action: string }[];
 }
 
+export interface TransferSurvey {
+  consentAt: string;
+  supervisor: string;
+  requestedAt: string;
+  /** 1-5 per question, filled in by the supervisor. */
+  answers?: number[];
+  comment?: string;
+  by?: string;
+  at?: string;
+}
+
 export interface AiMark {
   rating: Rating;
   score: number;
+  /** Second, independent marking of the same answer (PRD E05). Flagged when the two differ by more than 20 points. */
+  second?: number;
+  disagree?: boolean;
   evidence: string;
   rationale: string;
   confidence: "low" | "medium" | "high";
@@ -485,7 +666,12 @@ export interface GradingConfig {
   /** Default pass mark when an assignment doesn't set one. */
   passMark: number;
 }
-export const DEFAULT_GRADING: GradingConfig = { developing: 50, competent: 70, strong: 85, passMark: 70 };
+export const DEFAULT_GRADING: GradingConfig = {
+  developing: 50,
+  competent: 70,
+  strong: 85,
+  passMark: 70,
+};
 
 /** Version of the consent and privacy notice. Raise it when the notice changes: everyone is asked again. */
 export const CONSENT_VERSION = 1;
@@ -500,8 +686,17 @@ export interface Consent {
   service: boolean;
   /** Allows pseudonymised results to be used for research (optional, can be withdrawn). */
   research: boolean;
+  /** Learner profile used to suggest a start level (PRD AD01). */
+  profile?: LearnerProfile;
   at: string;
   updatedAt: string;
+}
+
+export interface LearnerProfile {
+  experience: "new" | "some" | "experienced";
+  /** Years in the job. */
+  years?: number;
+  jobRole?: string;
 }
 
 /** Who looked at or handled a learner's data (PRD G09, AM03). */
@@ -511,7 +706,18 @@ export interface AccessEntry {
   runId?: string;
   by: string;
   role: Role;
-  action: "viewed" | "assessed" | "approved" | "exported" | "deleted" | "consent" | "override" | "reopened" | "user" | "imported" | "retention";
+  action:
+    | "viewed"
+    | "assessed"
+    | "approved"
+    | "exported"
+    | "deleted"
+    | "consent"
+    | "override"
+    | "reopened"
+    | "user"
+    | "imported"
+    | "retention";
   detail?: string;
   at: string;
 }
@@ -593,7 +799,14 @@ export interface RetentionRules {
   /** Unfinished runs nobody touched. */
   abandoned: number;
 }
-export const DEFAULT_RETENTION: RetentionRules = { runs: 730, researchRuns: 1825, chat: 365, traces: 183, access: 730, abandoned: 90 };
+export const DEFAULT_RETENTION: RetentionRules = {
+  runs: 730,
+  researchRuns: 1825,
+  chat: 365,
+  traces: 183,
+  access: 730,
+  abandoned: 90,
+};
 
 /** Records of processing, DPIA register and breach log (PRD G09, G10). */
 export interface ProcessingRecord {
@@ -639,3 +852,91 @@ export interface BreachEntry {
   updatedAt: string;
 }
 export type ComplianceRecord = ProcessingRecord | DpiaEntry | BreachEntry;
+
+/**
+ * Organisation-level quality records (PRD AM04, AS06, Q03, Q08, L06), kept as one record kind ("ops").
+ */
+export interface SiteProfile {
+  id: "site-profile";
+  type: "site";
+  name: string;
+  sector: string;
+  size: "1-49" | "50-249" | "250-999" | "1000+" | "";
+  digitalMaturity: 1 | 2 | 3 | 4 | 5;
+  existingTraining: string;
+  sponsor: boolean;
+  /** AI marks count towards grades only after a passed calibration (PRD AS06). */
+  requireCalibration?: boolean;
+  updatedAt: string;
+}
+export interface CalibrationItem {
+  question: string;
+  rubric: string;
+  answer: string;
+  /** Expert score 0-100. */
+  expert: number;
+  /** Assessor score 0-100, once run. */
+  ai?: number;
+}
+export interface CalibrationSet {
+  id: string;
+  type: "calibration";
+  title: string;
+  items: CalibrationItem[];
+  ranAt?: string;
+  /** Share of items within 20 points of the expert, 0-1. */
+  agreement?: number;
+  /** Mean absolute difference in points. */
+  mae?: number;
+  by: string;
+  updatedAt: string;
+}
+export interface Evaluation {
+  id: string;
+  type: "evaluation";
+  runId: string;
+  event: number;
+  agentId: string;
+  reply: string;
+  /** 1-5 each (PRD Q03). */
+  scores: { accuracy: number; role: number; rules: number; pedagogy: number };
+  note?: string;
+  by: string;
+  ai: boolean;
+  at: string;
+  updatedAt: string;
+}
+export interface RegressionRun {
+  id: string;
+  type: "regression";
+  agentId: string;
+  agentVersion: number;
+  /** What changed: persona, knowledge, model. */
+  reason: string;
+  fingerprint: string;
+  results: {
+    testId: string;
+    prompt: string;
+    reply: string;
+    pass: boolean | null;
+    note?: string;
+  }[];
+  at: string;
+  updatedAt: string;
+}
+export interface TranslationSample {
+  id: string;
+  type: "translation";
+  scenarioId: string;
+  lang: Lang;
+  items: { source: string; text: string; ok?: boolean }[];
+  by: string;
+  updatedAt: string;
+}
+export type OpsRecord =
+  SiteProfile | CalibrationSet | Evaluation | RegressionRun | TranslationSample;
+
+/** Summative use of AI marks waits for a passed calibration (PRD AS06). */
+export const CALIBRATION_TARGET = 0.8;
+/** Translation accuracy target (PRD L06). */
+export const TRANSLATION_TARGET = 0.9;
