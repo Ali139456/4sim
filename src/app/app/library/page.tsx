@@ -43,6 +43,7 @@ import {
 } from "@/components/ui";
 import { Cover } from "@/components/Cover";
 import { plural } from "@/lib/format";
+import { confirmDialog } from "@/components/Dialogs";
 
 const CATS: (Category | "All")[] = [
   "All",
@@ -332,11 +333,17 @@ function Library() {
                 />
                 <div className="absolute inset-0 bg-black/15" />
                 <div className="absolute top-3 left-3 flex gap-1.5">
-                  <Badge className="bg-black/55 text-white backdrop-blur">
-                    {s.category}
-                  </Badge>
+                  <Badge tone="overlay">{s.category}</Badge>
                   {staff && (
-                    <Badge tone={s.status === "published" ? "ok" : "warn"}>
+                    <Badge tone="overlay">
+                      <span
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full",
+                          s.status === "published"
+                            ? "bg-emerald-400"
+                            : "bg-amber-400",
+                        )}
+                      />
                       {s.status === "published" ? t("published") : t("draft")}
                     </Badge>
                   )}
@@ -391,9 +398,14 @@ function Library() {
                         </IconButton>
                         <IconButton
                           label="Delete"
-                          onClick={() =>
-                            confirm(`Delete "${s.title}"?`) &&
-                            deleteScenario(s.id)
+                          onClick={async () =>
+                            (await confirmDialog({
+                              title: `Delete "${s.title}"?`,
+                              message:
+                                "The simulation and its drafts are removed. Results already played are kept.",
+                              tone: "danger",
+                              confirmLabel: "Delete",
+                            })) && deleteScenario(s.id)
                           }
                           className="hover:text-danger"
                         >

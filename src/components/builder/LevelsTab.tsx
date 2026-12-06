@@ -24,6 +24,7 @@ import {
 } from "@/lib/types";
 import { Button, Card, Field, IconButton, Input, Select } from "../ui";
 import { DataChart } from "../play/DataChart";
+import { alertDialog } from "@/components/Dialogs";
 
 const HINT_LABEL: Record<HintMode, string> = {
   full: "Full: up to 3 hints",
@@ -391,9 +392,12 @@ export function LevelsTab({ scenario }: { scenario: Scenario }) {
                   f.name.replace(/\.\w+$/, ""),
                 );
                 if (!panel)
-                  return alert(
-                    "No numbers found. The first row needs column names, the first column labels, the others numbers.",
-                  );
+                  return void alertDialog({
+                    title: "No numbers found",
+                    message:
+                      "The first row needs column names, the first column labels, the others numbers.",
+                    tone: "warn",
+                  });
                 updateScenario(scenario.id, { dataPanel: panel });
                 e.target.value = "";
               }}

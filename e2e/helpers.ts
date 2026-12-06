@@ -11,7 +11,7 @@ type Role = "educator" | "learner" | "researcher" | "admin";
 export async function signIn(page: Page, role: Role) {
   await page.goto("/");
   const signOut = page.getByRole("button", { name: "Sign out" });
-  if (await signOut.isVisible().catch(() => false)) await signOut.click();
+  if (await signOut.isVisible().catch(() => false)) await confirmSignOut(page);
   await page.getByText(`${role}@4sim.demo`).click();
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL(/\/app/);
@@ -29,8 +29,16 @@ export async function acceptConsent(page: Page, research = true) {
 }
 
 export async function signOut(page: Page) {
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await confirmSignOut(page);
   await page.waitForURL((u) => !u.pathname.startsWith("/app"));
+}
+
+/** Click Sign out and confirm it in the app's own dialog. */
+async function confirmSignOut(page: Page) {
+  await page.getByRole("button", { name: "Sign out" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Sign out?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Sign out" }).click();
 }
 
 /** Educator: import the 8D fixture through the library and publish it. */
@@ -41,11 +49,10 @@ export async function importAndPublish(page: Page) {
   await page.getByRole("button", { name: "Import as draft" }).click();
   await page.waitForURL(new RegExp(`/app/builder/${SCENARIO_ID}`));
   // The fixture's characters have no Test Bench results yet, so publishing asks to go ahead anyway (PRD A32).
-  page.once("dialog", (d) => {
-    expect(d.message()).toContain("Test Bench target");
-    d.accept();
-  });
   await page.getByRole("button", { name: "Publish", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "Publish anyway?" });
+  await expect(confirm).toContainText("Test Bench target");
+  await confirm.getByRole("button", { name: "Publish anyway" }).click();
   await expect(page.getByText(/Published · v1/)).toBeVisible();
 }
 

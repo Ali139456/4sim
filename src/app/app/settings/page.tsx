@@ -25,6 +25,7 @@ import { useSyncStatus } from "@/lib/supabase/sync";
 import { Button, PageHeader, cn } from "@/components/ui";
 import { DEFAULT_GRADING, type GradingConfig } from "@/lib/types";
 import { SiteProfileCard } from "@/components/admin/SiteProfileCard";
+import { confirmDialog } from "@/components/Dialogs";
 
 /** A settings section: coloured icon tile, title and description, then the content. */
 function Section({
@@ -112,7 +113,7 @@ export default function SettingsPage() {
           title="Language"
           text="Interface language, AI character language and voice input/output."
         >
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
             {LANGS.map((l) => {
               const on = lang === l.code;
               return (
@@ -332,10 +333,14 @@ export default function SettingsPage() {
               </div>
               <Button
                 variant="danger"
-                onClick={() =>
-                  confirm(
-                    "Reset ALL simulations, agents, documents and results to the demo content? Everything created since will be deleted. This cannot be undone.",
-                  ) && resetDemo()
+                onClick={async () =>
+                  (await confirmDialog({
+                    title: "Reset everything to the demo content?",
+                    message:
+                      "All simulations, characters, documents and results created since will be deleted. This cannot be undone.",
+                    tone: "danger",
+                    confirmLabel: "Reset everything",
+                  })) && resetDemo()
                 }
               >
                 <RotateCcw size={15} /> Reset demo data

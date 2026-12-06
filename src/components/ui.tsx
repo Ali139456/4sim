@@ -2,7 +2,13 @@
 
 import clsx from "clsx";
 import { useState } from "react";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import type {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from "react";
 import type { Agent, KpiKey } from "@/lib/types";
 
 export const cn = clsx;
@@ -10,7 +16,8 @@ export const cn = clsx;
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "ai";
 const variants: Record<Variant, string> = {
   primary: "btn-primary text-white",
-  secondary: "btn-secondary bg-surface text-ink border border-line shadow-sm hover:bg-subtle",
+  secondary:
+    "btn-secondary bg-surface text-ink border border-line shadow-sm hover:bg-subtle",
   ghost: "text-ink-2 hover:bg-subtle",
   danger: "bg-danger text-white hover:opacity-90",
   ai: "btn-ai text-white",
@@ -22,7 +29,10 @@ export function Button({
   className,
   children,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md" | "lg" }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: Variant;
+  size?: "sm" | "md" | "lg";
+}) {
   return (
     <button
       className={cn(
@@ -61,8 +71,23 @@ export function IconButton({
   );
 }
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("card-shadow rounded-xl border border-line bg-surface", className)}>{children}</div>;
+export function Card({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "card-shadow rounded-xl border border-line bg-surface",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function Badge({
@@ -70,7 +95,7 @@ export function Badge({
   className,
   children,
 }: {
-  tone?: "neutral" | "brand" | "ai" | "warn" | "danger" | "ok";
+  tone?: "neutral" | "brand" | "ai" | "warn" | "danger" | "ok" | "overlay";
   className?: string;
   children: ReactNode;
 }) {
@@ -81,15 +106,26 @@ export function Badge({
     warn: "bg-warn-soft text-warn",
     danger: "bg-danger-soft text-danger",
     ok: "bg-ok-soft text-ok",
+    // On top of a picture: readable whatever the picture or theme.
+    overlay: "bg-black/55 text-white backdrop-blur",
   };
   return (
-    <span className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-medium", tones[tone], className)}>
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-medium",
+        tones[tone],
+        className,
+      )}
+    >
       {children}
     </span>
   );
 }
 
-export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({
+  className,
+  ...rest
+}: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       className={cn(
@@ -101,15 +137,28 @@ export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputEleme
   );
 }
 
-export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+export function Select({
+  className,
+  children,
+  ...rest
+}: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cn("h-10 w-full rounded-lg border border-line bg-surface px-2.5 text-sm text-ink focus:border-brand focus:outline-none", className)} {...rest}>
+    <select
+      className={cn(
+        "h-10 w-full rounded-lg border border-line bg-surface px-2.5 text-sm text-ink focus:border-brand focus:outline-none",
+        className,
+      )}
+      {...rest}
+    >
       {children}
     </select>
   );
 }
 
-export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea({
+  className,
+  ...rest
+}: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea
       className={cn(
@@ -121,7 +170,15 @@ export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
   );
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+}) {
   return (
     <label className="block space-y-1.5">
       <span className="text-[13px] font-medium text-ink-2">{label}</span>
@@ -139,10 +196,15 @@ const AVATAR_LOOK: Record<string, string> = {
   "ag-anna": "hair=straightBun&facialHairProbability=0",
   "ag-pekka": "hair=balding&facialHair=walrus&facialHairProbability=100",
   "ag-sofia": "hair=long&facialHairProbability=0",
-  "ag-nikola": "hair=buzzcut&facialHair=beardMustache&facialHairProbability=100",
+  "ag-nikola":
+    "hair=buzzcut&facialHair=beardMustache&facialHairProbability=100",
 };
 
-type AvatarAgent = Pick<Agent, "name" | "color"> & { id?: string; title?: string; photo?: string };
+type AvatarAgent = Pick<Agent, "name" | "color"> & {
+  id?: string;
+  title?: string;
+  photo?: string;
+};
 
 /** Uploaded photo first, otherwise an illustrated avatar (DiceBear "Personas", CC BY 4.0 / free to use). */
 export function avatarSrc(agent: AvatarAgent) {
@@ -153,9 +215,21 @@ export function avatarSrc(agent: AvatarAgent) {
   return `https://api.dicebear.com/9.x/personas/svg?seed=${seed}&backgroundColor=${bg}&eyes=open&mouth=smile,lips${look ? `&${look}` : ""}`;
 }
 
-export function Avatar({ agent, size = 36, ring }: { agent?: AvatarAgent; size?: number; ring?: boolean }) {
+export function Avatar({
+  agent,
+  size = 36,
+  ring,
+}: {
+  agent?: AvatarAgent;
+  size?: number;
+  ring?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
-  const label = agent ? (agent.title ? `${agent.name} · ${agent.title}` : agent.name) : undefined;
+  const label = agent
+    ? agent.title
+      ? `${agent.name} · ${agent.title}`
+      : agent.name
+    : undefined;
   if (agent && !failed) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
@@ -167,7 +241,10 @@ export function Avatar({ agent, size = 36, ring }: { agent?: AvatarAgent; size?:
         height={size}
         loading="lazy"
         onError={() => setFailed(true)}
-        className={cn("inline-block shrink-0 rounded-full object-cover", ring && "ring-2 ring-surface")}
+        className={cn(
+          "inline-block shrink-0 rounded-full object-cover",
+          ring && "ring-2 ring-surface",
+        )}
         style={{ width: size, height: size, background: agent.color }}
       />
     );
@@ -180,8 +257,16 @@ export function Avatar({ agent, size = 36, ring }: { agent?: AvatarAgent; size?:
   return (
     <span
       title={label}
-      className={cn("inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white", ring && "ring-2 ring-surface")}
-      style={{ width: size, height: size, background: agent?.color ?? "#94a3b8", fontSize: size * 0.38 }}
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white",
+        ring && "ring-2 ring-surface",
+      )}
+      style={{
+        width: size,
+        height: size,
+        background: agent?.color ?? "#94a3b8",
+        fontSize: size * 0.38,
+      }}
     >
       {initials}
     </span>
@@ -195,31 +280,71 @@ export const KPI_COLOR: Record<KpiKey, string> = {
   morale: "var(--kpi-morale)",
 };
 
-export function KpiMeter({ label, value, kpi, delta }: { label: string; value: number; kpi: KpiKey; delta?: number }) {
+export function KpiMeter({
+  label,
+  value,
+  kpi,
+  delta,
+}: {
+  label: string;
+  value: number;
+  kpi: KpiKey;
+  delta?: number;
+}) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between">
         <span className="text-[13px] text-ink-2">{label}</span>
         <span className="flex items-baseline gap-1.5">
           {delta ? (
-            <span className={cn("text-[12px] font-semibold", delta > 0 ? "text-ok" : "text-danger")}>
+            <span
+              className={cn(
+                "text-[12px] font-semibold",
+                delta > 0 ? "text-ok" : "text-danger",
+              )}
+            >
               {delta > 0 ? `+${delta}` : delta}
             </span>
           ) : null}
-          <span className={cn("font-mono text-[15px] font-semibold tabular-nums", value < 40 && "text-danger")}>{value}</span>
+          <span
+            className={cn(
+              "font-mono text-[15px] font-semibold tabular-nums",
+              value < 40 && "text-danger",
+            )}
+          >
+            {value}
+          </span>
         </span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-subtle">
         <div
           className="h-full rounded-full transition-all duration-500"
-          style={{ width: `${value}%`, background: value < 40 ? "var(--danger, #dc2626)" : value < 55 ? "var(--warn, #d97706)" : KPI_COLOR[kpi] }}
+          style={{
+            width: `${value}%`,
+            background:
+              value < 40
+                ? "var(--danger, #dc2626)"
+                : value < 55
+                  ? "var(--warn, #d97706)"
+                  : KPI_COLOR[kpi],
+          }}
         />
       </div>
     </div>
   );
 }
 
-export function Empty({ icon, title, text, action }: { icon?: ReactNode; title: string; text?: string; action?: ReactNode }) {
+export function Empty({
+  icon,
+  title,
+  text,
+  action,
+}: {
+  icon?: ReactNode;
+  title: string;
+  text?: string;
+  action?: ReactNode;
+}) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line-strong px-6 py-14 text-center">
       {icon && <div className="text-muted">{icon}</div>}
@@ -230,7 +355,8 @@ export function Empty({ icon, title, text, action }: { icon?: ReactNode; title: 
   );
 }
 
-export type BandTone = "teal" | "violet" | "blue" | "amber" | "emerald" | "slate" | "rose";
+export type BandTone =
+  "teal" | "violet" | "blue" | "amber" | "emerald" | "slate" | "rose";
 
 /** Page title block in the dashboard style: small mono eyebrow, title, muted subtitle. */
 export function PageHeader({
@@ -249,11 +375,19 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-4 sm:gap-5">
       <div className="min-w-0">
-        {eyebrow && <p className="font-mono text-[12px] text-muted">{eyebrow}</p>}
-        <h1 className="mt-1 text-[22px] font-semibold tracking-tight sm:text-[26px]">{title}</h1>
-        {subtitle && <p className="mt-1 max-w-2xl text-[14px] text-muted">{subtitle}</p>}
+        {eyebrow && (
+          <p className="font-mono text-[12px] text-muted">{eyebrow}</p>
+        )}
+        <h1 className="mt-1 text-[22px] font-semibold tracking-tight sm:text-[26px]">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="mt-1 max-w-2xl text-[14px] text-muted">{subtitle}</p>
+        )}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      )}
     </div>
   );
 }
@@ -269,58 +403,141 @@ export const TILE: Record<string, string> = {
   slate: "bg-zinc-500/12 text-zinc-600 dark:text-zinc-300",
 };
 
-export function IconTile({ tone, size = 40, children }: { tone: keyof typeof TILE | string; size?: number; children: ReactNode }) {
+export function IconTile({
+  tone,
+  size = 40,
+  children,
+}: {
+  tone: keyof typeof TILE | string;
+  size?: number;
+  children: ReactNode;
+}) {
   return (
-    <span className={cn("inline-flex shrink-0 items-center justify-center rounded-lg", TILE[tone] ?? TILE.blue)} style={{ width: size, height: size }}>
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-lg",
+        TILE[tone] ?? TILE.blue,
+      )}
+      style={{ width: size, height: size }}
+    >
       {children}
     </span>
   );
 }
 
 /** Mono delta pill, e.g. ↗ 8.2% */
-export function Delta({ children, tone = "ok" }: { children: ReactNode; tone?: "ok" | "danger" | "brand" | "neutral" }) {
+export function Delta({
+  children,
+  tone = "ok",
+}: {
+  children: ReactNode;
+  tone?: "ok" | "danger" | "brand" | "neutral";
+}) {
   const t = {
     ok: "bg-ok-soft text-ok",
     danger: "bg-danger-soft text-danger",
     brand: "bg-brand-soft text-brand",
     neutral: "bg-subtle text-muted",
   }[tone];
-  return <span className={cn("inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-mono text-[11.5px] font-medium", t)}>{children}</span>;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-mono text-[11.5px] font-medium",
+        t,
+      )}
+    >
+      {children}
+    </span>
+  );
 }
 
-export function Progress({ value, color = "var(--brand)", className }: { value: number; color?: string; className?: string }) {
+export function Progress({
+  value,
+  color = "var(--brand)",
+  className,
+}: {
+  value: number;
+  color?: string;
+  className?: string;
+}) {
   return (
-    <div className={cn("h-1.5 overflow-hidden rounded-full bg-subtle", className)}>
-      <div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(0, Math.min(100, value))}%`, background: color }} />
+    <div
+      className={cn("h-1.5 overflow-hidden rounded-full bg-subtle", className)}
+    >
+      <div
+        className="h-full rounded-full transition-all duration-500"
+        style={{
+          width: `${Math.max(0, Math.min(100, value))}%`,
+          background: color,
+        }}
+      />
     </div>
   );
 }
 
 /** Tiny area sparkline. */
-export function Sparkline({ data, color = "var(--ok)", width = 84, height = 30 }: { data: number[]; color?: string; width?: number; height?: number }) {
+export function Sparkline({
+  data,
+  color = "var(--ok)",
+  width = 84,
+  height = 30,
+}: {
+  data: number[];
+  color?: string;
+  width?: number;
+  height?: number;
+}) {
   if (data.length < 2) return null;
   const min = Math.min(...data);
   const max = Math.max(...data);
   const span = max - min || 1;
-  const pts = data.map((v, i) => [(i / (data.length - 1)) * width, height - 2 - ((v - min) / span) * (height - 4)]);
-  const line = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+  const pts = data.map((v, i) => [
+    (i / (data.length - 1)) * width,
+    height - 2 - ((v - min) / span) * (height - 4),
+  ]);
+  const line = pts
+    .map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`)
+    .join(" ");
   const id = `sp${Math.abs(data.reduce((a, v, i) => a + v * (i + 1), 0)).toString(36)}`;
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="shrink-0 overflow-visible">
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className="shrink-0 overflow-visible"
+    >
       <defs>
         <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor={color} stopOpacity="0.25" />
           <stop offset="1" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
-      <path d={`${line} L${width},${height} L0,${height} Z`} fill={`url(#${id})`} />
-      <path d={line} fill="none" stroke={color} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+      <path
+        d={`${line} L${width},${height} L0,${height} Z`}
+        fill={`url(#${id})`}
+      />
+      <path
+        d={line}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
 
 /** Segmented control (All / On track / …). */
-export function Segmented<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: string }[] }) {
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  items,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  items: { value: T; label: string }[];
+}) {
   return (
     <div className="inline-flex rounded-lg border border-line bg-subtle p-0.5">
       {items.map((it) => (
@@ -329,7 +546,9 @@ export function Segmented<T extends string>({ value, onChange, items }: { value:
           onClick={() => onChange(it.value)}
           className={cn(
             "h-7 rounded-md px-2.5 text-[12.5px] font-medium transition-colors",
-            value === it.value ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink",
+            value === it.value
+              ? "bg-surface text-ink shadow-sm ring-1 ring-line"
+              : "text-muted hover:text-ink",
           )}
         >
           {it.label}
@@ -359,7 +578,10 @@ export function Tabs<T extends string>({
   items: { value: T; label: string; count?: number }[];
 }) {
   return (
-    <div role="tablist" className="inline-flex max-w-full overflow-x-auto rounded-lg border border-line bg-subtle p-0.5">
+    <div
+      role="tablist"
+      className="inline-flex max-w-full overflow-x-auto rounded-lg border border-line bg-subtle p-0.5"
+    >
       {items.map((it) => (
         <button
           key={it.value}
@@ -368,11 +590,15 @@ export function Tabs<T extends string>({
           onClick={() => onChange(it.value)}
           className={cn(
             "h-7 shrink-0 whitespace-nowrap rounded-md px-3 text-[13px] font-medium transition-colors",
-            value === it.value ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink",
+            value === it.value
+              ? "bg-surface text-ink shadow-sm ring-1 ring-line"
+              : "text-muted hover:text-ink",
           )}
         >
           {it.label}
-          {it.count !== undefined && <span className="ml-1.5 text-muted">{it.count}</span>}
+          {it.count !== undefined && (
+            <span className="ml-1.5 text-muted">{it.count}</span>
+          )}
         </button>
       ))}
     </div>

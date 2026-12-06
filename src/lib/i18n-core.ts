@@ -8,6 +8,7 @@ export const LANGS: { code: Lang; label: string; native: string }[] = [
   { code: "el", label: "Greek", native: "Ελληνικά" },
   { code: "it", label: "Italian", native: "Italiano" },
   { code: "sr", label: "Serbian", native: "Srpski" },
+  { code: "pt", label: "Portuguese", native: "Português" },
 ];
 
 type Dict = Record<string, string>;
@@ -182,7 +183,41 @@ const sr: Dict = {
   welcome: "Dobro došli nazad",
 };
 
-const DICTS: Record<Lang, Dict> = { en, fi, el, it, sr };
+const pt: Dict = {
+  home: "Início",
+  library: "Biblioteca",
+  builder: "Construtor",
+  agents: "Agentes",
+  knowledge: "Base de conhecimento",
+  results: "Resultados",
+  settings: "Definições",
+  myTraining: "A minha formação",
+  newSimulation: "Nova simulação",
+  play: "Jogar",
+  publish: "Publicar",
+  published: "Publicado",
+  draft: "Rascunho",
+  edit: "Editar",
+  search: "Pesquisar",
+  signOut: "Terminar sessão",
+  cast: "Elenco",
+  flow: "Fluxo",
+  scoring: "KPI e pontuação",
+  details: "Detalhes",
+  continue: "Continuar",
+  send: "Enviar",
+  typeMessage: "Escreva a sua resposta…",
+  aiCharacter: "Personagem de IA",
+  production: "Produção",
+  quality: "Qualidade",
+  safety: "Segurança",
+  morale: "Moral",
+  debrief: "Balanço",
+  startSimulation: "Iniciar simulação",
+  welcome: "Bem-vindo de volta",
+};
+
+const DICTS: Record<Lang, Dict> = { en, fi, el, it, sr, pt };
 
 /** Speech-recognition / synthesis locale per language. */
 export const SPEECH_LOCALE: Record<Lang, string> = {
@@ -191,21 +226,35 @@ export const SPEECH_LOCALE: Record<Lang, string> = {
   el: "el-GR",
   it: "it-IT",
   sr: "sr-RS",
+  pt: "pt-PT",
 };
 
 /**
  * Phrase tables (T14): the English text is the key, so `t("Your knowledge check")` works in every
  * language and falls back to English. Each screen group has its own file in ./i18n-phrases.
  */
-const PHRASES: Record<Exclude<Lang, "en">, Dict> = { fi: {}, el: {}, it: {}, sr: {} };
-for (const group of PHRASE_GROUPS) for (const l of Object.keys(PHRASES) as Exclude<Lang, "en">[]) Object.assign(PHRASES[l], group[l]);
+const PHRASES: Record<Exclude<Lang, "en">, Dict> = {
+  fi: {},
+  el: {},
+  it: {},
+  sr: {},
+  pt: {},
+};
+for (const group of PHRASE_GROUPS)
+  for (const l of Object.keys(PHRASES) as Exclude<Lang, "en">[])
+    Object.assign(PHRASES[l], group[l]);
 
 export type Vars = Record<string, string | number>;
-const fill = (s: string, v?: Vars) => (v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : s);
+const fill = (s: string, v?: Vars) =>
+  v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : s;
 
 /** Translate a key or an English phrase, with {placeholders}. */
 export function translate(lang: Lang, key: string, vars?: Vars): string {
-  const hit = DICTS[lang][key] ?? (lang !== "en" ? PHRASES[lang][key] : undefined) ?? en[key] ?? key;
+  const hit =
+    DICTS[lang][key] ??
+    (lang !== "en" ? PHRASES[lang][key] : undefined) ??
+    en[key] ??
+    key;
   return fill(hit, vars);
 }
 
@@ -218,10 +267,12 @@ export interface T {
 
 export function makeT(lang: Lang): T {
   const t = ((key: string, vars?: Vars) => translate(lang, key, vars)) as T;
-  t.n = (count, one, many, vars) => translate(lang, count === 1 ? one : many, { n: count, ...vars });
+  t.n = (count, one, many, vars) =>
+    translate(lang, count === 1 ? one : many, { n: count, ...vars });
   t.lang = lang;
   return t;
 }
 
 /** Every phrase used with t() that has no translation in `lang` (for tests and the translation check). */
-export const missingPhrases = (lang: Exclude<Lang, "en">, phrases: string[]) => phrases.filter((p) => !(p in PHRASES[lang]) && !(p in DICTS[lang]));
+export const missingPhrases = (lang: Exclude<Lang, "en">, phrases: string[]) =>
+  phrases.filter((p) => !(p in PHRASES[lang]) && !(p in DICTS[lang]));

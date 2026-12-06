@@ -26,6 +26,7 @@ import {
 } from "@/lib/cobuild";
 import { Button, IconButton, Typing, cn } from "../ui";
 import { plural } from "@/lib/format";
+import { confirmDialog } from "@/components/Dialogs";
 
 type Msg = { role: "user" | "ai"; text: string; meta?: string };
 
@@ -301,10 +302,13 @@ To improve it: ${ideas.map((x, i) => `${i + 1}. ${x}`).join(" ")}`
             <Button
               size="sm"
               variant="ghost"
-              onClick={() =>
-                confirm(
-                  "Clear this conversation? The simulation itself is not changed.",
-                ) && setMsgs((m) => m.slice(0, 1))
+              onClick={async () =>
+                (await confirmDialog({
+                  title: "Clear this conversation?",
+                  message: "The simulation itself is not changed.",
+                  tone: "warn",
+                  confirmLabel: "Clear",
+                })) && setMsgs((m) => m.slice(0, 1))
               }
             >
               Clear chat

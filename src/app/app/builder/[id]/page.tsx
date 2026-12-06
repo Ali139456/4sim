@@ -60,6 +60,7 @@ import { ResearchTab } from "@/components/builder/ResearchTab";
 import { OutlineTab } from "@/components/builder/OutlineTab";
 import { LevelsTab } from "@/components/builder/LevelsTab";
 import { useCoEditing } from "@/lib/presence";
+import { confirmDialog } from "@/components/Dialogs";
 
 type Tab =
   "flow" | "outline" | "cast" | "scoring" | "levels" | "research" | "details";
@@ -113,7 +114,7 @@ function Builder({ id }: { id: string }) {
    * Publish: pin each character to the version it was tested with (PRD A16), and warn when a
    * character is below the Test Bench target or untested (PRD A32).
    */
-  function publish() {
+  async function publish() {
     if (!scenario) return;
     if (errors.length) return setShowIssues(true);
     const cast = scenario.cast
@@ -129,9 +130,12 @@ function Builder({ id }: { id: string }) {
     const target = Math.round(ACCURACY_TARGET * 100);
     if (
       weak.length &&
-      !confirm(
-        `These characters are below the ${target}% Test Bench target:\n${weak.join("\n")}\n\nPublish anyway?`,
-      )
+      !(await confirmDialog({
+        title: "Publish anyway?",
+        message: `These characters are below the ${target}% Test Bench target:\n${weak.join("\n")}`,
+        tone: "warn",
+        confirmLabel: "Publish anyway",
+      }))
     )
       return;
     updateScenario(scenario.id, {
@@ -331,10 +335,13 @@ function Builder({ id }: { id: string }) {
         {scenario.live ? (
           <>
             <Button
-              onClick={() =>
-                confirm(
-                  `Discard your changes and go back to v${scenario.live?.version ?? 1}?`,
-                ) && discardDraft(scenario.id)
+              onClick={async () =>
+                (await confirmDialog({
+                  title: "Discard your changes?",
+                  message: `The draft is thrown away and the simulation goes back to the published v${scenario.live?.version ?? 1}.`,
+                  tone: "danger",
+                  confirmLabel: "Discard changes",
+                })) && discardDraft(scenario.id)
               }
             >
               Discard changes

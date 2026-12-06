@@ -44,6 +44,7 @@ import {
   cn,
 } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
+import { confirmDialog } from "@/components/Dialogs";
 
 type Tab = "breaches" | "ropa" | "dpia" | "retention" | "processors";
 
@@ -437,10 +438,13 @@ function BreachCard({ b, controller }: { b: BreachEntry; controller: string }) {
             size="sm"
             variant="ghost"
             className="text-danger"
-            onClick={() =>
-              confirm(
-                "Delete this breach record? The log should normally be kept.",
-              ) && remove(b.id)
+            onClick={async () =>
+              (await confirmDialog({
+                title: "Delete this breach record?",
+                message: "The breach log should normally be kept as evidence.",
+                tone: "danger",
+                confirmLabel: "Delete",
+              })) && remove(b.id)
             }
           >
             <Trash2 size={14} />
@@ -556,7 +560,14 @@ function Ropa({ rows, ai }: { rows: ProcessingRecord[]; ai: AiStatus | null }) {
               size="sm"
               variant="ghost"
               className="text-danger"
-              onClick={() => confirm("Delete this record?") && remove(r.id)}
+              onClick={async () =>
+                (await confirmDialog({
+                  title: "Delete this record?",
+                  message: "It is removed from the register.",
+                  tone: "danger",
+                  confirmLabel: "Delete",
+                })) && remove(r.id)
+              }
             >
               <Trash2 size={14} /> Delete
             </Button>
@@ -699,7 +710,14 @@ function Dpia({ rows }: { rows: DpiaEntry[] }) {
                 size="sm"
                 variant="ghost"
                 className="text-danger"
-                onClick={() => confirm("Delete this risk?") && remove(r.id)}
+                onClick={async () =>
+                  (await confirmDialog({
+                    title: "Delete this risk?",
+                    message: "It is removed from the DPIA register.",
+                    tone: "danger",
+                    confirmLabel: "Delete",
+                  })) && remove(r.id)
+                }
               >
                 <Trash2 size={14} /> Delete
               </Button>

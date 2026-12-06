@@ -45,6 +45,7 @@ import { Button, Progress, cn } from "./ui";
 import { ROLE_META, canAccess, isTestRun } from "@/lib/roles";
 import { retentionDue } from "@/lib/retention";
 import { runRegressions } from "@/lib/regression";
+import { confirmDialog } from "./Dialogs";
 import { ConsentGate, currentConsent } from "./ConsentGate";
 
 type NavItem = { href: string; key: string; icon: typeof LayoutDashboard };
@@ -173,7 +174,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       .catch(() => {});
   }, [demoEmail, signOut, router]);
 
-  async function doSignOut() {
+  async function doSignOut(ask = true) {
+    const ok =
+      !ask ||
+      (await confirmDialog({
+        title: t("Sign out?"),
+        message: t("Your progress is saved. You can sign in again any time."),
+        icon: "signout",
+        tone: "info",
+        confirmLabel: t("signOut"),
+      }));
+    if (!ok) return;
     if (supabaseEnabled) await supabase()?.auth.signOut();
     await fetch("/api/demo-login", { method: "DELETE" }).catch(() => {});
     signOut();
@@ -214,7 +225,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {t("Loading…")}
           </div>
         ) : (
-          <ConsentGate onDecline={doSignOut} />
+          <ConsentGate onDecline={() => doSignOut(false)} />
         )}
       </>
     );
@@ -525,7 +536,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </span>
               </span>
               <button
-                onClick={doSignOut}
+                onClick={() => doSignOut()}
                 aria-label={t("signOut")}
                 title={t("signOut")}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-subtle hover:text-ink"

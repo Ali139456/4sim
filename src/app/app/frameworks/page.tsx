@@ -19,6 +19,7 @@ import {
 import { plural } from "@/lib/format";
 import Link from "next/link";
 import { coverageByGroup, factorCoverage } from "@/lib/coverage";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 
 const GROUPS: Factor["group"][] = [
   "Individual",
@@ -127,10 +128,14 @@ function FactorLibrary({ canEdit }: { canEdit: boolean }) {
       });
       added++;
     }
-    alert(
+    void alertDialog(
       added
-        ? `Imported ${added} factors.`
-        : "No lines in the form: code, name, description.",
+        ? { title: `Imported ${added} factors.`, tone: "ok" }
+        : {
+            title: "Nothing imported",
+            message: "No lines in the form: code, name, description.",
+            tone: "warn",
+          },
     );
     if (added) setPaste(null);
   }
@@ -266,11 +271,11 @@ function FactorLibrary({ canEdit }: { canEdit: boolean }) {
                     {canEdit ? (
                       <textarea
                         value={f.description}
-                        rows={2}
+                        rows={1}
                         onChange={(e) =>
                           saveFactor({ ...f, description: e.target.value })
                         }
-                        className="w-full resize-y rounded border border-transparent bg-transparent text-[12.5px] hover:border-line focus:border-brand focus:outline-none"
+                        className="-my-1 w-[calc(100%+0.75rem)] resize-none rounded-md border border-transparent bg-transparent px-1.5 py-1 -mx-1.5 text-[12.5px] [field-sizing:content] hover:border-line focus:border-brand focus:outline-none"
                         aria-label="Description"
                       />
                     ) : (
@@ -284,11 +289,14 @@ function FactorLibrary({ canEdit }: { canEdit: boolean }) {
                     <td className="py-1.5 pr-3">
                       <IconButton
                         label={`Delete ${f.code}`}
-                        onClick={() =>
+                        onClick={async () =>
                           (!usedIn(f) ||
-                            confirm(
-                              `${f.code} is used in ${usedIn(f)} simulations. Delete it from the library?`,
-                            )) &&
+                            (await confirmDialog({
+                              title: `Delete ${f.code} from the library?`,
+                              message: `It is used in ${usedIn(f)} simulations.`,
+                              tone: "danger",
+                              confirmLabel: "Delete",
+                            }))) &&
                           deleteFactor(f.id)
                         }
                       >
@@ -529,11 +537,14 @@ function CompetencyFramework({ canEdit }: { canEdit: boolean }) {
                     <Button
                       variant="ghost"
                       className="text-danger hover:bg-danger-soft"
-                      onClick={() =>
+                      onClick={async () =>
                         (!used.length ||
-                          confirm(
-                            `${c.name} is used in ${plural(used.length, "simulation")}. Delete it?`,
-                          )) &&
+                          (await confirmDialog({
+                            title: `Delete ${c.name}?`,
+                            message: `It is used in ${plural(used.length, "simulation")}.`,
+                            tone: "danger",
+                            confirmLabel: "Delete",
+                          }))) &&
                         deleteCompetency(c.id)
                       }
                     >

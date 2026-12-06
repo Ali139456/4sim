@@ -360,6 +360,7 @@ const LANG_NAME: Record<string, string> = {
   el: "Greek",
   it: "Italian",
   sr: "Serbian (Latin script)",
+  pt: "Portuguese (European)",
 };
 
 // ------------------------------------------------------------ agent reply

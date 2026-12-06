@@ -19,6 +19,7 @@ import { fileToCover } from "@/components/Cover";
 import { KIND_ICON, searchMedia } from "@/components/MediaPicker";
 import { parseVideo } from "@/components/Media";
 import { fmtDate } from "@/lib/format";
+import { confirmDialog } from "@/components/Dialogs";
 
 const KINDS: { value: MediaItem["kind"]; label: string }[] = [
   { value: "image", label: "Pictures" },
@@ -261,13 +262,18 @@ function MediaEditor({
             <Button
               variant="ghost"
               className="mr-auto text-danger"
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  confirm(
-                    usedIn.length
-                      ? `This is used in ${usedIn.join(", ")}. Those simulations keep their copy of the link. Delete it from the library?`
+                  await confirmDialog({
+                    title: usedIn.length
+                      ? "Delete it from the library?"
                       : "Delete this item?",
-                  )
+                    message: usedIn.length
+                      ? `This is used in ${usedIn.join(", ")}. Those simulations keep their copy of the link.`
+                      : undefined,
+                    tone: "danger",
+                    confirmLabel: "Delete",
+                  })
                 ) {
                   remove(m.id);
                   onClose();

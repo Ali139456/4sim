@@ -61,6 +61,7 @@ import {
   cn,
 } from "@/components/ui";
 import type { AiMark, Grade, Rating, Run, Scenario } from "@/lib/types";
+import { confirmDialog } from "@/components/Dialogs";
 
 export default function DebriefPage({
   params,
@@ -334,15 +335,13 @@ export default function DebriefPage({
               className={run.review === "approved" ? "text-ok" : "text-warn"}
             />
             <span className="font-semibold">
-              {t(
-                released
-                  ? "Approved by trainer"
-                  : staff
-                    ? "Waiting for your review"
-                    : researcher
-                      ? "Waiting for trainer review"
-                      : "Waiting for your trainer",
-              )}
+              {released
+                ? t("Approved by trainer")
+                : staff
+                  ? t("Waiting for your review")
+                  : researcher
+                    ? t("Waiting for trainer review")
+                    : t("Waiting for your trainer")}
             </span>
           </div>
           <p className="mt-2 text-[13px] text-muted">
@@ -468,9 +467,9 @@ export default function DebriefPage({
               {!aiSummative &&
                 unmarked.some((k) => run.assessment?.ai?.[k]) && (
                   <div className="rounded-lg bg-subtle px-3 py-2 text-[12.5px] text-ink-2">
-                    The AI assessor is not calibrated yet (Quality →
-                    Calibration), so its marks are suggestions only. Mark the
-                    answers yourself.
+                    {t(
+                      "The AI assessor is not calibrated yet (Quality → Calibration), so its marks are suggestions only. Mark the answers yourself.",
+                    )}
                   </div>
                 )}
               {acceptable > 0 && (
@@ -574,14 +573,17 @@ export default function DebriefPage({
             <Button
               variant="ghost"
               className="mt-2 w-full text-danger hover:bg-danger-soft"
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  confirm(
-                    t(
-                      'Delete the result "{title}" for {learner}? This cannot be undone.',
+                  await confirmDialog({
+                    title: t("Delete this result?"),
+                    message: t(
+                      '"{title}" for {learner}. This cannot be undone.',
                       { title: scenario.title, learner: run.learner },
                     ),
-                  )
+                    tone: "danger",
+                    confirmLabel: t("Delete"),
+                  })
                 ) {
                   router.replace("/app/results");
                   logRuns([run], "deleted");
@@ -941,11 +943,13 @@ export default function DebriefPage({
                       {a?.name}:
                     </span>{" "}
                     {e.text}{" "}
-                    {e.ai && <span className="text-[11px] text-ai">(AI)</span>}
+                    {e.ai && (
+                      <span className="text-[11px] text-ai">({t("AI")})</span>
+                    )}
                   </p>
                   {staff && e.trace && (
                     <TraceView
-                      name={a?.name ?? "the character"}
+                      name={a?.name ?? t("the character")}
                       trace={e.trace}
                     />
                   )}

@@ -322,7 +322,7 @@ export function codebook() {
         "language",
         "string",
         "Language the learner played in.",
-        "en | fi | el | it | sr",
+        "en | fi | el | it | sr | pt",
       ),
       v(
         "scenario_version",

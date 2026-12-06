@@ -18,7 +18,7 @@ export type KpiDelta = Partial<Record<KpiKey, number>>;
 
 export const KPI_KEYS: KpiKey[] = ["production", "quality", "safety", "morale"];
 
-export type Lang = "en" | "fi" | "el" | "it" | "sr";
+export type Lang = "en" | "fi" | "el" | "it" | "sr" | "pt";
 
 export interface Agent {
   id: string;

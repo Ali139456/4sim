@@ -1757,4 +1757,444 @@ export const player: PhraseGroup = {
       "Ocenjeno dvaput: {a} i {b}. Ocene se razlikuju za više od 20 poena, pa ocenite ovaj odgovor sami.",
     "Marked twice: {a} and {b}.": "Ocenjeno dvaput: {a} i {b}.",
   },
+  pt: {
+    // Simulation intro
+    "Ready when you are": "Pronto quando quiser",
+    Minutes: "Minutos",
+    "Written answers": "Respostas escritas",
+    "Ask any of them for facts before you decide.":
+      "Peça factos a qualquer um deles antes de decidir.",
+    Briefing: "Enquadramento",
+    "Trainer review": "Revisão do formador",
+    "This simulation was not found.": "Esta simulação não foi encontrada.",
+    "Back to the library": "Voltar à biblioteca",
+    "{n} min": "{n} min",
+    "Level {level}": "Nível {level}",
+    "Play-test": "Teste de jogo",
+    "You'll talk to {n} AI character": "Vai falar com {n} personagem de IA",
+    "You'll talk to {n} AI characters": "Vai falar com {n} personagens de IA",
+    "Starting position": "Situação inicial",
+    "What will be assessed": "O que será avaliado",
+    "Your **decisions** ({n}) and how they move production, quality, safety and morale.":
+      "As suas **decisões** ({n}) e a forma como afetam a produção, a qualidade, a segurança e o moral.",
+    "A choice that breaks a safety-critical rule caps the score at 45.":
+      "Uma escolha que viole uma regra crítica de segurança limita a pontuação a 45.",
+    "Your **written answers** ({n}), checked against what a strong answer contains.":
+      "As suas **respostas escritas** ({n}), comparadas com o que uma resposta forte contém.",
+    "A trainer reviews every result before it counts.":
+      "Um formador revê cada resultado antes de este contar.",
+    "Resume where you left off": "Retomar onde parou",
+    "Start over": "Recomeçar",
+    "The characters are AI, not real people. Your decisions are scored by fixed rules; written answers are checked by AI and confirmed by your trainer.":
+      "As personagens são IA, não pessoas reais. As suas decisões são pontuadas por regras fixas; as respostas escritas são verificadas pela IA e confirmadas pelo seu formador.",
+    "AI is offline: characters use scripted lines.":
+      "A IA está indisponível: as personagens usam falas pré-escritas.",
+    Leave: "Sair",
+    "{n} decision made": "{n} decisão tomada",
+    "{n} decisions made": "{n} decisões tomadas",
+    "Simulation complete": "Simulação concluída",
+    "Checking your written answers…": "A verificar as suas respostas escritas…",
+    "Your written answers are waiting for your trainer. Your score appears once they're marked.":
+      "As suas respostas escritas aguardam o seu formador. A sua pontuação aparece depois de serem avaliadas.",
+    "A safety-critical rule was broken. Score capped at 45.":
+      "Foi violada uma regra crítica de segurança. Pontuação limitada a 45.",
+    "Your trainer will confirm this score.":
+      "O seu formador irá confirmar esta pontuação.",
+    "Play again": "Jogar novamente",
+    "What do you do?": "O que faz?",
+    "Your answer": "A sua resposta",
+    "Your answer to {name}": "A sua resposta a {name}",
+    "Only what you submit here is marked. Your draft is saved as you type.":
+      "Apenas o que submeter aqui é avaliado. O seu rascunho é guardado enquanto escreve.",
+    "Write your answer in your own words…":
+      "Escreva a sua resposta por palavras suas…",
+    "Submit answer": "Submeter resposta",
+    "{n} word": "{n} palavra",
+    "{n} words": "{n} palavras",
+    "Need more information first? Ask someone:":
+      "Precisa primeiro de mais informação? Pergunte a alguém:",
+    "Before you decide, ask someone:": "Antes de decidir, pergunte a alguém:",
+    "The scene is playing…": "A cena está a decorrer…",
+    "Submit this as your answer?": "Submeter isto como a sua resposta?",
+    "Keep editing": "Continuar a editar",
+    "You can't change it afterwards.": "Não poderá alterá-la depois.",
+    "Plant status": "Estado da fábrica",
+    "In the room": "Presentes",
+    "Stress {n}/100": "Stress {n}/100",
+    "Reading lines aloud": "A ler as falas em voz alta",
+    "Read lines aloud": "Ler as falas em voz alta",
+    "AI characters live": "Personagens de IA ativas",
+    "Scripted mode": "Modo pré-escrito",
+    "Message to {name}": "Mensagem para {name}",
+    character: "personagem",
+    "Listening…": "A ouvir…",
+    "Stop listening": "Parar de ouvir",
+    Speak: "Falar",
+    "Send message": "Enviar mensagem",
+    "You opened “{title}”": "Abriu “{title}”",
+    "a document": "um documento",
+    Scene: "Cena",
+    "New scene": "Nova cena",
+    Unknown: "Desconhecido",
+    "The AI didn't answer in time, so a prepared line was used.":
+      "A IA não respondeu a tempo, por isso foi usada uma fala preparada.",
+    "Scripted line": "Fala pré-escrita",
+    You: "Você",
+    "You → {name}": "Você → {name}",
+    "You decided": "Decidiu",
+    Developing: "Em desenvolvimento",
+    Competent: "Competente",
+    Strong: "Forte",
+    "Case documents": "Documentos do caso",
+    "Documents you can read during this simulation. Opening one doesn't cost you anything.":
+      "Documentos que pode ler durante esta simulação. Abri-los não lhe custa nada.",
+    Sources: "Fontes",
+    SOP: "Procedimento (SOP)",
+    Standard: "Norma",
+    "Incident report": "Relatório de incidente",
+    Manual: "Manual",
+    Note: "Nota",
+    "Case file": "Processo do caso",
+    "Data / records": "Dados / registos",
+    Reflection: "Reflexão",
+    "Look back before you see your result":
+      "Faça uma retrospetiva antes de ver o seu resultado",
+    "A few sentences each. Your trainer reads these; they help you remember what you learned.":
+      "Algumas frases para cada uma. O seu formador lê-as; ajudam-no a lembrar-se do que aprendeu.",
+    "Answer both questions to continue.":
+      "Responda às duas perguntas para continuar.",
+    "Answer {n} more question to continue.":
+      "Responda a mais {n} pergunta para continuar.",
+    "Answer {n} more questions to continue.":
+      "Responda a mais {n} perguntas para continuar.",
+    Questionnaire: "Questionário",
+    "{v} of {n}": "{v} de {n}",
+    "Before you start: a short check":
+      "Antes de começar: uma breve verificação",
+    "{n} quick question about what you already know. It doesn't count towards your result. You'll see the same question at the end.":
+      "{n} pergunta rápida sobre o que já sabe. Não conta para o seu resultado. Verá a mesma pergunta no final.",
+    "{n} quick questions about what you already know. It doesn't count towards your result. You'll see the same questions at the end.":
+      "{n} perguntas rápidas sobre o que já sabe. Não contam para o seu resultado. Verá as mesmas perguntas no final.",
+    "Start the simulation": "Iniciar a simulação",
+    "Answer {n} more question to start.":
+      "Responda a mais {n} pergunta para começar.",
+    "Answer {n} more questions to start.":
+      "Responda a mais {n} perguntas para começar.",
+    "Skip the check": "Saltar a verificação",
+    "The questions from the simulation. It doesn't change your result; it shows your trainer what you remember.":
+      "As perguntas da simulação. Não altera o seu resultado; mostra ao seu formador o que se lembra.",
+    Done: "Concluído",
+    "Answer {n} more question.": "Responda a mais {n} pergunta.",
+    "Answer {n} more questions.": "Responda a mais {n} perguntas.",
+    "Move the {list} slider.": "Mova o cursor: {list}.",
+    "Move the {list} sliders.": "Mova os cursores: {list}.",
+    "{list} and {last}": "{list} e {last}",
+    "Rate {n} more statement.": "Avalie mais {n} afirmação.",
+    "Rate {n} more statements.": "Avalie mais {n} afirmações.",
+    "The same check again": "A mesma verificação novamente",
+    "The questions from the start. This shows what you learned; it doesn't change your result.":
+      "As perguntas do início. Isto mostra o que aprendeu; não altera o seu resultado.",
+    "How demanding was it?": "Quão exigente foi?",
+    "Move each slider to show how you experienced this simulation (NASA-TLX).":
+      "Mova cada cursor para indicar como viveu esta simulação (NASA-TLX).",
+    "How do you feel about it?": "Como se sente em relação a isto?",
+    "How much do you agree? 1 = not at all, 7 = completely.":
+      "Até que ponto concorda? 1 = nada, 7 = totalmente.",
+    "Not at all": "Nada",
+    Completely: "Totalmente",
+    "About 4SiM itself": "Sobre o próprio 4SiM",
+    "Asked only once. How much do you agree? 1 = strongly disagree, 5 = strongly agree (System Usability Scale).":
+      "Perguntado apenas uma vez. Até que ponto concorda? 1 = discordo totalmente, 5 = concordo totalmente (System Usability Scale).",
+    "Strongly disagree": "Discordo totalmente",
+    "Strongly agree": "Concordo totalmente",
+    Next: "Seguinte",
+    "Finish and see my result": "Terminar e ver o meu resultado",
+    Back: "Voltar",
+    "Skip the questionnaire": "Saltar o questionário",
+    "not set": "não definido",
+    "Not set yet": "Ainda não definido",
+    "{value} of 100 ({low} 0, {high} 100)":
+      "{value} de 100 ({low} 0, {high} 100)",
+    // Research instruments: validated published translations should be checked by the research team before use.
+    // (SUS items, NASA-TLX scales, questions and anchors, motivation items, default reflection prompts.)
+    "I think that I would like to use this system frequently.":
+      "Acho que gostaria de utilizar este sistema com frequência.",
+    "I found the system unnecessarily complex.":
+      "Considerei o sistema desnecessariamente complexo.",
+    "I thought the system was easy to use.":
+      "Achei o sistema fácil de utilizar.",
+    "I think that I would need the support of a technical person to be able to use this system.":
+      "Acho que precisaria do apoio de um técnico para conseguir utilizar este sistema.",
+    "I found the various functions in this system were well integrated.":
+      "Considerei que as várias funções deste sistema estavam bem integradas.",
+    "I thought there was too much inconsistency in this system.":
+      "Achei que havia demasiada inconsistência neste sistema.",
+    "I would imagine that most people would learn to use this system very quickly.":
+      "Imagino que a maioria das pessoas aprenderia a utilizar este sistema muito rapidamente.",
+    "I found the system very cumbersome to use.":
+      "Considerei o sistema muito complicado de utilizar.",
+    "I felt very confident using the system.":
+      "Senti-me muito confiante a utilizar o sistema.",
+    "I needed to learn a lot of things before I could get going with this system.":
+      "Precisei de aprender muitas coisas antes de conseguir começar a utilizar este sistema.",
+    "Mental demand": "Exigência mental",
+    "Physical demand": "Exigência física",
+    "Time pressure": "Pressão de tempo",
+    Performance: "Desempenho",
+    Effort: "Esforço",
+    Frustration: "Frustração",
+    "How mentally demanding was the task?":
+      "Quão exigente foi a tarefa a nível mental?",
+    "How physically demanding was the task?":
+      "Quão exigente foi a tarefa a nível físico?",
+    "How hurried or rushed was the pace of the task?":
+      "Quão apressado ou precipitado foi o ritmo da tarefa?",
+    "How successful were you in doing what you were asked to do?":
+      "Com que sucesso realizou o que lhe foi pedido?",
+    "How hard did you have to work to reach your level of performance?":
+      "Quanto teve de se esforçar para atingir o seu nível de desempenho?",
+    "How insecure, discouraged, irritated, stressed or annoyed were you?":
+      "Quão inseguro, desanimado, irritado, stressado ou aborrecido se sentiu?",
+    "Very low": "Muito baixo",
+    "Very high": "Muito alto",
+    Perfect: "Perfeito",
+    Failure: "Fracasso",
+    "I want to use what I practised here in my real work.":
+      "Quero aplicar o que pratiquei aqui no meu trabalho real.",
+    "This simulation felt relevant to my job.":
+      "Esta simulação pareceu-me relevante para o meu trabalho.",
+    "I am confident I could handle a situation like this at work.":
+      "Estou confiante de que conseguiria lidar com uma situação como esta no trabalho.",
+    "I know what to do next time something like this happens.":
+      "Sei o que fazer da próxima vez que algo assim acontecer.",
+    "What would you do differently next time?":
+      "O que faria de forma diferente da próxima vez?",
+    "What will you use at work from this simulation?":
+      "O que vai aplicar no trabalho a partir desta simulação?",
+    // Director, Coach, free text, events (PRD A22, P09, A25, S11)
+    "The team is waiting for your decision.":
+      "A equipa está à espera da sua decisão.",
+    "That doesn't match any of the options. Pick one, or say it another way.":
+      "Isso não corresponde a nenhuma das opções. Escolha uma ou diga-o de outra forma.",
+    "Then pick an option, or say it another way.":
+      "Então escolha uma opção ou diga-o de outra forma.",
+    "Did you mean: “{label}”?": "Queria dizer: “{label}”?",
+    "Yes, do that": "Sim, fazer isso",
+    No: "Não",
+    "Or say in your own words what you would do:":
+      "Ou diga por palavras suas o que faria:",
+    "e.g. stop the line and call the supplier":
+      "p. ex. parar a linha e ligar ao fornecedor",
+    "This looks like personal data. Leave out real names, contact details and ID numbers: they are removed before AI processing.":
+      "Isto parece ser um dado pessoal. Não inclua nomes reais, contactos nem números de identificação: são removidos antes do processamento pela IA.",
+    "Hints used: {n} of {max}": "Pistas usadas: {n} de {max}",
+    "No more hints": "Sem mais pistas",
+    "Ask the Coach": "Perguntar ao Coach",
+    "You said": "Disse",
+    "Coach · hint {n}": "Coach · pista {n}",
+    "Before you choose, think about what each option does to safety first, then to production, quality and the team.":
+      "Antes de escolher, pense no efeito de cada opção primeiro na segurança e depois na produção, na qualidade e na equipa.",
+    "Re-read what you were asked. A strong answer says what you would do, why, and what risk it controls.":
+      "Releia o que lhe foi perguntado. Uma resposta forte diz o que faria, porquê e que risco controla.",
+    "Ask {name} ({title}): they know more about this than they have said.":
+      "Pergunte a {name} ({title}): sabe mais sobre isto do que disse.",
+    "Open the case document “{title}” and look for the rule that applies here.":
+      "Abra o documento do caso “{title}” e procure a regra que se aplica aqui.",
+    "The strongest choice protects safety without giving up on the goal. Look again at: “{label}”.":
+      "A escolha mais forte protege a segurança sem abdicar do objetivo. Veja novamente: “{label}”.",
+    "A strong answer mentions: {points}.":
+      "Uma resposta forte menciona: {points}.",
+    "A strong answer covers this: {rubric}":
+      "Uma resposta forte abrange isto: {rubric}",
+    Behaviour: "Comportamento",
+    "{n} hint used": "{n} pista usada",
+    "{n} hints used": "{n} pistas usadas",
+    "{n} decision in own words": "{n} decisão por palavras próprias",
+    "{n} decisions in own words": "{n} decisões por palavras próprias",
+    "{n} event happened": "{n} evento ocorrido",
+    "{n} events happened": "{n} eventos ocorridos",
+    matched: "reconhecido",
+    "not used": "não usado",
+    "Results are shown for groups of at least {n} learners, so no one can be singled out. There are {m} so far.":
+      "Os resultados são mostrados para grupos de pelo menos {n} formandos, para que ninguém possa ser identificado. Até agora há {m}.",
+    "Fewer than {n} learners: hidden": "Menos de {n} formandos: oculto",
+    // Levels, adaptation, advisor, help, growth, certificate (PRD S12, AD01-AD05, A42-A44, P12, P16, AS09-AS10)
+    "Time is up. The shift ends here.": "O tempo acabou. O turno termina aqui.",
+    "Your knowledge check puts you at level {n}.":
+      "A sua verificação de conhecimentos coloca-o no nível {n}.",
+    "Support removed: no Coach and no Advisor this time. Show what you can do on your own.":
+      "Apoio removido: desta vez não há Coach nem Consultor. Mostre o que consegue fazer sozinho.",
+    "Retention run": "Sessão de retenção",
+    "A week or two after your last run: the same situation at the top level, without the Coach or the Advisor.":
+      "Uma ou duas semanas após a sua última sessão: a mesma situação no nível mais alto, sem o Coach nem o Consultor.",
+    Level: "Nível",
+    "Pass level {n} to unlock this one.":
+      "Passe o nível {n} para desbloquear este.",
+    "No support": "Sem apoio",
+    "Full hints": "Todas as pistas",
+    "Fewer hints": "Menos pistas",
+    "No hints": "Sem pistas",
+    "Suggested start: level {n}.": "Início sugerido: nível {n}.",
+    "Play as a team (2-4 people at this screen)":
+      "Jogar em equipa (2–4 pessoas neste ecrã)",
+    "Team member {n}": "Membro da equipa {n}",
+    "Add a member": "Adicionar um membro",
+    "You take turns making the call at each decision; talk it over first. Results are saved under your account.":
+      "Revezam-se a tomar cada decisão; discutam-na primeiro. Os resultados são guardados na sua conta.",
+    "{n} min left": "Faltam {n} min",
+    Help: "Ajuda",
+    "{name} makes this call. Talk it over first.":
+      "{name} toma esta decisão. Discutam-na primeiro.",
+    "AI Advisor": "Consultor de IA",
+    "My recommendation: “{label}”.": "A minha recomendação: “{label}”.",
+    "The Advisor is an AI system in the story. It can be wrong.":
+      "O Consultor é um sistema de IA da história. Pode estar errado.",
+    "The Coach steps in: up to three hints per step now.":
+      "O Coach intervém: agora até três pistas por etapa.",
+    "The Coach changes: one hint per step now.":
+      "O Coach muda: agora uma pista por etapa.",
+    "You're doing well: the Coach steps back.":
+      "Está a sair-se bem: o Coach recua.",
+    "{name} decided": "{name} decidiu",
+    "Audio clip": "Clip de áudio",
+    "Hide why": "Ocultar o porquê",
+    "Why?": "Porquê?",
+    "{name} speaks as {title}.": "{name} fala como {title}.",
+    "Their goal here: {goal}.": "O objetivo desta personagem aqui: {goal}.",
+    "Based on:": "Com base em:",
+    "This comes from the character's own experience, not from a document. Check it before you rely on it.":
+      "Isto vem da experiência da própria personagem, não de um documento. Verifique-o antes de confiar nele.",
+    "I can only help with how the simulation works. For the situation itself, ask the characters or open the case documents.":
+      "Só posso ajudar com o funcionamento da simulação. Sobre a situação em si, pergunte às personagens ou abra os documentos do caso.",
+    "Help assistant": "Assistente de ajuda",
+    "Ask about how this works…": "Pergunte como isto funciona…",
+    "Question for the help assistant": "Pergunta para o assistente de ajuda",
+    neutral: "neutro",
+    stressed: "stressado",
+    angry: "zangado",
+    tired: "cansado",
+    relieved: "aliviado",
+    full: "total",
+    partial: "parcial",
+    none: "nenhum",
+    "Everyone starts at level 1.": "Todos começam no nível 1.",
+    "Your profile says you have experience in this work.":
+      "O seu perfil indica que tem experiência neste trabalho.",
+    "You did well on the knowledge check before.":
+      "Teve um bom resultado na verificação de conhecimentos inicial.",
+    "Experienced, and a strong knowledge check.":
+      "Com experiência e uma boa verificação de conhecimentos.",
+    "The knowledge check suggests starting with full support.":
+      "A verificação de conhecimentos sugere começar com apoio total.",
+    "Skill-based slip": "Lapso de execução",
+    "Knew what to do, but did it wrong or skipped a step":
+      "Sabia o que fazer, mas fê-lo mal ou saltou um passo",
+    "Decision error": "Erro de decisão",
+    "Wrong plan for the situation": "Plano errado para a situação",
+    "Perceptual error": "Erro de perceção",
+    "Missed or misread a cue": "Não viu ou interpretou mal um sinal",
+    Violation: "Violação",
+    "Knowingly broke a rule": "Violou uma regra conscientemente",
+    "The AI Advisor's advice": "Os conselhos do Consultor de IA",
+    "{name} was wrong on purpose some of the time. Good use of automation means following it when it is right and catching it when it is wrong.":
+      "{name} esteve errado de propósito algumas vezes. Usar bem a automação significa segui-la quando está certa e detetar quando está errada.",
+    "The Advisor": "O Consultor",
+    "{n} of {total} calls handled well": "{n} de {total} decisões bem geridas",
+    "the advice was right": "o conselho estava certo",
+    "the advice was wrong": "o conselho estava errado",
+    "no decision made": "nenhuma decisão tomada",
+    "you followed it": "seguiu-o",
+    "you did not follow it": "não o seguiu",
+    "Kinds of error in your choices": "Tipos de erro nas suas escolhas",
+    "Team: {names}": "Equipa: {names}",
+    "Certificate (PDF)": "Certificado (PDF)",
+    "Back at work": "De volta ao trabalho",
+    "A few weeks from now, your supervisor can answer five short questions on whether this training shows in your work. Only with your consent; you can withdraw it on My data.":
+      "Daqui a algumas semanas, a sua chefia pode responder a cinco perguntas breves sobre se esta formação se reflete no seu trabalho. Apenas com o seu consentimento; pode retirá-lo em Os meus dados.",
+    "Supervisor's name": "Nome da chefia",
+    "I agree that my supervisor is asked about how I apply this training, and that the answers are added to this result.":
+      "Concordo que a minha chefia seja questionada sobre a forma como aplico esta formação e que as respostas sejam acrescentadas a este resultado.",
+    "Ask my supervisor": "Perguntar à minha chefia",
+    "Waiting for {name} to answer. Asked on {date}.":
+      "A aguardar a resposta de {name}. Pedido em {date}.",
+    "Withdraw my consent": "Retirar o meu consentimento",
+    "average {n} of 5": "média {n} de 5",
+    "Applies what was trained in daily work.":
+      "Aplica o que foi treinado no trabalho diário.",
+    "Recognises the situation trained here when it happens on the job.":
+      "Reconhece a situação aqui treinada quando ocorre no trabalho.",
+    "Follows the safety-critical rules under time pressure.":
+      "Cumpre as regras críticas de segurança sob pressão de tempo.",
+    "Asks the right people for facts before deciding.":
+      "Pede factos às pessoas certas antes de decidir.",
+    "Explains the reasons for decisions to the team.":
+      "Explica à equipa as razões das decisões.",
+    "Start the retention run": "Iniciar a sessão de retenção",
+    "My skills": "As minhas competências",
+    "Estimated from your marked answers and behaviour across all runs; recent runs count more.":
+      "Estimado a partir das suas respostas avaliadas e do seu comportamento em todas as sessões; as sessões recentes contam mais.",
+    "Change since your first evidence":
+      "Evolução desde a sua primeira evidência",
+    "Your skills appear here once your answers are marked.":
+      "As suas competências aparecem aqui depois de as suas respostas serem avaliadas.",
+    "About you": "Sobre si",
+    "Used only to suggest a start level. You can always choose another one.":
+      "Usado apenas para sugerir um nível inicial. Pode sempre escolher outro.",
+    "Experience in this kind of work": "Experiência neste tipo de trabalho",
+    "New to it": "Sem experiência",
+    "Some experience": "Alguma experiência",
+    Experienced: "Experiente",
+    Years: "Anos",
+    "Job role": "Função",
+    Saved: "Guardado",
+    Save: "Guardar",
+    "{n} day since “{title}”. Play it once more without support to see what stayed.":
+      "{n} dia desde “{title}”. Jogue mais uma vez sem apoio para ver o que ficou.",
+    "{n} days since “{title}”. Play it once more without support to see what stayed.":
+      "{n} dias desde “{title}”. Jogue mais uma vez sem apoio para ver o que ficou.",
+    "based on {n} piece of evidence": "com base em {n} evidência",
+    "based on {n} pieces of evidence": "com base em {n} evidências",
+    "What do I do here?": "O que faço aqui?",
+    "Read the situation, talk to the characters, then make decisions and write answers. Your choices move production, quality, safety and morale.":
+      "Leia a situação, fale com as personagens e depois tome decisões e escreva respostas. As suas escolhas afetam a produção, a qualidade, a segurança e o moral.",
+    "How do I talk to a character?": "Como falo com uma personagem?",
+    "Pick a name under “Ask someone”, type your question and press Send. Characters only know what their role would know; some share more if you ask well.":
+      "Escolha um nome em “Pergunte a alguém”, escreva a sua pergunta e prima Enviar. As personagens só sabem o que a sua função saberia; algumas partilham mais se perguntar bem.",
+    "How do decisions work?": "Como funcionam as decisões?",
+    "Click an option, or type what you would do in your own words. Each choice changes the plant status. A choice that breaks a safety-critical rule caps your score.":
+      "Clique numa opção ou escreva por palavras suas o que faria. Cada escolha altera o estado da fábrica. Uma escolha que viole uma regra crítica de segurança limita a sua pontuação.",
+    "How are written answers marked?":
+      "Como são avaliadas as respostas escritas?",
+    "Only what you submit in the answer box is marked, against what a strong answer contains. The AI suggests a mark and your trainer confirms it.":
+      "Apenas o que submeter na caixa de resposta é avaliado, por comparação com o que uma resposta forte contém. A IA sugere uma nota e o seu formador confirma-a.",
+    "Can I get a hint?": "Posso obter uma pista?",
+    "Press “Ask the Coach” at a decision or question. Hints go from general to specific and are counted. Higher levels give fewer hints.":
+      "Prima “Perguntar ao Coach” numa decisão ou pergunta. As pistas vão do geral para o específico e são contabilizadas. Os níveis mais altos dão menos pistas.",
+    "Where are the documents?": "Onde estão os documentos?",
+    "Open “Case documents” at the top. Opening a document is noted, so your trainer sees you looked things up.":
+      "Abra “Documentos do caso” no topo. A abertura de um documento fica registada, por isso o seu formador vê que consultou informação.",
+    "What are levels?": "O que são os níveis?",
+    "Level 1 gives full support. Passing a level unlocks the next one, with fewer hints and less time. The last level removes support completely.":
+      "O nível 1 dá apoio total. Passar um nível desbloqueia o seguinte, com menos pistas e menos tempo. O último nível remove completamente o apoio.",
+    "Are the characters real people?": "As personagens são pessoas reais?",
+    "No. The characters are AI. They can be wrong, like real colleagues; check important facts in the documents. Use the flag to report a reply that seems wrong.":
+      "Não. As personagens são IA. Podem estar erradas, como colegas reais; verifique os factos importantes nos documentos. Use a bandeira para assinalar uma resposta que pareça errada.",
+    "What if I leave?": "E se eu sair?",
+    "Your progress is saved. Open the simulation again and press “Resume where you left off”.":
+      "O seu progresso é guardado. Abra novamente a simulação e prima “Retomar onde parou”.",
+    "The certificate could not be signed. Try again later.":
+      "Não foi possível assinar o certificado. Tente novamente mais tarde.",
+    "A certificate is available once your trainer has approved a passed result.":
+      "O certificado fica disponível depois de o seu formador aprovar um resultado positivo.",
+    "Print / Save as PDF": "Imprimir / Guardar como PDF",
+    "Certificate of completion": "Certificado de conclusão",
+    "This certifies that": "Certifica-se que",
+    "has completed the training simulation": "concluiu a simulação de formação",
+    "Verification code": "Código de verificação",
+    "Signing…": "A assinar…",
+    "Coach support changed to: {mode}": "O apoio do Coach mudou para: {mode}",
+    "Marked twice: {a} and {b}. The two marks differ by more than 20 points, so please mark this answer yourself.":
+      "Avaliada duas vezes: {a} e {b}. As duas notas diferem mais de 20 pontos, por isso avalie esta resposta pessoalmente.",
+    "Marked twice: {a} and {b}.": "Avaliada duas vezes: {a} e {b}.",
+  },
 };
