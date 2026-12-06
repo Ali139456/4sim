@@ -3,15 +3,34 @@
 // assessor's suggestion until the trainer marks them.
 
 import { nanoid } from "nanoid";
-import type { Block, DecisionOption, KpiDelta, Kpis, Link, Rating, Run, RunEvent, Scenario } from "./types";
-import { KPI_KEYS } from "./types";
+import type { Block, Competency, DecisionOption, Grade, GradingConfig, KpiDelta, Kpis, Link, Rating, Run, RunEvent, Scenario } from "./types";
+import { DEFAULT_GRADING, KPI_KEYS } from "./types";
 
 export const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 
-export function applyEffects(kpis: Kpis, effects: KpiDelta): Kpis {
+/**
+ * How much of an effect lands, given where the KPI stands (PRD round 4, T9).
+ * "linear": all of it (then clamped to 0-100).
+ * "diminishing": full effect in the middle, fading towards the limit it pushes against,
+ * so a few good choices can't max a KPI out early: gains shrink above 50, losses shrink below 50.
+ */
+export function curvedDelta(current: number, delta: number, curve: "linear" | "diminishing" = "diminishing"): number {
+  if (curve === "linear" || !delta) return delta;
+  const room = delta > 0 ? (100 - current) / 100 : current / 100;
+  return delta * Math.min(1, Math.max(0, 2 * room));
+}
+
+export function applyEffects(kpis: Kpis, effects: KpiDelta, curve: "linear" | "diminishing" = "linear"): Kpis {
   const next = { ...kpis };
-  for (const k of KPI_KEYS) if (effects[k]) next[k] = clamp(next[k] + (effects[k] ?? 0));
+  for (const k of KPI_KEYS) if (effects[k]) next[k] = clamp(next[k] + curvedDelta(next[k], effects[k] ?? 0, curve));
   return next;
+}
+
+/** What actually changed between two KPI states (for the "+3" chips). */
+export function kpiChange(before: Kpis, after: Kpis): KpiDelta {
+  const d: KpiDelta = {};
+  for (const k of KPI_KEYS) if (after[k] !== before[k]) d[k] = after[k] - before[k];
+  return d;
 }
 
 export function blockById(s: Scenario, id: string | null | undefined): Block | undefined {
@@ -38,6 +57,7 @@ export function newRun(s: Scenario, learner: string): Run {
   return {
     id: `run-${nanoid(8)}`,
     scenarioId: s.id,
+    scenarioVersion: s.version ?? 1,
     learner,
     startedAt: new Date().toISOString(),
     kpis: { ...s.kpis },
@@ -61,7 +81,7 @@ export function applyOption(s: Scenario, run: Run, o: DecisionOption): Pick<Run,
   for (const c of o.sets ?? []) if (c.key) vars[c.key] = c.op === "add" ? (vars[c.key] ?? 0) + c.value : c.value;
   const moods = { ...Object.fromEntries(s.cast.map((c) => [c.agentId, c.mood])), ...run.moods };
   for (const [id, d] of Object.entries(o.moods ?? {})) if (d) moods[id] = clamp((moods[id] ?? 50) + d);
-  return { kpis: applyEffects(run.kpis, o.effects), vars, moods };
+  return { kpis: applyEffects(run.kpis, o.effects, s.kpiCurve ?? "diminishing"), vars, moods };
 }
 
 const compare = (a: number, op: Block["data"]["op"], b: number) => (op === ">=" ? a >= b : op === "==" ? a === b : a < b);
@@ -108,7 +128,14 @@ export function describeCondition(b: Block, s: Scenario, agentName: (id?: string
 }
 
 // --------------------------------------------------------------- scoring
-export type Verdict = "Not yet competent" | "Competent" | "Strong";
+export type Verdict = Grade;
+
+// One grading scale for the whole app (T4). The store keeps it in sync with Settings.
+let grading: GradingConfig = DEFAULT_GRADING;
+export const setGradingConfig = (g?: Partial<GradingConfig>) => {
+  grading = { ...DEFAULT_GRADING, ...g };
+};
+export const gradingConfig = () => grading;
 
 /** Open answers in a run, with the key used for marks (the event's index). */
 export function openAnswers(s: Scenario, run: Run): { key: string; event: Extract<RunEvent, { kind: "learner" }>; block?: Block }[] {
@@ -120,19 +147,52 @@ export function openAnswers(s: Scenario, run: Run): { key: string; event: Extrac
   });
 }
 
-const TRAINER_POINTS: Record<Rating, number> = { met: 90, partly: 55, not: 10 };
+export const TRAINER_POINTS: Record<Rating, number> = { met: 90, partly: 55, not: 10 };
 
-/** Points for one open answer: the trainer's mark wins, then the AI's suggestion; null = not scored yet. */
+/**
+ * Points for one open answer: the trainer's mark wins, then the AI's suggestion; null = not scored yet.
+ * When the trainer agrees with the AI's mark, the AI's finer numeric score is kept (T4).
+ */
 export function answerPoints(run: Run, key: string): { points: number; by: "trainer" | "ai" } | null {
-  const t = run.assessment?.answers?.[key]?.rating;
-  if (t) return { points: TRAINER_POINTS[t], by: "trainer" };
+  const mark = run.assessment?.answers?.[key];
   const ai = run.assessment?.ai?.[key];
+  if (mark?.rating) {
+    if (ai && (mark.acceptedAi || mark.rating === ai.rating)) return { points: ai.score, by: "trainer" };
+    return { points: TRAINER_POINTS[mark.rating], by: "trainer" };
+  }
   if (ai) return { points: ai.score, by: "ai" };
   return null;
 }
 
-export const verdictFor = (score: number, safetyGate = false): Verdict =>
-  safetyGate || score < 60 ? "Not yet competent" : score >= 80 ? "Strong" : "Competent";
+/** Competency level per competency, from the marks on the open answers linked to it (T5, T19). */
+export function competencyLevels(s: Scenario, run: Run, competencies: Competency[]) {
+  return competencies
+    .map((c) => {
+      const marks = openAnswers(s, run)
+        .filter((a) => a.block?.data.competencyId === c.id)
+        .map((a) => answerPoints(run, a.key))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p));
+      if (!marks.length) return null;
+      const points = marks.reduce((t, m) => t + m.points, 0) / marks.length;
+      const level = Math.min(c.levels.length - 1, Math.floor((points / 100) * c.levels.length));
+      // One answer is too little evidence for a firm level until the trainer confirms it.
+      const confirmed = marks.every((m) => m.by === "trainer");
+      return { c, points, level, n: marks.length, provisional: !confirmed, early: marks.length === 1 && !confirmed };
+    })
+    .filter((r): r is NonNullable<typeof r> => Boolean(r));
+}
+
+/** Grade band for a score. A safety-critical breach is always "Not yet competent". */
+export const verdictFor = (score: number, safetyGate = false, g: GradingConfig = grading): Verdict =>
+  safetyGate || score < g.developing ? "Not yet competent" : score < g.competent ? "Developing" : score < g.strong ? "Competent" : "Strong";
+
+/** Colour token for a grade. */
+export const gradeTone = (v?: Verdict | null) =>
+  v === "Strong" ? "ok" : v === "Competent" ? "brand" : v === "Developing" ? "warn" : "danger";
+
+/** Did a score pass? The assignment's pass mark wins, then the one in Settings. */
+export const passed = (score: number | undefined, passScore?: number, g: GradingConfig = grading) =>
+  score != null && score >= (passScore ?? g.passMark);
 
 export function scoreRun(
   s: Scenario,

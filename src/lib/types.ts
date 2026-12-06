@@ -71,6 +71,8 @@ export interface CastMember {
   mood: number; // 0 calm → 100 stressed
   rules: string[]; // "if … then …" rules that only apply in this scenario
   hidden: string; // what this character knows but won't say unless asked well
+  /** When the hidden fact may be shared (checked by a small classifier before each reply). */
+  revealWhen?: string;
   knowledgeIds: string[]; // extra documents for this scenario only
 }
 
@@ -202,6 +204,22 @@ export interface Scenario {
   testItems?: TestItem[];
   /** Which research questionnaires to ask. Missing = defaults (see lib/surveys). */
   research?: { pre?: boolean; post?: boolean; sus?: boolean; tlx?: boolean; motivation?: boolean };
+  /** Narration pace: learner-controlled ("Continue" on long blocks, default) or auto (reading-time pause). */
+  pacing?: "learner" | "auto";
+  /** Extra knowledge documents linked to the whole scenario (besides the cast's). */
+  documents?: string[];
+  /** Reflection prompts shown after the last block, before the questionnaires. Missing = defaults. */
+  reflection?: string[];
+  /** How decision effects move KPIs near the limits. Missing = diminishing. */
+  kpiCurve?: "linear" | "diminishing";
+  /** Content version: raised when a published scenario is edited; runs keep the version they played. */
+  version?: number;
+  /** While a new version of a published scenario is edited: the published copy learners still play. */
+  live?: Omit<Scenario, "live">;
+  /** Language of the scenario content, when it is a translated copy. */
+  lang?: Lang;
+  /** For translated copies: the scenario it was made from. */
+  sourceId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -212,12 +230,15 @@ export interface TestItem {
   options: string[];
   /** Index of the correct option. */
   correct: number;
+  /** One line shown in the debrief: why the correct answer is right. */
+  explanation?: string;
 }
 
 /** Questionnaire answers stored on a run (PRD R10-R14). */
 export interface RunSurveys {
-  pre?: { answers: number[]; score: number; at: string };
-  post?: { answers: number[]; score: number; at: string };
+  /** answers are original option indices; order = the shuffled order shown (order[q][shown] = original). */
+  pre?: { answers: number[]; score: number; at: string; order?: number[][] };
+  post?: { answers: number[]; score: number; at: string; order?: number[][] };
   sus?: { answers: number[]; score: number; at: string };
   tlx?: { scores: Record<string, number>; raw: number; at: string };
   motivation?: { answers: number[]; mean: number; at: string };
@@ -228,15 +249,39 @@ export interface RunSurveys {
 export interface KnowledgeDoc {
   id: string;
   title: string;
-  kind: "SOP" | "Standard" | "Incident report" | "Manual" | "Note";
+  kind: KnowledgeKind;
   content: string;
   approved: boolean;
+  /** Learners can open this document from "Case documents" during play. */
+  learnerVisible?: boolean;
+  /** Draft documents (e.g. created by the Co-Builder) wait for a trainer before characters use them. */
+  status?: "draft" | "approved";
   createdAt: string;
+}
+
+export type KnowledgeKind = "SOP" | "Standard" | "Incident report" | "Manual" | "Note" | "Case file" | "Data / records";
+export const KNOWLEDGE_KINDS: KnowledgeKind[] = ["SOP", "Standard", "Incident report", "Manual", "Note", "Case file", "Data / records"];
+
+/** A passage from a knowledge document that a character's reply is based on. */
+export interface SourceRef {
+  docId: string;
+  title: string;
+  excerpt: string;
 }
 
 export type RunEvent =
   | { kind: "narration"; blockId: string; text: string; at: string; scene?: string; image?: string; video?: string }
-  | { kind: "agent"; blockId?: string; agentId: string; text: string; at: string; ai: boolean }
+  | {
+      kind: "agent";
+      blockId?: string;
+      agentId: string;
+      text: string;
+      at: string;
+      ai: boolean;
+      /** The AI failed and a scripted line was used instead. */
+      fallback?: boolean;
+      sources?: SourceRef[];
+    }
   | { kind: "learner"; blockId?: string; text: string; to?: string; at: string }
   | {
       kind: "decision";
@@ -247,7 +292,13 @@ export type RunEvent =
       safetyCritical?: boolean;
       at: string;
     }
-  | { kind: "system"; text: string; at: string };
+  | { kind: "system"; text: string; at: string }
+  /** The learner opened a case document. */
+  | { kind: "doc_open"; docId: string; title?: string; at: string }
+  /** A character was allowed to share its hidden knowledge. */
+  | { kind: "reveal"; agentId: string; at: string }
+  /** The order the options of a test were shown in (per learner shuffle). */
+  | { kind: "test_order"; phase: "pre" | "post"; order: number[][]; at: string };
 
 export interface Run {
   id: string;
@@ -268,6 +319,16 @@ export interface Run {
   review: "pending" | "approved";
   surveys?: RunSurveys;
   flags?: RunFlag[];
+  /** Unsent written answer at the current question (autosaved). */
+  draft?: { blockId: string; text: string };
+  /** Reflection answers given after the last block. */
+  reflection?: { prompt: string; text: string; at: string }[];
+  /** Retention check: the test items again some days after the run (T16). */
+  retention?: { answers: number[]; score: number; at: string; daysAfter: number };
+  /** The scenario version this run played. */
+  scenarioVersion?: number;
+  /** Language the learner played in. */
+  lang?: Lang;
   /** Trainer review trail (who approved, when, and any score change with its reason). */
   approvedBy?: string;
   approvedAt?: string;
@@ -275,7 +336,7 @@ export interface Run {
   trainerNote?: string;
   /** Trainer's marking: keyed by the event's index in `events`. */
   assessment?: {
-    answers?: Record<string, { rating?: Rating; comment?: string }>;
+    answers?: Record<string, { rating?: Rating; comment?: string; /** Required when the trainer's mark differs from the AI's. */ reason?: string; /** The trainer accepted the AI's mark as is (its numeric score is kept). */ acceptedAi?: boolean; by?: string; at?: string }>;
     decisions?: Record<string, string>;
     grade?: Grade;
     /** AI assessor's suggestion per open answer (same keys as `answers`). The trainer's rating wins. */
@@ -297,7 +358,17 @@ export interface AiMark {
 }
 
 export type Rating = "met" | "partly" | "not";
-export type Grade = "Not yet competent" | "Competent" | "Strong";
+export type Grade = "Not yet competent" | "Developing" | "Competent" | "Strong";
+
+/** One grading scale used everywhere (debrief, results, classes, learner home). Lower bounds, 0-100. */
+export interface GradingConfig {
+  developing: number;
+  competent: number;
+  strong: number;
+  /** Default pass mark when an assignment doesn't set one. */
+  passMark: number;
+}
+export const DEFAULT_GRADING: GradingConfig = { developing: 50, competent: 70, strong: 85, passMark: 70 };
 
 /** Version of the consent and privacy notice. Raise it when the notice changes: everyone is asked again. */
 export const CONSENT_VERSION = 1;
@@ -323,7 +394,7 @@ export interface AccessEntry {
   runId?: string;
   by: string;
   role: Role;
-  action: "viewed" | "assessed" | "approved" | "exported" | "deleted" | "consent";
+  action: "viewed" | "assessed" | "approved" | "exported" | "deleted" | "consent" | "override" | "reopened" | "user" | "imported";
   detail?: string;
   at: string;
 }
@@ -339,8 +410,10 @@ export interface Assignment {
   /** Due date, YYYY-MM-DD (end of that day). */
   due?: string;
   note?: string;
-  /** Minimum score to count as passed; completion is enough when unset. */
+  /** Minimum score to count as passed; the default pass mark in Settings when unset. */
   passScore?: number;
+  /** Retention test: the same test items again this many days after finishing (default 21; 0 = off). */
+  retentionDays?: number;
   assignedAt: string;
 }
 export interface SchoolClass {
@@ -351,6 +424,17 @@ export interface SchoolClass {
   members: ClassMember[];
   assignments: Assignment[];
   createdAt: string;
+  updatedAt: string;
+}
+
+/** A person an admin added or invited (T17). */
+export interface ManagedUser {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  active: boolean;
+  invitedAt: string;
   updatedAt: string;
 }
 

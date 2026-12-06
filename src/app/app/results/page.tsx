@@ -6,6 +6,8 @@ import { BarChart3, CheckCircle2, Download, FileSpreadsheet, FilePen, Gauge, Shi
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { scoreRun, verdictFor } from "@/lib/engine";
+import { approvePatch, canBulkApprove, unmarkedAnswers } from "@/lib/review";
+import { fmtDateTime, plural } from "@/lib/format";
 import { KPI_KEYS } from "@/lib/types";
 import { Badge, Button, Card, Empty, IconButton, IconTile, PageHeader, cn } from "@/components/ui";
 import { downloadRunsCsv, isTestRun, pseudonyms, withResearchConsent } from "@/lib/roles";
@@ -19,6 +21,7 @@ export default function ResultsPage() {
   const runs = useStore((s) => s.runs);
   const consents = useStore((s) => s.consents);
   const scenarios = useStore((s) => s.scenarios);
+  const competencies = useStore((s) => s.competencies);
   const agents = useStore((s) => s.agents);
   const t = useT();
   const updateRun = useStore((s) => s.updateRun);
@@ -41,13 +44,18 @@ export default function ResultsPage() {
   // Researchers see pseudonymised learners, numbered the same way as on their dashboard.
   const codes = pseudonyms(researcher ? researchRuns : runs.filter((r) => r.status === "completed" && !isTestRun(r)));
   const who = (name: string) => (researcher ? codes(name) : name);
+  const lang = useStore((s) => s.lang);
   const pendingRuns = list.filter((r) => r.review === "pending" && !isTestRun(r));
+  // Bulk approve only runs where every written answer has a mark (yours, or the AI's to accept) (T4).
+  const bulkRuns = pendingRuns.filter((r) => {
+    const s = scenarios.find((x) => x.id === r.scenarioId);
+    return s && canBulkApprove(s, r);
+  });
 
   function approveAll() {
-    if (!confirm(`Approve all ${pendingRuns.length} results awaiting review? Learners will see them straight away.`)) return;
-    const at = new Date().toISOString();
-    pendingRuns.forEach((r) => updateRun(r.id, { review: "approved", approvedBy: session.name, approvedAt: at }));
-    logRuns(pendingRuns, "approved", "Approve all");
+    if (!confirm(`Approve ${plural(bulkRuns.length, "result")}? The AI's marks are accepted for answers you haven't marked, and learners see the results straight away.`)) return;
+    for (const r of bulkRuns) updateRun(r.id, approvePatch(scenarios.find((x) => x.id === r.scenarioId)!, r, session.name, "bulk approved"));
+    logRuns(bulkRuns, "approved", "Bulk approve, AI marks accepted");
   }
 
   function downloadMyData() {
@@ -70,7 +78,7 @@ export default function ResultsPage() {
 
   function exportCsv() {
     logRuns(list, "exported", "CSV export");
-    if (researcher) return downloadRunsCsv(list, scenarios, who);
+    if (researcher) return downloadRunsCsv(list, scenarios, who, competencies);
     const header = ["run_id", "learner", "scenario", "started", "finished", "outcome", "score", "safety_gate", "review", ...KPI_KEYS.map((k) => `end_${k}`), "decisions", ...Object.keys(surveyColumns({} as never))];
     const rows = list.map((r) => {
       const s = scenarios.find((x) => x.id === r.scenarioId);
@@ -115,9 +123,9 @@ export default function ResultsPage() {
             </>
           ) : (
             <>
-              {staff && pendingRuns.length > 1 && (
-                <Button onClick={approveAll}>
-                  <CheckCircle2 size={15} /> Approve all ({pendingRuns.length})
+              {staff && bulkRuns.length > 0 && (
+                <Button onClick={approveAll} title="Runs whose written answers all have a mark: yours, or the AI's to accept.">
+                  <CheckCircle2 size={15} /> Approve with AI marks ({bulkRuns.length})
                 </Button>
               )}
               {staff && testRuns.length > 0 && (
@@ -171,7 +179,7 @@ export default function ResultsPage() {
               onClick={() => setFilter(f)}
               className={cn("h-8 rounded-full border px-3 text-[13px] capitalize", filter === f ? "border-brand bg-brand-soft text-brand" : "border-line bg-surface text-ink-2")}
             >
-              {f === "pending" ? "Awaiting review" : f === "test" ? `Test runs ${testRuns.length}` : f}
+              {f === "pending" ? (staff ? `Needs my review ${pendingRuns.length}` : "Awaiting review") : f === "test" ? `Test runs ${testRuns.length}` : f}
             </button>
           ))}
         </div>
@@ -209,7 +217,7 @@ export default function ResultsPage() {
                       )}
                     </td>
                     <td className="px-3 py-3 text-ink-2">{who(r.learner)}</td>
-                    <td className="px-3 py-3 text-muted">{new Date(r.startedAt).toLocaleString()}</td>
+                    <td className="px-3 py-3 text-muted">{fmtDateTime(r.startedAt, lang)}</td>
                     <td className="px-3 py-3">
                       <Badge tone={r.outcome === "success" ? "ok" : r.outcome === "fail" ? "danger" : "warn"}>{r.outcome}</Badge>
                     </td>
@@ -236,11 +244,24 @@ export default function ResultsPage() {
                           <Link href={`/app/results/${r.id}`} className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-line-strong hover:text-ink">
                             <FilePen size={13} /> {r.review === "pending" ? "Assess" : "Open"}
                           </Link>
-                          {r.review === "pending" && (
-                            <Button size="sm" onClick={() => (updateRun(r.id, { review: "approved", approvedBy: session.name, approvedAt: new Date().toISOString() }), logRuns([r], "approved"))}>
-                              <CheckCircle2 size={13} /> Approve
-                            </Button>
-                          )}
+                          {r.review === "pending" && s && (() => {
+                            const left = unmarkedAnswers(s, r).filter((k) => !r.assessment?.ai?.[k]).length;
+                            return canBulkApprove(s, r) ? (
+                              <Button
+                                size="sm"
+                                title={unmarkedAnswers(s, r).length ? "Accepts the AI's marks for answers you haven't marked" : undefined}
+                                onClick={() => {
+                                  const p = approvePatch(s, r, session.name);
+                                  updateRun(r.id, p);
+                                  logRuns([r], "approved", `Score ${p.score}`);
+                                }}
+                              >
+                                <CheckCircle2 size={13} /> Approve
+                              </Button>
+                            ) : (
+                              <span className="text-[11.5px] text-warn">{left ? `Mark ${plural(left, "answer")} first` : "AI checking…"}</span>
+                            );
+                          })()}
                           <IconButton
                             label="Delete result"
                             className="h-8 w-8 text-muted hover:bg-danger-soft hover:text-danger"

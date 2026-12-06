@@ -1,5 +1,7 @@
 "use client";
 
+import { signInOverride } from "@/lib/users";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Copy, FlaskConical, GraduationCap, Moon, PenTool, ShieldCheck, Sun } from "lucide-react";
@@ -59,7 +61,9 @@ export default function LoginPage() {
         body: JSON.stringify({ email: demo.email, password }),
       }).catch(() => null);
       if (!res?.ok) return setError(res?.status === 401 ? "Wrong password for the demo account." : "Couldn't sign in. Try again.");
-      signIn({ name: demo.name, email: demo.email, role: demo.role });
+      const o = signInOverride(useStore.getState().users, demo.email);
+      if (o.blocked) return setError("This account has been deactivated. Ask your administrator.");
+      signIn({ name: demo.name, email: demo.email, role: o.role ?? demo.role });
       router.replace("/app");
       return;
     }
@@ -75,7 +79,9 @@ export default function LoginPage() {
       const user = res.data.user;
       if (!user) throw new Error("Check your email to confirm the account, then sign in.");
       const { data: profile } = await db.from("profiles").select("full_name, role").eq("id", user.id).maybeSingle();
-      signIn({ name: profile?.full_name ?? email.split("@")[0], email, role: (profile?.role as Role) ?? "learner" });
+      const o = signInOverride(useStore.getState().users, email);
+      if (o.blocked) throw new Error("This account has been deactivated. Ask your administrator.");
+      signIn({ name: profile?.full_name ?? o.name ?? email.split("@")[0], email, role: o.role ?? (profile?.role as Role) ?? "learner" });
       router.replace("/app");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-in failed.");

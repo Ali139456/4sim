@@ -1,10 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { gradingConfig, verdictFor } from "@/lib/engine";
 import { ArrowRight, Award, CalendarClock, CheckCircle2, Clock, Gauge, Play, RotateCcw, ShieldAlert, Target } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
-import { STATE_LABEL, STATE_TONE, dueLabel, myAssignments } from "@/lib/classes";
+import { STATE_LABEL, STATE_TONE, daysLeft, daysSince, dueLabel, dueReminders, myAssignments, retentionDue } from "@/lib/classes";
+import { useState } from "react";
+import { BellRing, Brain } from "lucide-react";
+import { Modal } from "@/components/Modal";
+import { RetentionTest } from "@/components/Surveys";
 import { Avatar, Badge, Button, Card, Progress } from "@/components/ui";
 import { Cover } from "@/components/Cover";
 import { CATEGORY_DOT } from "@/components/AppShell";
@@ -18,7 +23,12 @@ export function LearnerHome() {
   const classes = useStore((s) => s.classes);
   const t = useT();
   const assigned = myAssignments(classes, session, runs).filter((x) => scenarios.some((s) => s.id === x.a.scenarioId));
-  const openAssigned = assigned.filter((x) => x.state !== "done" && x.state !== "passed");
+  const openAssigned = assigned.filter((x) => x.state !== "passed");
+  const lang = useStore((s) => s.lang);
+  const updateRun = useStore((s) => s.updateRun);
+  const reminders = dueReminders(assigned);
+  const retention = retentionDue(assigned, (id) => (scenarios.find((s) => s.id === id)?.testItems ?? []).length > 0);
+  const [retake, setRetake] = useState<(typeof retention)[number] | null>(null);
 
   const published = scenarios.filter((s) => s.status === "published");
   const mine = runs.filter((r) => r.learner === session.name).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
@@ -39,7 +49,7 @@ export function LearnerHome() {
     const runsHere = done.filter((r) => r.scenarioId === id);
     if (runsHere.length) {
       const top = runsHere.reduce((a, r) => ((r.score ?? 0) > (a.score ?? 0) ? r : a));
-      return { label: `Best ${top.score}`, tone: (top.score ?? 0) >= 70 ? ("ok" as const) : ("warn" as const), run: top };
+      return { label: `Best ${top.score}`, tone: (top.score ?? 0) >= gradingConfig().passMark ? ("ok" as const) : ("warn" as const), run: top };
     }
     if (mine.some((r) => r.scenarioId === id && r.status === "in_progress")) return { label: "In progress", tone: "brand" as const };
     return { label: "Not started", tone: "neutral" as const };
@@ -65,6 +75,55 @@ export function LearnerHome() {
         </Link>
       </div>
 
+      {reminders.length > 0 && (
+        <div role="status" className="flex items-start gap-3 rounded-2xl border border-warn/40 bg-warn-soft px-4 py-3 text-[13.5px]">
+          <BellRing size={17} className="mt-0.5 shrink-0 text-warn" />
+          <div className="min-w-0">
+            {reminders.map((x) => {
+              const s = scenarios.find((y) => y.id === x.a.scenarioId);
+              const d = daysLeft(x.a.due!);
+              return (
+                <div key={`${x.cls.id}-${x.a.id}`}>
+                  <Link href={`/app/play/${x.a.scenarioId}`} className="font-medium hover:underline">
+                    {s?.title}
+                  </Link>{" "}
+                  <span className={d < 0 ? "text-danger" : "text-ink-2"}>{d < 0 ? `is overdue (${dueLabel(x.a.due, lang).toLowerCase()})` : `is ${dueLabel(x.a.due, lang).toLowerCase()}`}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {retention.length > 0 && (
+        <Card className="flex flex-wrap items-center gap-3 p-5">
+          <Brain size={20} className="text-ai" />
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[14px] font-semibold">Quick memory check</h3>
+            <p className="text-[12.5px] text-muted">
+              {retention.length === 1
+                ? `It's been ${daysSince(retention[0].best?.finishedAt)} days since "${scenarios.find((s) => s.id === retention[0].a.scenarioId)?.title}". Answer the same questions again to see what stuck.`
+                : `${retention.length} simulations are ready for a memory check.`}
+            </p>
+          </div>
+          <Button variant="primary" size="sm" onClick={() => setRetake(retention[0])}>
+            Start the check
+          </Button>
+        </Card>
+      )}
+      <Modal open={!!retake} title="Memory check" onClose={() => setRetake(null)} wide>
+        {retake && (
+          <RetentionTest
+            items={scenarios.find((s) => s.id === retake.a.scenarioId)?.testItems ?? []}
+            seed={`${session.name}:${retake.best!.id}:retention`}
+            onDone={(r) => {
+              updateRun(retake.best!.id, { retention: { ...r, daysAfter: daysSince(retake.best!.finishedAt) } });
+              setRetake(null);
+            }}
+          />
+        )}
+      </Modal>
+
       {assigned.length > 0 && (
         <Card className="p-5">
           <div className="flex items-center justify-between gap-3">
@@ -80,13 +139,13 @@ export function LearnerHome() {
           <div className="mt-3 divide-y divide-line">
             {assigned.map((x) => {
               const s = scenarios.find((y) => y.id === x.a.scenarioId)!;
-              const finished = x.state === "done" || x.state === "passed";
+              const finished = x.state === "passed";
               return (
                 <div key={`${x.cls.id}-${x.a.id}`} className="flex flex-wrap items-center gap-3 py-3">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[13.5px] font-medium">{s.title}</div>
                     <div className={`text-[12px] ${x.state === "overdue" ? "text-danger" : "text-muted"}`}>
-                      {dueLabel(x.a.due)}
+                      {dueLabel(x.a.due, lang)}
                       {x.a.passScore !== undefined && ` · pass mark ${x.a.passScore}`}
                       {x.a.note && ` · ${x.a.note}`}
                     </div>
@@ -144,7 +203,7 @@ export function LearnerHome() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Progress" value={`${pct(finishedCount, published.length)}%`} icon={<Target size={14} />} delta={`${finishedCount}/${published.length}`} meta="simulations done" bar={pct(finishedCount, published.length)} />
         <StatCard label="Average score" value={scores.length ? Math.round(mean(scores)) : "–"} icon={<Gauge size={14} />} delta={`${done.length} ${done.length === 1 ? "run" : "runs"}`} meta="confirmed by trainer" spark={scores} color="var(--brand)" />
-        <StatCard label="Best score" value={best ?? "–"} icon={<Award size={14} />} delta={best !== null && best >= 70 ? "passed" : "pass at 70"} meta="your top run" bar={best ?? 0} />
+        <StatCard label="Best score" value={best ?? "–"} icon={<Award size={14} />} delta={best !== null ? verdictFor(best) : `pass at ${gradingConfig().passMark}`} meta="your top run" bar={best ?? 0} />
         <StatCard
           label="Safety gates"
           value={gates}

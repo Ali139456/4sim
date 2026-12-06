@@ -85,5 +85,48 @@ export function surveyColumns(run: Run) {
     ...Object.fromEntries(TLX_SCALES.map((x) => [`tlx_${x.key}`, tlx?.[x.key] ?? ""])),
     motivation: s.motivation?.mean ?? "",
     survey_skipped: s.skipped ? 1 : 0,
+    retention_score: run.retention?.score ?? "",
+    days_after: run.retention?.daysAfter ?? "",
   } as Record<string, string | number>;
+}
+
+/** Seeded pseudo-random numbers (mulberry32), so a learner's shuffle can be reproduced. */
+function rng(seed: string) {
+  let h = 1779033703 ^ seed.length;
+  for (let i = 0; i < seed.length; i++) {
+    h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return () => {
+    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    const t = (h ^= h >>> 16) >>> 0;
+    return t / 4294967296;
+  };
+}
+
+/**
+ * Option order per question for one learner (T11): order[i][shownPosition] = original option index.
+ * Answers are always stored as original indices, so scoring and pre/post comparison don't change.
+ */
+export function shuffleOrder(items: TestItem[], seed: string): number[][] {
+  const r = rng(seed);
+  return items.map((it) => {
+    const idx = it.options.map((_, k) => k);
+    for (let k = idx.length - 1; k > 0; k--) {
+      const j = Math.floor(r() * (k + 1));
+      [idx[k], idx[j]] = [idx[j], idx[k]];
+    }
+    return idx;
+  });
+}
+
+/** Builder warning: the correct answer sits in the same position in more than 60% of items. */
+export function positionBias(items: TestItem[]): { position: number; share: number } | null {
+  if (items.length < 3) return null;
+  const counts = new Map<number, number>();
+  for (const it of items) counts.set(it.correct, (counts.get(it.correct) ?? 0) + 1);
+  const [position, n] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  const share = n / items.length;
+  return share > 0.6 ? { position, share } : null;
 }

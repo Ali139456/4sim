@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Database, Globe, RotateCcw, Sparkles } from "lucide-react";
+import { Database, Globe, Medal, RotateCcw, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { LANGS, useT } from "@/lib/i18n";
 import { aiStatus } from "@/lib/ai/client";
 import { supabaseEnabled } from "@/lib/supabase/client";
 import { useSyncStatus } from "@/lib/supabase/sync";
-import { Badge, Button, Card, PageHeader, cn } from "@/components/ui";
+import { Badge, Button, Card, Input, PageHeader, cn } from "@/components/ui";
+import { DEFAULT_GRADING, type GradingConfig } from "@/lib/types";
 
 export default function SettingsPage() {
   const sync = useSyncStatus();
@@ -43,6 +44,8 @@ export default function SettingsPage() {
           ))}
         </div>
       </Card>
+
+      {(session.role === "admin" || session.role === "educator") && <GradingCard />}
 
       {session.role === "admin" && (
       <Card className="p-6">
@@ -101,5 +104,48 @@ export default function SettingsPage() {
       </Card>
       )}
     </div>
+  );
+}
+
+/** One grading scale for the whole app: debrief, results, classes and the learner home (T4). */
+function GradingCard() {
+  const grading = useStore((s) => s.grading);
+  const setGrading = useStore((s) => s.setGrading);
+  const fields: { key: keyof GradingConfig; label: string }[] = [
+    { key: "developing", label: "Developing from" },
+    { key: "competent", label: "Competent from" },
+    { key: "strong", label: "Strong from" },
+    { key: "passMark", label: "Default pass mark" },
+  ];
+  const valid = grading.developing < grading.competent && grading.competent < grading.strong;
+  return (
+    <Card className="p-6">
+      <h3 className="flex items-center gap-2 font-semibold">
+        <Medal size={17} /> Grading
+      </h3>
+      <p className="mt-1 text-[13px] text-muted">
+        Under {grading.developing}: Not yet competent · {grading.developing}–{grading.competent - 1}: Developing · {grading.competent}–{grading.strong - 1}: Competent · {grading.strong}+: Strong. A safety-critical
+        breach is always Not yet competent. An assignment&apos;s own pass mark wins over the default.
+      </p>
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {fields.map((f) => (
+          <label key={f.key} className="text-[12.5px] text-ink-2">
+            {f.label}
+            <Input
+              type="number"
+              min={1}
+              max={100}
+              value={grading[f.key]}
+              onChange={(e) => setGrading({ [f.key]: Math.max(1, Math.min(100, Number(e.target.value) || 0)) })}
+              className="mt-1 h-9 font-mono"
+            />
+          </label>
+        ))}
+      </div>
+      {!valid && <p className="mt-2 text-[12.5px] text-danger">Each band must start above the one before it.</p>}
+      <button className="mt-3 text-[12.5px] text-brand hover:underline" onClick={() => setGrading(DEFAULT_GRADING)}>
+        Reset to 50 / 70 / 85, pass 70
+      </button>
+    </Card>
   );
 }

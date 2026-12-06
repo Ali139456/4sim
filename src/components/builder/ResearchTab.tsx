@@ -1,6 +1,7 @@
 "use client";
 
 import { nanoid } from "nanoid";
+import { positionBias } from "@/lib/surveys";
 import { Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { Scenario, TestItem } from "@/lib/types";
@@ -73,8 +74,24 @@ export function ResearchTab({ scenario }: { scenario: Scenario }) {
                 Add option
               </button>
             )}
+            <Input
+              value={it.explanation ?? ""}
+              placeholder="Why this answer is right (one line, shown in the debrief)"
+              onChange={(e) => setItem(i, { explanation: e.target.value || undefined })}
+              aria-label={`Explanation for question ${i + 1}`}
+              className="h-9 text-[13px]"
+            />
           </div>
         ))}
+        {(() => {
+          const bias = positionBias(items);
+          return bias ? (
+            <p className="rounded-lg bg-warn-soft px-3 py-2 text-[12.5px] text-warn" role="status">
+              The right answer is option {String.fromCharCode(65 + bias.position)} in {Math.round(bias.share * 100)}% of the questions. Learners can guess the pattern: mix up the
+              positions. (Options are also shuffled for each learner.)
+            </p>
+          ) : null;
+        })()}
         <Button onClick={() => setItems([...items, { id: `t-${nanoid(6)}`, question: "", options: ["", "", ""], correct: 0 }])}>
           <Plus size={15} /> Add question
         </Button>

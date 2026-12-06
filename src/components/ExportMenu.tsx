@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, FileJson, ListOrdered, Share2 } from "lucide-react";
+import { BarChart3, ChevronDown, FileJson, ListOrdered, MessageSquareText, Share2 } from "lucide-react";
+import { useStore } from "@/lib/store";
 import type { Run, Scenario } from "@/lib/types";
 import { logRuns } from "@/lib/audit";
-import { downloadResearchJson, downloadRunLogCsv, downloadXapi, type ExportOpts } from "@/lib/researchExport";
+import { downloadAnswersCsv, downloadDecisionSharesCsv, downloadResearchJson, downloadRunLogCsv, downloadXapi, type ExportOpts } from "@/lib/researchExport";
 import { Button } from "@/components/ui";
 
 /** Extra export formats: event log, JSON with codebook, xAPI (PRD R05-R09). */
-export function ExportMenu({ runs, scenarios, opts }: { runs: Run[]; scenarios: Scenario[]; opts: ExportOpts }) {
+export function ExportMenu({ runs, scenarios, opts: base }: { runs: Run[]; scenarios: Scenario[]; opts: ExportOpts }) {
+  const competencies = useStore((s) => s.competencies);
+  const opts = { ...base, competencies: base.competencies ?? competencies };
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -25,6 +28,8 @@ export function ExportMenu({ runs, scenarios, opts }: { runs: Run[]; scenarios: 
 
   const items = [
     { label: "Event log (CSV)", text: "Every message and decision with timing", icon: ListOrdered, run: () => downloadRunLogCsv(runs, scenarios, opts) },
+    { label: "Answers and marks (CSV)", text: "Written answers with AI and trainer marks and reasons", icon: MessageSquareText, run: () => downloadAnswersCsv(runs, scenarios, opts) },
+    { label: "Decision shares (CSV)", text: "Per decision: % of runs choosing each option", icon: BarChart3, run: () => downloadDecisionSharesCsv(runs, scenarios) },
     { label: "JSON with codebook", text: "All runs, events and questionnaires, with variable definitions", icon: FileJson, run: () => downloadResearchJson(runs, scenarios, opts) },
     { label: "xAPI statements", text: "For a learning record store (xAPI 1.0.3)", icon: Share2, run: () => downloadXapi(runs, scenarios, opts) },
   ];

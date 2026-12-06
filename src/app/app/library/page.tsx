@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Copy, LayoutGrid, LibraryBig, Pencil, Play, Search, Sparkles, Trash2, X } from "lucide-react";
+import { Copy, Download, LayoutGrid, LibraryBig, Pencil, Play, Search, Sparkles, Trash2, Upload, X } from "lucide-react";
+import { Modal } from "@/components/Modal";
+import { bundleFileName, exportBundle, parseBundle, planImport, type ImportPlan } from "@/lib/scenarioIo";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
-import type { Category } from "@/lib/types";
+import type { Category, Scenario } from "@/lib/types";
 import { Avatar, Badge, Button, Card, Empty, IconButton, Input, PageHeader, cn } from "@/components/ui";
 import { Cover } from "@/components/Cover";
 
@@ -27,6 +29,40 @@ function Library() {
   const createScenario = useStore((s) => s.createScenario);
   const duplicateScenario = useStore((s) => s.duplicateScenario);
   const deleteScenario = useStore((s) => s.deleteScenario);
+  const knowledge = useStore((s) => s.knowledge);
+  const competencies = useStore((s) => s.competencies);
+  const importScenario = useStore((s) => s.importScenario);
+  const logAccess = useStore((s) => s.logAccess);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [plan, setPlan] = useState<ImportPlan | null>(null);
+  const [importError, setImportError] = useState("");
+
+  const exportOne = (s: Scenario) => {
+    const body = JSON.stringify(exportBundle(s, agents, knowledge, competencies), null, 2);
+    const url = URL.createObjectURL(new Blob([body], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = bundleFileName(s);
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  const readImport = async (f: File) => {
+    setImportError("");
+    try {
+      const b = parseBundle(await f.text());
+      const st = useStore.getState();
+      setPlan(planImport(b, { scenarios: st.scenarios, agents: st.agents, knowledge: st.knowledge, competencies: st.competencies }));
+    } catch (e) {
+      setImportError(e instanceof Error ? e.message : "This file could not be read.");
+    }
+  };
+  const confirmImport = () => {
+    if (!plan) return;
+    const s = importScenario(plan);
+    logAccess({ learner: "", by: session.name, role: session.role, action: "imported", detail: s.title });
+    setPlan(null);
+    router.push(`/app/builder/${s.id}`);
+  };
   const t = useT();
   const router = useRouter();
   const params = useSearchParams();
@@ -61,12 +97,67 @@ function Library() {
         subtitle={staff ? "All simulations. Drafts are only visible to educators." : "Pick a simulation to play."}
         actions={
           staff && (
-            <Button variant="ai" onClick={() => router.push("/app/library?new=1")}>
-              <Sparkles size={16} /> {t("newSimulation")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                aria-label="Scenario file to import"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void readImport(f);
+                  e.target.value = "";
+                }}
+              />
+              <Button onClick={() => fileRef.current?.click()}>
+                <Upload size={15} /> Import
+              </Button>
+              <Button variant="ai" onClick={() => router.push("/app/library?new=1")}>
+                <Sparkles size={16} /> {t("newSimulation")}
+              </Button>
+            </div>
           )
         }
       />
+
+      {importError && (
+        <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-2.5 text-[13px] text-danger">
+          Import failed: {importError}
+        </p>
+      )}
+      <Modal
+        open={!!plan}
+        title="Import simulation"
+        onClose={() => setPlan(null)}
+        footer={
+          <>
+            <Button onClick={() => setPlan(null)}>Cancel</Button>
+            <Button variant="primary" onClick={confirmImport}>
+              Import as draft
+            </Button>
+          </>
+        }
+      >
+        {plan && (
+          <div className="space-y-3 text-[13.5px]">
+            <p>
+              <span className="font-semibold">{plan.scenario.title}</span> · {plan.scenario.nodes.length} blocks · {plan.scenario.cast.length} characters
+            </p>
+            <ul className="list-disc space-y-0.5 pl-5 text-ink-2">
+              <li>{plan.agents.length} new characters, {plan.knowledge.length} new documents, {plan.competencies.length} new competencies</li>
+              <li>It is added as a draft, so you can check it before learners see it. Nothing in this workspace is overwritten.</li>
+            </ul>
+            {plan.notes.length > 0 && (
+              <ul className="space-y-1 rounded-lg bg-warn-soft px-3 py-2 text-[12.5px] text-warn">
+                {plan.notes.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </Modal>
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full max-w-xs">
@@ -150,6 +241,9 @@ function Library() {
                   <div className="ml-auto flex shrink-0 items-center gap-1">
                     {staff && (
                       <>
+                        <IconButton label="Export" onClick={() => exportOne(s)}>
+                          <Download size={15} />
+                        </IconButton>
                         <IconButton label="Duplicate" onClick={() => duplicateScenario(s.id)}>
                           <Copy size={15} />
                         </IconButton>

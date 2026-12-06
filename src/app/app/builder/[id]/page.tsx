@@ -47,6 +47,7 @@ function Builder({ id }: { id: string }) {
   const scenario = useStore((s) => s.scenarios.find((x) => x.id === id));
   const session = useStore((s) => s.session)!;
   const updateScenario = useStore((s) => s.updateScenario);
+  const discardDraft = useStore((s) => s.discardDraft);
   const t = useT();
   const router = useRouter();
   const params = useSearchParams();
@@ -89,7 +90,14 @@ function Builder({ id }: { id: string }) {
           onChange={(e) => updateScenario(scenario.id, { title: e.target.value })}
           className="min-w-0 max-w-[320px] flex-1 basis-32 rounded-lg bg-transparent px-2 py-1 text-[15px] font-semibold hover:bg-subtle focus:bg-subtle focus:outline-none"
         />
-        <Badge tone={scenario.status === "published" ? "ok" : "warn"}>{scenario.status === "published" ? t("published") : t("draft")}</Badge>
+        <Badge tone={scenario.status === "published" && !scenario.live ? "ok" : "warn"}>
+          {scenario.live ? `v${scenario.version ?? 2} draft` : scenario.status === "published" ? `${t("published")} · v${scenario.version ?? 1}` : t("draft")}
+        </Badge>
+        {scenario.live && (
+          <span className="hidden text-[12px] text-muted lg:inline" title="Learners keep playing the published version until you publish the changes. Runs record the version they played.">
+            Learners still play v{scenario.live.version ?? 1}
+          </span>
+        )}
         <div className="flex items-center">
           <button onClick={history.undo} disabled={!history.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle disabled:opacity-35">
             <Undo2 size={17} />
@@ -148,7 +156,18 @@ function Builder({ id }: { id: string }) {
         <Button onClick={() => router.push(`/app/play/${scenario.id}?test=1`)} disabled={scenario.nodes.length < 2}>
           <Play size={15} /> Test
         </Button>
-        {scenario.status === "published" ? (
+        {scenario.live ? (
+          <>
+            <Button onClick={() => confirm(`Discard your changes and go back to v${scenario.live?.version ?? 1}?`) && discardDraft(scenario.id)}>Discard changes</Button>
+            <Button
+              variant="primary"
+              onClick={() => (errors.length ? setShowIssues(true) : updateScenario(scenario.id, { status: "published" }))}
+              title={errors.length ? "Fix the errors first" : undefined}
+            >
+              Publish v{scenario.version ?? 2}
+            </Button>
+          </>
+        ) : scenario.status === "published" ? (
           <Button onClick={() => updateScenario(scenario.id, { status: "draft" })}>Unpublish</Button>
         ) : (
           <Button

@@ -4,8 +4,14 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { nanoid } from "nanoid";
-import type { AccessEntry, Agent, Competency, Consent, Factor, KnowledgeDoc, Lang, Run, Scenario, SchoolClass, Session } from "./types";
-import { applyContentFixes, seedAgents, seedCompetencies, seedFactors, seedKnowledge, seedScenarios } from "./seed";
+import type { AccessEntry, Agent, Competency, Consent, Factor, GradingConfig, KnowledgeDoc, Lang, ManagedUser, Run, Scenario, SchoolClass, Session } from "./types";
+import { DEFAULT_GRADING } from "./types";
+import { applyContentFixes as baseFixes, seedAgents, seedCompetencies, seedFactors, seedKnowledge, seedScenarios } from "./seed";
+import { migrateScenario } from "./migrations";
+import { applyVersioning, type ImportPlan } from "./scenarioIo";
+import { setGradingConfig } from "./engine";
+
+const applyContentFixes = (xs: Scenario[]) => baseFixes(xs).map(migrateScenario);
 
 const now = () => new Date().toISOString();
 
@@ -21,6 +27,13 @@ interface State {
   classes: SchoolClass[];
   factors: Factor[];
   competencies: Competency[];
+  /** Grade bands and default pass mark (Settings). */
+  grading: GradingConfig;
+  /** People managed by an admin (T17). Demo/local store; a database can replace it later. */
+  users: ManagedUser[];
+
+  setGrading: (g: Partial<GradingConfig>) => void;
+  saveUser: (u: ManagedUser) => void;
 
   signIn: (s: Session) => void;
   signOut: () => void;
@@ -30,6 +43,10 @@ interface State {
   updateScenario: (id: string, patch: Partial<Scenario> | ((s: Scenario) => Scenario)) => void;
   deleteScenario: (id: string) => void;
   duplicateScenario: (id: string) => Scenario | null;
+  /** Throw away the edits to a published scenario and go back to the published version. */
+  discardDraft: (id: string) => void;
+  /** Add an imported scenario with its agents, documents and competencies. */
+  importScenario: (p: ImportPlan) => Scenario;
 
   createAgent: (partial?: Partial<Agent>) => Agent;
   updateAgent: (id: string, patch: Partial<Agent>) => void;
@@ -75,6 +92,15 @@ export const useStore = create<State>()(
       factors: seedFactors,
       competencies: seedCompetencies,
       access: [],
+      grading: DEFAULT_GRADING,
+      users: [],
+
+      setGrading: (g) => {
+        const grading = { ...get().grading, ...g };
+        setGradingConfig(grading);
+        set({ grading });
+      },
+      saveUser: (u) => set({ users: get().users.some((x) => x.id === u.id) ? get().users.map((x) => (x.id === u.id ? u : x)) : [...get().users, u] }),
 
       signIn: (session) => set({ session }),
       signOut: () => set({ session: null }),
@@ -108,7 +134,7 @@ export const useStore = create<State>()(
           scenarios: get().scenarios.map((s) => {
             if (s.id !== id) return s;
             const next = typeof patch === "function" ? patch(s) : { ...s, ...patch };
-            return { ...next, updatedAt: now() };
+            return { ...applyVersioning(s, next, typeof patch === "function" ? null : Object.keys(patch)), updatedAt: now() };
           }),
         }),
       deleteScenario: (id) => set({ scenarios: get().scenarios.filter((s) => s.id !== id) }),
@@ -120,6 +146,8 @@ export const useStore = create<State>()(
           id: `sc-${nanoid(8)}`,
           title: `${src.title} (copy)`,
           status: "draft",
+          live: undefined,
+          version: 1,
           createdAt: now(),
           updatedAt: now(),
         };
@@ -127,6 +155,19 @@ export const useStore = create<State>()(
         return copy;
       },
 
+      discardDraft: (id) =>
+        set({
+          scenarios: get().scenarios.map((s) => (s.id === id && s.live ? { ...s.live, id: s.id, status: "published", live: undefined, updatedAt: now() } : s)),
+        }),
+      importScenario: (p) => {
+        set({
+          scenarios: [p.scenario, ...get().scenarios],
+          agents: [...get().agents, ...p.agents],
+          knowledge: [...get().knowledge, ...p.knowledge],
+          competencies: [...get().competencies, ...p.competencies],
+        });
+        return p.scenario;
+      },
       createAgent: (partial) => {
         const a: Agent = {
           id: `ag-${nanoid(8)}`,
@@ -211,9 +252,12 @@ export const useStore = create<State>()(
     {
       name: "4sim-store-v1",
       storage: createJSONStorage(() => localStorage),
-      version: 4,
+      version: 5,
+      onRehydrateStorage: () => (state) => setGradingConfig(state?.grading),
       migrate: (persisted) => {
         const s = { ...(persisted as Partial<State>) };
+        if (!s.grading) s.grading = DEFAULT_GRADING;
+        if (!s.users) s.users = [];
         if (s.scenarios) s.scenarios = applyContentFixes(s.scenarios);
         if (!s.factors?.length) s.factors = seedFactors;
         if (!s.competencies?.length) s.competencies = seedCompetencies;

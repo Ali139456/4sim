@@ -6,7 +6,11 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Lock, MessageSquareQuote, RotateCcw, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
-import { answerPoints, openAnswers, scoreRun, verdictFor } from "@/lib/engine";
+import { answerPoints, competencyLevels, gradeTone, openAnswers, scoreRun, verdictFor } from "@/lib/engine";
+import { MIN_REASON, acceptAllAi, approvePatch, unmarkedAnswers } from "@/lib/review";
+import { Modal } from "@/components/Modal";
+import { KnowledgeCheck, NextSteps } from "@/components/debrief/Learning";
+import { fmtDate, fmtDateTime, plural } from "@/lib/format";
 import { assessAndSave, rescored } from "@/lib/assess";
 import { isTestRun, pseudonyms, withResearchConsent } from "@/lib/roles";
 import { logRuns } from "@/lib/audit";
@@ -24,8 +28,11 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
   const session = useStore((s) => s.session)!;
   const updateRun = useStore((s) => s.updateRun);
   const deleteRuns = useStore((s) => s.deleteRuns);
+  const lang = useStore((s) => s.lang);
   const router = useRouter();
   const t = useT();
+  const [reopening, setReopening] = useState(false);
+  const [reopenReason, setReopenReason] = useState("");
 
   const staff = session.role === "educator" || session.role === "admin";
   const researcher = session.role === "researcher";
@@ -82,6 +89,9 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
   };
   const log = (action: string) => [...(run.audit ?? []), { at: new Date().toISOString(), by: session.name, action }];
   const conversations = run.events.filter((e) => e.kind === "learner" && !e.blockId).length;
+  const unmarked = unmarkedAnswers(scenario, run);
+  const acceptable = unmarked.filter((k) => run.assessment?.ai?.[k]).length;
+  const aiRunning = run.assessment?.aiStatus === "running";
 
   return (
     <div className="space-y-6">
@@ -103,7 +113,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
             <h1 className="mt-3 text-[28px] font-semibold leading-tight tracking-tight">{scenario.title}</h1>
             <div className="mt-2 flex flex-wrap gap-2 text-[12.5px] text-ink-2">
               <span className="rounded-md bg-subtle px-2 py-0.5">{who}</span>
-              <span className="rounded-md bg-subtle px-2 py-0.5">{new Date(run.startedAt).toLocaleString()}</span>
+              <span className="rounded-md bg-subtle px-2 py-0.5">{fmtDateTime(run.startedAt, lang)}</span>
               {scenario.category && <span className="rounded-md bg-subtle px-2 py-0.5">{scenario.category}</span>}
             </div>
 
@@ -119,7 +129,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                     {verdict}
                   </span>
                   {run.scoreChange && <div className="mt-2 text-[12px] text-muted">Calculated {run.scoreChange.from}, changed by trainer</div>}
-                  {ungraded > 0 && <div className="mt-2 text-[12px] text-warn">{ungraded} written answer{ungraded === 1 ? "" : "s"} not scored yet</div>}
+                  {ungraded > 0 && <div className="mt-2 text-[12px] text-warn">{plural(ungraded, "written answer")} not scored yet</div>}
                 </div>
               </div>
               <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3">
@@ -187,7 +197,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
           {run.review === "approved" && run.approvedBy && (
             <p className="mt-2 text-[12.5px] text-ok">
               Approved by {run.approvedBy}
-              {run.approvedAt && ` on ${new Date(run.approvedAt).toLocaleDateString()}`}
+              {run.approvedAt && ` on ${fmtDate(run.approvedAt, lang)}`}
             </p>
           )}
           {run.scoreChange && (
@@ -196,7 +206,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                 Score changed {run.scoreChange.from} → {run.scoreChange.to}
               </div>
               <div className="text-muted">
-                “{run.scoreChange.reason}” · {run.scoreChange.by}, {new Date(run.scoreChange.at).toLocaleDateString()}
+                “{run.scoreChange.reason}” · {run.scoreChange.by}, {fmtDate(run.scoreChange.at, lang)}
               </div>
             </div>
           )}
@@ -215,32 +225,83 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               by={session.name}
               locked={released}
               onSave={(patch) => {
-                updateRun(run.id, patch.scoreChange || patch.score !== undefined ? { ...patch, audit: log(`score ${patch.score}`) } : patch);
-                logRuns([run], "assessed");
+                if (patch.scoreChange) {
+                  updateRun(run.id, { ...patch, audit: log(`score ${patch.scoreChange.from} → ${patch.scoreChange.to}: ${patch.scoreChange.reason}`) });
+                  logRuns([run], "override", `Score ${patch.scoreChange.from} → ${patch.scoreChange.to}. Reason: ${patch.scoreChange.reason}`);
+                } else {
+                  updateRun(run.id, patch.score !== undefined ? { ...patch, audit: log(`score ${patch.score}`) } : patch);
+                  logRuns([run], "assessed");
+                }
               }}
             />
           )}
-          {staff && (
-            <Button
-              className="mt-4 w-full"
-              variant={run.review === "approved" ? "secondary" : "primary"}
-              onClick={() => {
-                if (run.review === "approved") return updateRun(run.id, { review: "pending", approvedBy: undefined, approvedAt: undefined, audit: log("reopened") });
-                const unmarked = answers.filter((a) => !run.assessment?.answers?.[a.key]?.rating).length;
-                if (unmarked && !confirm(`${unmarked} written answer${unmarked === 1 ? " has" : "s have"} no mark from you yet${ungraded ? "" : " (the AI's suggestion will count)"}. Approve anyway?`)) return;
-                updateRun(run.id, { review: "approved", approvedBy: session.name, approvedAt: new Date().toISOString(), score: finalScore, audit: log(`approved, score ${finalScore}`) });
-                logRuns([run], "approved", `Score ${finalScore}`);
-              }}
-            >
-              {run.review === "approved" ? (
-                "Reopen review"
-              ) : (
-                <>
-                  <CheckCircle2 size={16} /> Approve and release to learner
-                </>
+          {staff && !released && (
+            <div className="mt-4 space-y-2">
+              {unmarked.length > 0 && (
+                <div className="rounded-lg bg-warn-soft px-3 py-2 text-[12.5px] text-warn" role="status">
+                  {aiRunning ? "AI is still checking the written answers. " : ""}
+                  Mark {plural(unmarked.length, "written answer")} first{acceptable ? ", or accept the AI's marks" : ""}.
+                </div>
               )}
+              {acceptable > 0 && (
+                <Button
+                  className="w-full"
+                  onClick={() => {
+                    saveMarks({ assessment: acceptAllAi(scenario, run, session.name) });
+                    updateRun(run.id, { audit: log(`accepted ${plural(acceptable, "AI mark")}`) });
+                  }}
+                >
+                  <Sparkles size={15} /> Accept all AI marks ({acceptable})
+                </Button>
+              )}
+              <Button
+                className="w-full"
+                variant="primary"
+                disabled={unmarked.length > 0}
+                onClick={() => {
+                  const patch = approvePatch(scenario, run, session.name);
+                  updateRun(run.id, patch);
+                  logRuns([run], "approved", `Score ${patch.score}`);
+                }}
+              >
+                <CheckCircle2 size={16} /> Approve and release to learner
+              </Button>
+            </div>
+          )}
+          {staff && released && (
+            <Button className="mt-4 w-full" onClick={() => setReopening(true)}>
+              Reopen review
             </Button>
           )}
+          <Modal
+            open={reopening}
+            title="Reopen this review?"
+            onClose={() => setReopening(false)}
+            footer={
+              <>
+                <Button onClick={() => setReopening(false)}>Cancel</Button>
+                <Button
+                  variant="primary"
+                  disabled={reopenReason.trim().length < MIN_REASON}
+                  onClick={() => {
+                    const reason = reopenReason.trim();
+                    updateRun(run.id, { review: "pending", approvedBy: undefined, approvedAt: undefined, audit: log(`reopened: ${reason}`) });
+                    logRuns([run], "reopened", `Reason: ${reason}`);
+                    setReopening(false);
+                    setReopenReason("");
+                  }}
+                >
+                  Reopen
+                </Button>
+              </>
+            }
+          >
+            <p className="text-[13.5px] text-ink-2">The learner stops seeing this result as approved until you approve it again. The reason is kept in the access log.</p>
+            <label htmlFor="reopen-reason" className="mt-3 block text-[13px] font-medium">
+              Reason (at least {MIN_REASON} characters)
+            </label>
+            <Textarea id="reopen-reason" rows={2} value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} className="mt-1" />
+          </Modal>
           {!researcher && (
           <Link href={`/app/play/${scenario.id}`}>
             <Button className="mt-2 w-full">
@@ -285,7 +346,7 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
               <ul className="mt-2 space-y-1">
                 {run.audit!.map((a, k) => (
                   <li key={k}>
-                    {new Date(a.at).toLocaleString()} · {a.by}: {a.action}
+                    {fmtDateTime(a.at, lang)} · {a.by}: {a.action}
                   </li>
                 ))}
               </ul>
@@ -294,7 +355,9 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
         </Card>
       </div>
 
+      <KnowledgeCheck run={run} scenario={scenario} />
       <CompetencyProfile run={run} scenario={scenario} />
+      <NextSteps run={run} scenario={scenario} />
 
       <Card className="p-7">
         <h2 className="font-semibold">{staff || researcher ? "Decisions" : "Your decisions"}</h2>
@@ -387,9 +450,15 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                       locked={released}
                       released={released}
                       value={run.assessment?.answers?.[key]}
+                      ai={ai?.rating}
                       suggested={ai?.rating ?? (must.length ? (hit.length === must.length ? "met" : hit.length ? "partly" : "not") : undefined)}
                       suggestedBy={ai ? "AI" : "keywords"}
-                      onSave={(v) => saveMarks({ assessment: { ...run.assessment, answers: { ...run.assessment?.answers, [key]: v } } })}
+                      onSave={(v) => {
+                        const stamped = v.rating ? { ...v, by: session.name, at: new Date().toISOString() } : v;
+                        saveMarks({ assessment: { ...run.assessment, answers: { ...run.assessment?.answers, [key]: stamped } } });
+                        if (v.rating && ai && v.rating !== ai.rating && v.reason)
+                          logRuns([run], "override", `Answer "${block?.data.title ?? key}": AI ${ai.rating} → trainer ${v.rating}. Reason: ${v.reason}`);
+                      }}
                     />
                   )}
                 </div>
@@ -398,6 +467,20 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
           </div>
         </Card>
       )}
+
+      {run.reflection?.length ? (
+        <Card className="p-7">
+          <h2 className="font-semibold">{staff || researcher ? "Reflection" : "Your reflection"}</h2>
+          <div className="mt-3 space-y-3">
+            {run.reflection.map((r, i) => (
+              <div key={i}>
+                <div className="text-[12.5px] font-medium text-muted">{r.prompt}</div>
+                <p className="mt-0.5 whitespace-pre-wrap text-[14px]">{r.text}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
 
       <Card className="p-7">
         <h2 className="font-semibold">Full transcript</h2>
@@ -423,7 +506,17 @@ export default function DebriefPage({ params }: { params: Promise<{ runId: strin
                 </p>
               );
             }
-            if (e.kind === "learner") return <p key={i}><span className="font-semibold">{staff || researcher ? "Learner" : "You"}:</span> {e.text}</p>;
+            if (e.kind === "learner")
+              return (
+                <p key={i}>
+                  <span className="font-semibold">
+                    {staff || researcher ? "Learner" : "You"}
+                    {e.blockId ? " (answer)" : e.to ? ` → ${agents.find((a) => a.id === e.to)?.name ?? ""}` : ""}:
+                  </span>{" "}
+                  {e.text}
+                </p>
+              );
+            if (e.kind === "doc_open") return <p key={i} className="text-[12px] text-muted">Opened “{e.title ?? e.docId}”</p>;
             if (e.kind === "decision") return <p key={i} className="font-medium text-brand">→ {e.label}</p>;
             return null;
           })}
@@ -442,10 +535,10 @@ const RATINGS: { value: Rating; label: string; tone: "ok" | "warn" | "danger" }[
   { value: "partly", label: "Partly met", tone: "warn" },
   { value: "not", label: "Not met", tone: "danger" },
 ];
-const GRADES: Grade[] = ["Not yet competent", "Competent", "Strong"];
+const GRADES: Grade[] = ["Not yet competent", "Developing", "Competent", "Strong"];
 
 function verdictColor(v: string) {
-  return v === "Strong" ? "var(--ok)" : v === "Competent" ? "var(--brand)" : "var(--danger)";
+  return `var(--${gradeTone(v as Grade)})`;
 }
 
 /** Circular score gauge, 0–100. */
@@ -502,12 +595,13 @@ function ItemComment({ staff, locked, released, value, onSave }: { staff: boolea
   );
 }
 
-/** Mark an open answer Met / Partly met / Not met, with a comment. */
+/** Mark an open answer Met / Partly met / Not met, with a comment. Disagreeing with the AI needs a reason (T4). */
 function AnswerMark({
   staff,
   locked,
   released,
   value,
+  ai,
   suggested,
   suggestedBy,
   onSave,
@@ -515,11 +609,14 @@ function AnswerMark({
   staff: boolean;
   locked: boolean;
   released: boolean;
-  value?: { rating?: Rating; comment?: string };
+  value?: { rating?: Rating; comment?: string; reason?: string; acceptedAi?: boolean };
+  ai?: Rating;
   suggested?: Rating;
   suggestedBy: string;
-  onSave: (v: { rating?: Rating; comment?: string }) => void;
+  onSave: (v: { rating?: Rating; comment?: string; reason?: string; acceptedAi?: boolean }) => void;
 }) {
+  const [pending, setPending] = useState<Rating | null>(null);
+  const [reason, setReason] = useState("");
   if (!staff) {
     if (!released || (!value?.rating && !value?.comment)) return null;
     const r = RATINGS.find((x) => x.value === value.rating);
@@ -530,6 +627,18 @@ function AnswerMark({
       </div>
     );
   }
+  function pick(r: Rating) {
+    if (value?.rating === r) return onSave({ ...value, rating: undefined, reason: undefined, acceptedAi: undefined });
+    if (ai && r !== ai) {
+      // Overriding the AI: ask for a reason before the mark is saved.
+      setPending(r);
+      setReason(value?.reason ?? "");
+      return;
+    }
+    setPending(null);
+    onSave({ ...value, rating: r, reason: undefined, acceptedAi: !!ai && r === ai });
+  }
+  const shown = pending ?? value?.rating;
   return (
     <div className="mt-3 space-y-2 rounded-lg bg-subtle p-3">
       <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
@@ -538,11 +647,11 @@ function AnswerMark({
           <button
             key={r.value}
             disabled={locked}
-            aria-pressed={value?.rating === r.value}
-            onClick={() => onSave({ ...value, rating: value?.rating === r.value ? undefined : r.value })}
+            aria-pressed={shown === r.value}
+            onClick={() => pick(r.value)}
             className={cn(
               "h-7 rounded-md border px-2.5 font-medium",
-              value?.rating === r.value
+              shown === r.value
                 ? r.tone === "ok"
                   ? "border-ok bg-ok-soft text-ok"
                   : r.tone === "warn"
@@ -554,18 +663,45 @@ function AnswerMark({
             {r.label}
           </button>
         ))}
-        {!value?.rating && suggested && (
+        {!value?.rating && !pending && suggested && (
           <span className="text-muted">
             suggested by {suggestedBy}: {RATINGS.find((r) => r.value === suggested)?.label}
           </span>
         )}
+        {value?.acceptedAi && <span className="text-muted">AI mark accepted</span>}
       </div>
+      {pending && !locked && (
+        <div className="space-y-1.5 rounded-lg border border-warn/40 bg-surface p-2.5">
+          <label htmlFor="override-reason" className="block text-[12.5px] font-medium text-ink-2">
+            You disagree with the AI ({RATINGS.find((r) => r.value === ai)?.label}). Why? <span className="font-normal text-muted">(at least {MIN_REASON} characters, kept in the access log)</span>
+          </label>
+          <Input id="override-reason" value={reason} onChange={(e) => setReason(e.target.value)} className="h-9 text-[13px]" autoFocus />
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={reason.trim().length < MIN_REASON}
+              onClick={() => {
+                onSave({ ...value, rating: pending, reason: reason.trim(), acceptedAi: false });
+                setPending(null);
+              }}
+            >
+              Save mark
+            </Button>
+            <Button size="sm" onClick={() => setPending(null)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {value?.reason && !pending && <p className="text-[12px] text-muted">Reason for differing from the AI: “{value.reason}”</p>}
       <Input
         defaultValue={value?.comment ?? ""}
         disabled={locked}
         onChange={(e) => onSave({ ...value, comment: e.target.value })}
         placeholder={locked ? "Reopen the review to change marks" : "Comment on this answer…"}
         className="h-9 bg-surface text-[13px]"
+        aria-label="Comment on this answer"
       />
     </div>
   );
@@ -684,8 +820,9 @@ function AssessPanel({
       {changed && !locked && (
         <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for changing the score (required)" aria-label="Reason for changing the score" className="h-9 text-[13px]" />
       )}
+      {changed && !locked && reason.trim().length < MIN_REASON && <p className="text-[12px] text-muted">A reason of at least {MIN_REASON} characters is needed; it goes into the access log.</p>}
       {dirty && !locked && (
-        <Button size="sm" variant="primary" disabled={changed && !reason.trim()} onClick={saveScore}>
+        <Button size="sm" variant="primary" disabled={changed && reason.trim().length < MIN_REASON} onClick={saveScore}>
           Save score
         </Button>
       )}
@@ -693,7 +830,7 @@ function AssessPanel({
         <div id="grade-label" className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">
           Grade
         </div>
-        <div role="radiogroup" aria-labelledby="grade-label" className="mt-2 grid grid-cols-3 gap-1 rounded-xl border border-line bg-subtle/60 p-1">
+        <div role="radiogroup" aria-labelledby="grade-label" className="mt-2 grid grid-cols-2 gap-1 sm:grid-cols-4 rounded-xl border border-line bg-subtle/60 p-1">
           {GRADES.map((g) => {
             const active = (run.assessment?.grade ?? verdictFor(current, safetyGate && !run.scoreChange)) === g;
             return (
@@ -747,31 +884,26 @@ function AssessPanel({
 /** Level reached per competency, from the marks on the open answers linked to it (PRD F08). */
 function CompetencyProfile({ run, scenario }: { run: Run; scenario: Scenario }) {
   const competencies = useStore((s) => s.competencies);
-  const rows = competencies
-    .map((c) => {
-      const marks = openAnswers(scenario, run)
-        .filter((a) => a.block?.data.competencyId === c.id)
-        .map((a) => answerPoints(run, a.key))
-        .filter((p): p is NonNullable<typeof p> => Boolean(p));
-      if (!marks.length) return null;
-      const points = marks.reduce((t, m) => t + m.points, 0) / marks.length;
-      const level = Math.min(c.levels.length - 1, Math.floor((points / 100) * c.levels.length));
-      return { c, points, level, provisional: marks.some((m) => m.by === "ai") };
-    })
-    .filter((r): r is NonNullable<typeof r> => Boolean(r));
+  const rows = competencyLevels(scenario, run, competencies);
   if (!rows.length) return null;
   return (
     <Card className="p-7">
       <h2 className="font-semibold">Competencies</h2>
       <p className="mt-0.5 text-[12.5px] text-muted">From the marks on the open answers linked to each competency.</p>
       <div className="mt-4 space-y-4">
-        {rows.map(({ c, level, provisional }) => (
+        {rows.map(({ c, level, provisional, n, early }) => (
           <div key={c.id}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-[14px] font-medium">{c.name}</span>
+              <span className="text-[14px] font-medium">
+                {c.name} <span className="text-[12px] font-normal text-muted">· based on {plural(n, "answer")}</span>
+              </span>
               <span className="text-[12.5px]">
-                <span className={cn("font-semibold", level === c.levels.length - 1 ? "text-ok" : level === 0 ? "text-danger" : "text-ink")}>{c.levels[level].label}</span>
-                {provisional && <span className="text-muted"> · AI suggestion, trainer to confirm</span>}
+                {early ? (
+                  <span className="font-semibold text-warn">Early indication</span>
+                ) : (
+                  <span className={cn("font-semibold", level === c.levels.length - 1 ? "text-ok" : level === 0 ? "text-danger" : "text-ink")}>{c.levels[level].label}</span>
+                )}
+                {provisional && <span className="text-muted"> · trainer to confirm</span>}
               </span>
             </div>
             <div className="mt-2 flex gap-1">
@@ -779,7 +911,7 @@ function CompetencyProfile({ run, scenario }: { run: Run; scenario: Scenario }) 
                 <div key={i} className={cn("h-1.5 flex-1 rounded-full", i <= level ? (level === 0 ? "bg-danger" : "bg-brand") : "bg-subtle")} title={l.label} />
               ))}
             </div>
-            <p className="mt-1.5 text-[12.5px] text-muted">{c.levels[level].descriptor}</p>
+            <p className="mt-1.5 text-[12.5px] text-muted">{early ? "Only one answer shows this so far; your trainer confirms the level." : c.levels[level].descriptor}</p>
           </div>
         ))}
       </div>

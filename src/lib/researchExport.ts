@@ -1,6 +1,8 @@
-import type { Run, RunEvent, Scenario } from "./types";
+import type { Competency, Run, RunEvent, Scenario } from "./types";
 import { KPI_KEYS } from "./types";
 import { researchId } from "./roles";
+import { answerPoints, competencyLevels, openAnswers, passed } from "./engine";
+import { decisionShares } from "./analytics";
 import { MOTIVATION_ITEMS, SUS_ITEMS, TLX_SCALES, surveyColumns } from "./surveys";
 
 /**
@@ -15,6 +17,8 @@ export interface ExportOpts {
   who: Who;
   /** Research mode: research IDs instead of app IDs, names already pseudonymised by `who`. */
   research: boolean;
+  /** Competency library, for competency levels in the exports. */
+  competencies?: Competency[];
 }
 
 const runKey = (r: Run, o: ExportOpts) => (o.research ? researchId(r.id) : r.id);
@@ -32,14 +36,38 @@ function save(name: string, body: string, type: string) {
 
 const csv = (rows: (string | number)[][]) => rows.map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
 
+/** Event kind as exported: a learner message is a "chat" (to a character) or an "answer" (submitted at a question). */
+export function exportKind(e: RunEvent): string {
+  if (e.kind === "learner") return e.blockId ? "answer" : "chat";
+  return e.kind;
+}
+
+function eventText(e: RunEvent): string {
+  switch (e.kind) {
+    case "decision":
+      return e.label;
+    case "doc_open":
+      return e.title ?? e.docId;
+    case "reveal":
+      return "";
+    case "test_order":
+      return JSON.stringify(e.order);
+    default:
+      return e.text;
+  }
+}
+
 function eventFields(e: RunEvent) {
   return {
-    kind: e.kind,
+    kind: exportKind(e),
     block: "blockId" in e ? (e.blockId ?? "") : "",
-    agent: e.kind === "agent" ? e.agentId : e.kind === "learner" ? (e.to ?? "") : "",
+    agent: e.kind === "agent" || e.kind === "reveal" ? e.agentId : e.kind === "learner" ? (e.to ?? "") : "",
     ai_generated: e.kind === "agent" ? (e.ai ? 1 : 0) : "",
+    fallback: e.kind === "agent" ? (e.fallback ? 1 : 0) : "",
+    doc_id: e.kind === "doc_open" ? e.docId : "",
+    sources: e.kind === "agent" ? (e.sources ?? []).map((x) => x.docId).join(" ") : "",
     option: e.kind === "decision" ? e.optionId : "",
-    text: e.kind === "decision" ? e.label : e.text,
+    text: eventText(e),
     safety_critical: e.kind === "decision" ? (e.safetyCritical ? 1 : 0) : "",
     ...Object.fromEntries(KPI_KEYS.map((k) => [`effect_${k}`, e.kind === "decision" ? (e.effects[k] ?? 0) : ""])),
   };
@@ -66,6 +94,58 @@ export function runLogRows(runs: Run[], scenarios: Scenario[], o: ExportOpts) {
     });
   }
   return rows;
+}
+
+/** One row per written answer: the text, the AI's mark and the trainer's mark with its reason (T19). */
+export function answerRows(runs: Run[], scenarios: Scenario[], o: ExportOpts) {
+  const rows: Record<string, string | number>[] = [];
+  for (const r of runs) {
+    const s = scenarios.find((x) => x.id === r.scenarioId);
+    if (!s) continue;
+    for (const a of openAnswers(s, r)) {
+      const ai = r.assessment?.ai?.[a.key];
+      const mark = r.assessment?.answers?.[a.key];
+      const comp = (o.competencies ?? []).find((c) => c.id === a.block?.data.competencyId);
+      rows.push({
+        run_id: runKey(r, o),
+        participant: o.who(r.learner),
+        scenario: s.title,
+        block: a.event.blockId ?? "",
+        question: a.block?.data.title ?? "",
+        competency: comp ? comp.code || comp.name : "",
+        answer: a.event.text,
+        words: a.event.text.trim().split(/\s+/).filter(Boolean).length,
+        ai_mark: ai?.rating ?? "",
+        ai_score: ai?.score ?? "",
+        ai_confidence: ai?.confidence ?? "",
+        trainer_mark: mark?.rating ?? "",
+        trainer_reason: mark?.reason ?? "",
+        trainer_comment: mark?.comment ?? "",
+        accepted_ai: mark?.rating ? (mark.acceptedAi ? 1 : 0) : "",
+        points: answerPoints(r, a.key)?.points ?? "",
+      });
+    }
+  }
+  return rows;
+}
+
+export function downloadAnswersCsv(runs: Run[], scenarios: Scenario[], o: ExportOpts) {
+  const rows = answerRows(runs, scenarios, o);
+  const header = rows.length ? Object.keys(rows[0]) : ["run_id"];
+  save(`4sim-answers-${stamp()}.csv`, csv([header, ...rows.map((r) => header.map((h) => r[h] ?? ""))]), "text/csv");
+}
+
+/** Per decision block: % of runs per option (T8). */
+export function decisionShareRows(runs: Run[], scenarios: Scenario[]) {
+  return decisionShares(runs, scenarios).flatMap((b) =>
+    b.options.map((op) => ({ scenario: b.scenario, block: b.blockId, decision: b.title, n_runs: b.n, option: op.label, count: op.count, pct: op.pct, safety_critical: op.safetyCritical ? 1 : 0 })),
+  );
+}
+
+export function downloadDecisionSharesCsv(runs: Run[], scenarios: Scenario[]) {
+  const rows = decisionShareRows(runs, scenarios);
+  const header = rows.length ? Object.keys(rows[0]) : ["scenario"];
+  save(`4sim-decision-shares-${stamp()}.csv`, csv([header, ...rows.map((r) => header.map((h) => (r as Record<string, string | number>)[h] ?? ""))]), "text/csv");
 }
 
 export function downloadRunLogCsv(runs: Run[], scenarios: Scenario[], o: ExportOpts) {
@@ -95,7 +175,15 @@ export function codebook() {
       v("grade", "enum", "Trainer's overall grade.", "Not yet competent | Competent | Strong"),
       ...KPI_KEYS.map((k) => v(`end_${k}`, "integer 0-100", `${k[0].toUpperCase()}${k.slice(1)} KPI at the end of the run.`)),
       v("n_decisions", "integer", "Number of decisions made."),
-      v("n_messages", "integer", "Number of messages the learner wrote to characters."),
+      v("n_messages", "integer", "Number of chat messages the learner wrote to characters (not counting submitted answers)."),
+      v("n_answers", "integer", "Number of written answers submitted at question blocks."),
+      v("n_doc_opens", "integer", "How often the learner opened a case document."),
+      v("n_reveals", "integer", "How often a character shared hidden knowledge because the learner asked the right thing."),
+      v("n_fallbacks", "integer", "Character lines where the AI failed and the scripted line was used instead."),
+      v("language", "string", "Language the learner played in.", "en | fi | el | it | sr"),
+      v("scenario_version", "integer", "Version of the simulation that was played."),
+      v("competencies", "string", "Competency levels from the marked answers: CODE=level label (n answers), separated by \"; \". \"provisional\" when not all marks are confirmed by the trainer."),
+      v("reflection", "string", "Reflection answers after the last block, as \"prompt: answer\", separated by \" || \"."),
       v("pre_test", "integer 0-100", "Knowledge test before the run, % correct."),
       v("post_test", "integer 0-100", "Same knowledge test after the run, % correct."),
       v("test_gain", "integer", "post_test minus pre_test."),
@@ -110,14 +198,40 @@ export function codebook() {
       v("at", "ISO 8601", "Event time (UTC)."),
       v("t_since_start_ms", "integer", "Milliseconds since the run started."),
       v("t_since_prev_ms", "integer", "Milliseconds since the previous event (thinking/reading time)."),
-      v("kind", "enum", "Event type.", "narration | agent | learner | decision | system"),
+      v("kind", "enum", "Event type. \"answer\" is a written answer submitted at a question; \"chat\" a free message to a character.", "narration | agent | chat | answer | decision | system | doc_open | reveal | test_order"),
       v("block", "string", "Scenario step the event belongs to."),
       v("agent", "string", "Character who spoke (agent) or was addressed (learner)."),
       v("ai_generated", "0/1", "1 if the character's line was generated by the AI, 0 if scripted."),
+      v("fallback", "0/1", "1 if the AI was configured but failed, so the scripted line was shown."),
+      v("doc_id", "string", "Document the learner opened (doc_open events)."),
+      v("sources", "string", "Knowledge documents the character's reply drew on, separated by spaces."),
       v("option", "string", "Chosen option (decision events)."),
       v("text", "string", "What was said, or the label of the chosen option."),
       v("safety_critical", "0/1", "1 if the chosen option was marked safety-critical."),
       ...KPI_KEYS.map((k) => v(`effect_${k}`, "integer", `Change to the ${k} KPI caused by the decision.`)),
+    ],
+    answers: [
+      v("block", "string", "Question block the answer was submitted at."),
+      v("question", "string", "Title of the question."),
+      v("competency", "string", "Competency the question assesses."),
+      v("answer", "string", "The learner's written answer."),
+      v("words", "integer", "Words in the answer."),
+      v("ai_mark", "enum", "AI assessor's mark against the rubric.", "met | partly | not"),
+      v("ai_score", "integer 0-100", "AI assessor's numeric score."),
+      v("ai_confidence", "enum", "AI assessor's confidence.", "low | medium | high"),
+      v("trainer_mark", "enum", "Trainer's mark. Empty if not marked yet.", "met | partly | not"),
+      v("trainer_reason", "string", "Trainer's reason when their mark differs from the AI's."),
+      v("trainer_comment", "string", "Trainer's feedback to the learner."),
+      v("accepted_ai", "0/1", "1 if the trainer accepted the AI's mark as is."),
+      v("points", "integer 0-100", "Points counted in the score: trainer mark first, then the AI's."),
+    ],
+    decision_shares: [
+      v("decision", "string", "Decision block title."),
+      v("n_runs", "integer", "Runs that made this decision (each run counted once)."),
+      v("option", "string", "Option label."),
+      v("count", "integer", "Runs that chose this option."),
+      v("pct", "integer 0-100", "count / n_runs, %."),
+      v("safety_critical", "0/1", "1 if the option is marked safety-critical."),
     ],
     instruments: {
       sus: SUS_ITEMS,
@@ -146,10 +260,25 @@ function runRecord(r: Run, scenarios: Scenario[], o: ExportOpts) {
     grade: r.assessment?.grade ?? "",
     ...Object.fromEntries(KPI_KEYS.map((k) => [`end_${k}`, r.kpis[k]])),
     n_decisions: r.events.filter((e) => e.kind === "decision").length,
-    n_messages: r.events.filter((e) => e.kind === "learner").length,
+    n_messages: r.events.filter((e) => e.kind === "learner" && !e.blockId).length,
+    n_answers: s ? openAnswers(s, r).length : r.events.filter((e) => e.kind === "learner" && e.blockId).length,
+    n_doc_opens: r.events.filter((e) => e.kind === "doc_open").length,
+    n_reveals: r.events.filter((e) => e.kind === "reveal").length,
+    n_fallbacks: r.events.filter((e) => e.kind === "agent" && e.fallback).length,
+    language: r.lang ?? s?.lang ?? "en",
+    scenario_version: r.scenarioVersion ?? s?.version ?? 1,
+    competencies: s
+      ? competencyLevels(s, r, o.competencies ?? [])
+          .map((x) => `${x.c.code || x.c.name}=${x.c.levels[x.level]?.label ?? x.level} (${x.n})${x.provisional ? " provisional" : ""}`)
+          .join("; ")
+      : "",
+    reflection: (r.reflection ?? []).map((x) => `${x.prompt}: ${x.text}`).join(" || "),
     ...surveyColumns(r),
   };
 }
+
+/** Run-level rows for a set of runs. */
+export const runRecords = (runs: Run[], scenarios: Scenario[], o: ExportOpts) => runs.map((r) => runRecord(r, scenarios, o));
 
 export function downloadResearchJson(runs: Run[], scenarios: Scenario[], o: ExportOpts) {
   const log = runLogRows(runs, scenarios, o);
@@ -158,10 +287,13 @@ export function downloadResearchJson(runs: Run[], scenarios: Scenario[], o: Expo
     exportedAt: new Date().toISOString(),
     pseudonymised: o.research,
     counts: { runs: runs.length, events: log.length },
+    decision_shares: decisionShareRows(runs, scenarios),
     codebook: codebook(),
     runs: runs.map((r) => ({
       ...runRecord(r, scenarios, o),
       surveys: r.surveys ?? null,
+      reflection: r.reflection ?? [],
+      answers: answerRows([r], scenarios, o).map((a) => Object.fromEntries(Object.entries(a).filter(([k]) => !["run_id", "participant", "scenario"].includes(k)))),
       events: log
         .filter((e) => e.run_id === runKey(r, o))
         .map((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !["run_id", "participant", "scenario"].includes(k)))),
@@ -237,7 +369,7 @@ export function xapiStatements(runs: Run[], scenarios: Scenario[], o: ExportOpts
         extensions: { [`${origin}/xapi/outcome`]: r.outcome ?? null, [`${origin}/xapi/end-kpis`]: r.kpis, [`${origin}/xapi/safety-gate`]: !!r.safetyGate },
       };
       stmt(r.events.length + 1, "completed", r.finishedAt, activity, { result });
-      if (r.score !== undefined) stmt(r.events.length + 2, r.score >= 70 ? "passed" : "failed", r.finishedAt, activity, { result: { score: result.score, success: r.score >= 70 } });
+      if (r.score !== undefined) stmt(r.events.length + 2, passed(r.score) ? "passed" : "failed", r.finishedAt, activity, { result: { score: result.score, success: passed(r.score) } });
     }
   }
   return out;

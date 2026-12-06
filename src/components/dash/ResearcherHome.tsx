@@ -4,9 +4,12 @@ import Link from "next/link";
 import { Download, FlaskConical, Gauge, ShieldAlert, Target, Users } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { KPI_KEYS } from "@/lib/types";
+import { gradingConfig } from "@/lib/engine";
 import { downloadRunsCsv, isTestRun, pseudonyms, withResearchConsent } from "@/lib/roles";
 import { logRuns } from "@/lib/audit";
 import { ExportMenu } from "@/components/ExportMenu";
+import { DecisionShares } from "@/components/DecisionShares";
+import { decisionShares } from "@/lib/analytics";
 import { Badge, Button, Card, KPI_COLOR, Progress } from "@/components/ui";
 import { CATEGORY_DOT } from "@/components/AppShell";
 import { BarChart, StatCard, mean, pct, today } from "./charts";
@@ -16,6 +19,7 @@ const KPI_LABEL = { production: "Production", quality: "Quality", safety: "Safet
 export function ResearcherHome() {
   const scenarios = useStore((s) => s.scenarios);
   const runs = useStore((s) => s.runs);
+  const competencies = useStore((s) => s.competencies);
   const consents = useStore((s) => s.consents);
 
   // Only learners who allowed research use (PRD G11).
@@ -25,7 +29,7 @@ export function ResearcherHome() {
   const scores = data.map((r) => r.score ?? 0);
   const avg = mean(scores);
   const sd = scores.length > 1 ? Math.sqrt(scores.reduce((a, v) => a + (v - avg) ** 2, 0) / (scores.length - 1)) : 0;
-  const passed = scores.filter((v) => v >= 70).length;
+  const passed = scores.filter((v) => v >= gradingConfig().passMark).length;
   const gated = data.filter((r) => r.safetyGate).length;
 
   const bins = [
@@ -40,26 +44,13 @@ export function ResearcherHome() {
     .map((s) => {
       const rs = data.filter((r) => r.scenarioId === s.id);
       const sc = rs.map((r) => r.score ?? 0);
-      return { s, n: rs.length, mean: Math.round(mean(sc)), pass: pct(sc.filter((v) => v >= 70).length, sc.length), gate: pct(rs.filter((r) => r.safetyGate).length, rs.length) };
+      return { s, n: rs.length, mean: Math.round(mean(sc)), pass: pct(sc.filter((v) => v >= gradingConfig().passMark).length, sc.length), gate: pct(rs.filter((r) => r.safetyGate).length, rs.length) };
     })
     .filter((x) => x.n > 0 || x.s.status === "published")
     .sort((a, b) => b.n - a.n);
 
-  // How each decision option was chosen, across all runs.
-  const choices = new Map<string, { label: string; scenario: string; n: number; safety: boolean }>();
-  for (const r of data) {
-    const s = scenarios.find((x) => x.id === r.scenarioId);
-    for (const e of r.events) {
-      if (e.kind !== "decision") continue;
-      const opt = s?.nodes.find((b) => b.id === e.blockId)?.data.options?.find((o) => o.id === e.optionId);
-      const key = `${r.scenarioId}:${e.optionId}`;
-      const cur = choices.get(key) ?? { label: e.label, scenario: s?.title ?? "Deleted", n: 0, safety: !!opt?.safetyCritical };
-      cur.n += 1;
-      choices.set(key, cur);
-    }
-  }
-  const topChoices = [...choices.values()].sort((a, b) => b.n - a.n).slice(0, 6);
-  const totalChoices = [...choices.values()].reduce((a, c) => a + c.n, 0);
+  // Shares per decision block: % of runs choosing each option at that decision (T8).
+  const shares = decisionShares(data, scenarios);
 
   return (
     <div className="space-y-6">
@@ -76,7 +67,7 @@ export function ResearcherHome() {
           <Link href="/app/results">
             <Button>Open dataset</Button>
           </Link>
-          <Button variant="primary" disabled={!data.length} onClick={() => (logRuns(data, "exported", "Research CSV export"), downloadRunsCsv(data, scenarios, who))}>
+          <Button variant="primary" disabled={!data.length} onClick={() => (logRuns(data, "exported", "Research CSV export"), downloadRunsCsv(data, scenarios, who, competencies))}>
             <Download size={15} /> Export CSV
           </Button>
           <ExportMenu runs={data} scenarios={scenarios} opts={{ who, research: true }} />
@@ -154,7 +145,7 @@ export function ResearcherHome() {
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+      <div className="grid gap-4">
         <Card className="overflow-x-auto">
           <div className="px-5 pt-5">
             <h3 className="text-[14px] font-semibold">By simulation</h3>
@@ -191,34 +182,19 @@ export function ResearcherHome() {
           </table>
         </Card>
 
-        <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-[14px] font-semibold">Most common decisions</h3>
-              <p className="text-[12.5px] text-muted">Share of all {totalChoices} choices made</p>
-            </div>
-            <FlaskConical size={16} className="text-ai" />
-          </div>
-          <div className="mt-4 space-y-3">
-            {topChoices.map((c) => (
-              <div key={`${c.scenario}${c.label}`}>
-                <div className="flex items-start justify-between gap-3 text-[13px]">
-                  <span className="min-w-0">
-                    <span className="line-clamp-1 font-medium">{c.label}</span>
-                    <span className="block truncate text-[11.5px] text-muted">{c.scenario}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1.5">
-                    {c.safety && <Badge tone="danger">unsafe</Badge>}
-                    <span className="font-mono text-[12px]">{pct(c.n, totalChoices)}%</span>
-                  </span>
-                </div>
-                <Progress value={pct(c.n, totalChoices)} color={c.safety ? "var(--danger)" : "var(--ai)"} className="mt-1.5" />
-              </div>
-            ))}
-            {topChoices.length === 0 && <p className="rounded-lg bg-subtle px-4 py-6 text-center text-[13px] text-muted">Decisions appear once learners play.</p>}
-          </div>
-        </Card>
       </div>
+      <Card className="p-5">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-[14px] font-semibold">Decisions, per decision point</h3>
+            <p className="text-[12.5px] text-muted">For each decision: how many runs reached it and the share choosing each option.</p>
+          </div>
+          <FlaskConical size={16} className="text-ai" />
+        </div>
+        <div className="mt-4">
+          <DecisionShares shares={shares} />
+        </div>
+      </Card>
     </div>
   );
 }

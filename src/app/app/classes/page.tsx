@@ -8,6 +8,11 @@ import { useStore } from "@/lib/store";
 import { DEMO_ACCOUNTS, isTestRun } from "@/lib/roles";
 import { STATE_LABEL, STATE_TONE, assignmentStatus, dueLabel } from "@/lib/classes";
 import type { SchoolClass } from "@/lib/types";
+import { DecisionShares } from "@/components/DecisionShares";
+import { commonMistakes, decisionShares, runAverages } from "@/lib/analytics";
+import { approvePatch, canBulkApprove, needsReview } from "@/lib/review";
+import { logRuns } from "@/lib/audit";
+import { plural } from "@/lib/format";
 import { Badge, Button, Card, Empty, Field, IconButton, Input, PageHeader, Textarea, cn } from "@/components/ui";
 
 /** Classes and assignments (PRD E07-E09). */
@@ -65,6 +70,7 @@ function ClassDetail({ cls, onDeleted }: { cls: SchoolClass; onDeleted: () => vo
   const deleteClass = useStore((s) => s.deleteClass);
   const scenarios = useStore((s) => s.scenarios);
   const runs = useStore((s) => s.runs);
+  const lang = useStore((s) => s.lang);
   const set = (patch: Partial<SchoolClass>) => updateClass(cls.id, patch);
 
   // People to pick from: demo learners and anyone seen in results.
@@ -88,12 +94,13 @@ function ClassDetail({ cls, onDeleted }: { cls: SchoolClass; onDeleted: () => vo
   const [scenarioId, setScenarioId] = useState("");
   const [due, setDue] = useState("");
   const [pass, setPass] = useState("");
+  const [retention, setRetention] = useState("21");
   function assign() {
     if (!scenarioId) return;
     set({
       assignments: [
         ...cls.assignments,
-        { id: `as-${nanoid(8)}`, scenarioId, due: due || undefined, passScore: pass ? Math.max(0, Math.min(100, Number(pass))) : undefined, assignedAt: new Date().toISOString() },
+        { id: `as-${nanoid(8)}`, scenarioId, due: due || undefined, passScore: pass ? Math.max(0, Math.min(100, Number(pass))) : undefined, retentionDays: Math.max(0, Math.min(365, Number(retention) || 0)), assignedAt: new Date().toISOString() },
       ],
     });
     setScenarioId("");
@@ -178,8 +185,9 @@ function ClassDetail({ cls, onDeleted }: { cls: SchoolClass; onDeleted: () => vo
                 <div className="min-w-0">
                   <div className="truncate text-[13.5px] font-medium">{title(a.scenarioId)}</div>
                   <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-muted">
-                    <CalendarClock size={12} /> {dueLabel(a.due)}
+                    <CalendarClock size={12} /> {dueLabel(a.due, lang)}
                     {a.passScore !== undefined && <span>· pass mark {a.passScore}</span>}
+                    {(a.retentionDays ?? 21) > 0 && <span>· retention test after {a.retentionDays ?? 21} days</span>}
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
@@ -208,6 +216,7 @@ function ClassDetail({ cls, onDeleted }: { cls: SchoolClass; onDeleted: () => vo
             </select>
             <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Due date" className="h-9 text-[13px]" />
             <Input type="number" min={0} max={100} value={pass} onChange={(e) => setPass(e.target.value)} placeholder="Pass" aria-label="Pass mark (optional)" className="h-9 text-[13px]" />
+            <Input type="number" min={0} max={365} value={retention} onChange={(e) => setRetention(e.target.value)} title="Retention test after N days (0 = off)" aria-label="Retention test after this many days (0 = off)" className="h-9 text-[13px]" />
             <Button onClick={assign} disabled={!scenarioId}>
               Assign
             </Button>
@@ -232,7 +241,7 @@ function ClassDetail({ cls, onDeleted }: { cls: SchoolClass; onDeleted: () => vo
                   {cls.assignments.map((a) => (
                     <th key={a.id} className="px-3 py-2.5 font-semibold">
                       <div className="max-w-[180px] truncate normal-case tracking-normal text-ink-2">{title(a.scenarioId)}</div>
-                      <div className="font-normal normal-case tracking-normal">{dueLabel(a.due)}</div>
+                      <div className="font-normal normal-case tracking-normal">{dueLabel(a.due, lang)}</div>
                     </th>
                   ))}
                   <th className="px-5 py-2.5 font-semibold">Done</th>
@@ -241,7 +250,7 @@ function ClassDetail({ cls, onDeleted }: { cls: SchoolClass; onDeleted: () => vo
               <tbody className="divide-y divide-line">
                 {cls.members.map((m) => {
                   const st = cls.assignments.map((a) => assignmentStatus(a, m.name, runs));
-                  const finished = st.filter((x) => x.state === "done" || x.state === "passed").length;
+                  const finished = st.filter((x) => x.state === "passed").length;
                   return (
                     <tr key={m.name}>
                       <td className="px-5 py-2.5 font-medium">{m.name}</td>
@@ -269,6 +278,88 @@ function ClassDetail({ cls, onDeleted }: { cls: SchoolClass; onDeleted: () => vo
           </div>
         )}
       </Card>
+      <ClassInsights cls={cls} />
     </div>
+  );
+}
+
+/** Class analytics and teaching tools (T8, T16): common mistakes, learning gain, questionnaires, open reviews. */
+function ClassInsights({ cls }: { cls: SchoolClass }) {
+  const scenarios = useStore((s) => s.scenarios);
+  const runs = useStore((s) => s.runs);
+  const updateRun = useStore((s) => s.updateRun);
+  const session = useStore((s) => s.session)!;
+  const names = new Set(cls.members.map((m) => m.name));
+  const assigned = new Set(cls.assignments.map((a) => a.scenarioId));
+  const classRuns = runs.filter((r) => names.has(r.learner) && assigned.has(r.scenarioId) && r.status === "completed" && !isTestRun(r));
+  const scs = scenarios.filter((s) => assigned.has(s.id));
+  const mistakes = commonMistakes(decisionShares(classRuns, scs));
+  const avg = runAverages(classRuns);
+  const open = classRuns.filter(needsReview);
+  const bulk = open.filter((r) => {
+    const s = scs.find((x) => x.id === r.scenarioId);
+    return s && canBulkApprove(s, r);
+  });
+  if (!classRuns.length) return null;
+  return (
+    <Card className="space-y-5 p-5">
+      <div>
+        <h3 className="text-[14px] font-semibold">How the class is doing</h3>
+        <p className="text-[12.5px] text-muted">From {plural(classRuns.length, "finished run")} on the assigned simulations.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { label: "Average knowledge gain", value: avg.gain == null ? "–" : `${avg.gain > 0 ? "+" : ""}${avg.gain}%`, hint: avg.gainN ? plural(avg.gainN, "run") : "no pre/post yet" },
+          { label: "Average SUS", value: avg.sus ?? "–", hint: "usability, 0-100" },
+          { label: "Average NASA-TLX", value: avg.tlx ?? "–", hint: "workload, 0-100" },
+          { label: "Open reviews", value: open.length, hint: open.length ? "waiting for a trainer" : "all reviewed" },
+        ].map((x) => (
+          <div key={x.label} className="rounded-xl border border-line bg-subtle/60 p-3">
+            <div className="font-mono text-[20px] font-semibold">{x.value}</div>
+            <div className="text-[12px] font-medium text-ink-2">{x.label}</div>
+            <div className="text-[11px] text-muted">{x.hint}</div>
+          </div>
+        ))}
+      </div>
+      <div>
+        <h4 className="text-[13px] font-semibold">Common mistakes</h4>
+        <p className="text-[12px] text-muted">Decisions where class members chose the safety-critical option, worst first.</p>
+        <div className="mt-2">
+          <DecisionShares shares={mistakes} empty="No safety-critical choices in this class so far." />
+        </div>
+      </div>
+      {open.length > 0 && (
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-[13px] font-semibold">Open reviews</h4>
+            {bulk.length > 0 && (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  if (!confirm(`Approve ${plural(bulk.length, "result")}? The AI's marks are accepted for answers you haven't marked.`)) return;
+                  for (const r of bulk) updateRun(r.id, approvePatch(scs.find((x) => x.id === r.scenarioId)!, r, session.name, "bulk approved"));
+                  logRuns(bulk, "approved", `Bulk approved in class ${cls.name}`);
+                }}
+              >
+                Approve {plural(bulk.length, "result")} with AI marks accepted
+              </Button>
+            )}
+          </div>
+          <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
+            {open.map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2 text-[13px]">
+                <span className="min-w-0 truncate">
+                  {r.learner} · {scs.find((x) => x.id === r.scenarioId)?.title}
+                </span>
+                <Link href={`/app/results/${r.id}`} className="shrink-0 text-brand hover:underline">
+                  Review
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
   );
 }

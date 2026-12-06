@@ -3,7 +3,7 @@
 import { supabase } from "@/lib/supabase/client";
 
 import { nanoid } from "nanoid";
-import type { AiMark, Agent, Block, CastMember, Competency, KnowledgeDoc, Kpis, Lang, Link, Run, Scenario } from "../types";
+import type { AiMark, Agent, Block, CastMember, Competency, KnowledgeDoc, Kpis, Lang, Link, Run, Scenario, SourceRef } from "../types";
 import { autoLayout, openAnswers } from "../engine";
 import type { AgentReplyInput, AssessResult, CoBuilderDraft } from "./server";
 
@@ -23,7 +23,7 @@ function transcriptLines(run: Run, agents: Agent[]): string[] {
   return run.events.flatMap((e) => {
     if (e.kind === "narration") return [e.scene ? `[Scene: ${e.scene}] ${e.text}` : `[Narration] ${e.text}`];
     if (e.kind === "agent") return [`${name(e.agentId)}: ${e.text}`];
-    if (e.kind === "learner") return [`Team leader (learner)${e.to ? ` to ${name(e.to)}` : ""}: ${e.text}`];
+    if (e.kind === "learner") return [`Team leader (learner)${e.to ? ` to ${name(e.to)}` : ""}${e.blockId ? " [written answer]" : ""}: ${e.text}`];
     if (e.kind === "decision") return [`[Learner decided] ${e.label}`];
     return [];
   });
@@ -50,7 +50,7 @@ export async function getAgentLine(args: {
   learnerMessage?: string;
   /** The scene moves on straight after this line, so it must not end on a question. */
   noQuestion?: boolean;
-}): Promise<{ text: string; ai: boolean }> {
+}): Promise<AgentLine> {
   const { agent, scenario } = args;
   const cast = scenario.cast.find((c) => c.agentId === agent.id) ?? null;
   const docIds = new Set([...agent.knowledgeIds, ...(cast?.knowledgeIds ?? [])]);
@@ -59,6 +59,8 @@ export async function getAgentLine(args: {
 
   const status = await aiStatus();
   if (!status.configured) return { text: fallbackText, ai: false };
+  // AI is on but this call failed: the scripted line is used and marked as a fallback (T7).
+  const failed: AgentLine = { text: fallbackText, ai: false, fallback: true };
 
   const payload: AgentReplyInput = {
     lang: args.lang,
@@ -78,6 +80,7 @@ export async function getAgentLine(args: {
       mood: args.run.moods?.[agent.id] ?? cast.mood,
       rules: cast.rules,
       hidden: cast.hidden,
+      revealWhen: cast.revealWhen,
     },
     scenario: { title: scenario.title, briefing: scenario.briefing || scenario.summary },
     others: scenario.cast
@@ -85,7 +88,7 @@ export async function getAgentLine(args: {
       .map((c) => args.agents.find((a) => a.id === c.agentId))
       .filter((a): a is Agent => Boolean(a))
       .map((a) => ({ name: a.name, title: a.title })),
-    knowledge: knowledge.map((d) => ({ title: d.title, content: d.content })),
+    knowledge: knowledge.map((d) => ({ id: d.id, title: d.title, content: d.content })),
     transcript: transcriptLines(args.run, args.agents),
     kpis: args.kpis,
     intent: args.intent,
@@ -97,12 +100,27 @@ export async function getAgentLine(args: {
       headers: { "content-type": "application/json", ...(await authHeader()) },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) return { text: fallbackText, ai: false };
-    const json = (await res.json()) as { text: string };
-    return { text: args.noQuestion ? dropTrailingQuestions(json.text) : json.text, ai: true };
+    if (!res.ok) return failed;
+    const json = (await res.json()) as { text: string; sources?: SourceRef[]; revealed?: boolean };
+    return {
+      text: args.noQuestion ? dropTrailingQuestions(json.text) : json.text,
+      ai: true,
+      sources: json.sources ?? [],
+      revealed: !!json.revealed,
+    };
   } catch {
-    return { text: fallbackText, ai: false };
+    return failed;
   }
+}
+
+export interface AgentLine {
+  text: string;
+  ai: boolean;
+  /** AI was on but failed; the scripted line was used. */
+  fallback?: boolean;
+  sources?: SourceRef[];
+  /** The character was allowed to share its hidden knowledge in this reply. */
+  revealed?: boolean;
 }
 
 function offlineReply(agent: Agent, learnerMessage?: string): string {
@@ -122,8 +140,10 @@ function offlineReply(agent: Agent, learnerMessage?: string): string {
 // ------------------------------------------------------------ co-builder
 export interface BuildResult {
   reply: string;
-  patch: Pick<Scenario, "title" | "summary" | "briefing" | "category" | "art" | "minutes" | "kpis" | "cast" | "nodes" | "edges">;
+  patch: Pick<Scenario, "title" | "summary" | "briefing" | "category" | "art" | "minutes" | "level" | "kpis" | "cast" | "nodes" | "edges" | "factors" | "competencies" | "testItems" | "reflection">;
   newAgents: Agent[];
+  /** Agent ids that should be linked to the attached document. */
+  documentUsers: string[];
   mode: AiMode;
 }
 
@@ -134,6 +154,9 @@ export async function runCoBuilder(args: {
   agents: Agent[];
   current?: Scenario;
   signal?: AbortSignal;
+  factors?: { code: string; name: string }[];
+  competencies?: { id: string; name: string }[];
+  documentName?: string;
 }): Promise<BuildResult> {
   const status = await aiStatus();
   const compactCurrent =
@@ -156,6 +179,11 @@ export async function runCoBuilder(args: {
         lang: args.lang,
         agents: args.agents.map((a) => ({ id: a.id, name: a.name, title: a.title, traits: a.traits })),
         current: compactCurrent,
+        factors: args.factors,
+        competencies: args.competencies,
+        level: args.current?.level,
+        minutes: args.current?.minutes,
+        documentName: args.documentName,
       }),
       signal: args.signal,
     });
@@ -198,8 +226,9 @@ export function draftToScenario(d: CoBuilderDraft, existing: Agent[]): Omit<Buil
   const cast: CastMember[] = d.cast
     .map(({ revealWhen, ...c }) => ({
       ...c,
-      // Keep the reveal condition with the hidden fact, so the character knows when to share it.
-      hidden: c.hidden && revealWhen ? `${c.hidden} (Reveal only when: ${revealWhen})` : c.hidden,
+      // Hidden knowledge is structured: the secret and the condition to reveal it (T6).
+      hidden: c.hidden,
+      revealWhen: revealWhen || undefined,
       agentId: resolve(c.agentId) ?? "",
       knowledgeIds: [],
       mood: Math.max(0, Math.min(100, c.mood)),
@@ -221,6 +250,7 @@ export function draftToScenario(d: CoBuilderDraft, existing: Agent[]): Omit<Buil
       value: blk.value ?? undefined,
       outcome: blk.outcome ?? undefined,
       rubric: blk.rubric ?? undefined,
+      competencyId: blk.competencyId ?? undefined,
     },
   }));
   const ids = new Set(nodes.map((n) => n.id));
@@ -237,6 +267,7 @@ export function draftToScenario(d: CoBuilderDraft, existing: Agent[]): Omit<Buil
   return {
     reply: d.reply,
     newAgents,
+    documentUsers: [...new Set((d.documentUsers ?? []).map((x) => resolve(x)).filter((x): x is string => Boolean(x)))],
     patch: {
       title: d.title,
       summary: d.summary,
@@ -244,6 +275,11 @@ export function draftToScenario(d: CoBuilderDraft, existing: Agent[]): Omit<Buil
       category: d.category,
       art: d.art,
       minutes: d.minutes,
+      level: (Math.max(1, Math.min(3, Math.round(d.level ?? 1))) as 1 | 2 | 3),
+      factors: d.factors ?? [],
+      competencies: d.competencies ?? [],
+      testItems: (d.testItems ?? []).map((t, i) => ({ id: `t${i + 1}-${nanoid(4)}`, question: t.question, options: t.options, correct: Math.min(t.correct, t.options.length - 1), explanation: t.explanation || undefined })),
+      reflection: d.reflection?.length ? d.reflection : undefined,
       kpis: d.kpis,
       cast,
       nodes: autoLayout(nodes, edges),
@@ -282,7 +318,13 @@ function offlineDraft(instruction: string, agents: Agent[], doc?: string): Omit<
     category,
     art: category === "Quality" ? "lab" : category === "Human factors" ? "cobot" : "line",
     minutes: 12,
+    level: 1,
     kpis: { production: 64, quality: 70, safety: 70, morale: 66 },
+    factors: [],
+    competencies: [],
+    testItems: [],
+    reflection: [],
+    documentUsers: cast.map((a) => a.id),
     newAgents: [],
     cast: cast.map((a, i) => ({
       agentId: a.id,
@@ -294,20 +336,20 @@ function offlineDraft(instruction: string, agents: Agent[], doc?: string): Omit<
       revealWhen: "",
     })),
     blocks: [
-      { id: "s", type: "start", title: "Start", text: "", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: null },
-      { id: "b1", type: "message", title: "Briefing", text: `It is mid-shift. ${topic}. Everyone is looking at you.`, agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: null },
-      { id: "b2", type: "agent", title: "Pressure", text: "We need to keep this moving. What are you going to do?", agentId: cast[0]?.id ?? null, intent: "Push the learner to act fast and keep output up.", options: null, kpi: null, op: null, value: null, outcome: null, rubric: null },
-      { id: "b3", type: "agent", title: "The shortcut", text: "I can sort it quickly if we skip the usual steps.", agentId: cast[1]?.id ?? null, intent: "Offer a quick shortcut that skips the procedure.", options: null, kpi: null, op: null, value: null, outcome: null, rubric: null },
+      { id: "s", type: "start", title: "Start", text: "", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null },
+      { id: "b1", type: "message", title: "Briefing", text: `It is mid-shift. ${topic}. Everyone is looking at you.`, agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null },
+      { id: "b2", type: "agent", title: "Pressure", text: "We need to keep this moving. What are you going to do?", agentId: cast[0]?.id ?? null, intent: "Push the learner to act fast and keep output up.", options: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null },
+      { id: "b3", type: "agent", title: "The shortcut", text: "I can sort it quickly if we skip the usual steps.", agentId: cast[1]?.id ?? null, intent: "Offer a quick shortcut that skips the procedure.", options: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null },
       {
-        id: "b4", type: "decision", title: "Your call", text: "", agentId: null, intent: null, kpi: null, op: null, value: null, outcome: null, rubric: null,
+        id: "b4", type: "decision", title: "Your call", text: "", agentId: null, intent: null, kpi: null, op: null, value: null, outcome: null, rubric: null, competencyId: null,
         options: [
           { id: "o1", label: "Follow the procedure, even if it costs time.", effects: { production: -10, quality: 4, safety: 10, morale: 2 }, safetyCritical: false, feedback: "The standard exists for this moment." },
           { id: "o2", label: "Take the shortcut to save time.", effects: { production: 8, quality: -6, safety: -25, morale: -4 }, safetyCritical: true, feedback: "Saving minutes by skipping controls is how incidents happen." },
         ],
       },
-      { id: "b5", type: "question", title: "Explain", text: "Explain your decision to the expert.", agentId: cast[2]?.id ?? null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: "Names the risk, the procedure and the trade-off." },
-      { id: "b6", type: "end", title: "Handled well", text: "You kept control of the situation and the standard.", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: "success", rubric: null },
-      { id: "b7", type: "end", title: "Risk taken", text: "Time was saved, but a safety-critical step was skipped.", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: "fail", rubric: null },
+      { id: "b5", type: "question", title: "Explain", text: "Explain your decision to the expert.", agentId: cast[2]?.id ?? null, intent: null, options: null, kpi: null, op: null, value: null, outcome: null, rubric: "Names the risk, the procedure and the trade-off.", competencyId: null },
+      { id: "b6", type: "end", title: "Handled well", text: "You kept control of the situation and the standard.", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: "success", rubric: null, competencyId: null },
+      { id: "b7", type: "end", title: "Risk taken", text: "Time was saved, but a safety-critical step was skipped.", agentId: null, intent: null, options: null, kpi: null, op: null, value: null, outcome: "fail", rubric: null, competencyId: null },
     ],
     links: [
       { source: "s", target: "b1", handle: null, label: null },

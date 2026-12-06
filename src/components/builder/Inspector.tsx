@@ -8,6 +8,7 @@ import { KPI_KEYS, type Block, type BlockData, type ConditionSubject, type Decis
 import { fileToCover } from "../Cover";
 import { HotspotEditor, parseVideo } from "../Media";
 import { Button, Field, IconButton, Input, Textarea, cn } from "../ui";
+import { MdTextarea } from "../MdTextarea";
 import { BLOCK_META } from "./nodes";
 
 export function Inspector({ scenario, block, onClose }: { scenario: Scenario; block: Block; onClose: () => void }) {
@@ -120,7 +121,7 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
         )}
 
         {block.type !== "start" && block.type !== "condition" && (
-          <Field
+          <Group
             label={
               block.type === "agent"
                 ? "Scripted line"
@@ -134,10 +135,14 @@ export function Inspector({ scenario, block, onClose }: { scenario: Scenario; bl
                         ? "What the learner sees"
                         : "Narration"
             }
-            hint={block.type === "agent" ? "Used as-is when AI is off, and as a guide when AI voices the character." : undefined}
+            hint={block.type === "agent" ? "Used as-is when AI is off, and as a guide when AI voices the character." : block.type === "message" || block.type === "scene" ? "Over 60 words: learners read it and press Continue." : undefined}
           >
-            <Textarea rows={4} value={d.text ?? ""} onChange={(e) => setData({ text: e.target.value })} />
-          </Field>
+            {block.type === "message" || block.type === "scene" || block.type === "end" || block.type === "decision" ? (
+              <MdTextarea rows={block.type === "decision" ? 2 : 5} value={d.text ?? ""} onChange={(e) => setData({ text: e.target.value })} aria-label="Text" />
+            ) : (
+              <Textarea rows={4} value={d.text ?? ""} onChange={(e) => setData({ text: e.target.value })} aria-label="Text" />
+            )}
+          </Group>
         )}
 
         {block.type === "agent" && (

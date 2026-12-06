@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { aiErrorResponse } from "@/lib/ai/errors";
 import { guard } from "@/lib/guard";
-import { agentReply, aiConfigured, type AgentReplyInput } from "@/lib/ai/server";
+import { agentReplyFull, aiConfigured, type AgentReplyInput } from "@/lib/ai/server";
 
 export const maxDuration = 60;
 
@@ -11,8 +11,8 @@ export async function POST(req: Request) {
   if (!aiConfigured()) return NextResponse.json({ error: "not_configured" }, { status: 503 });
   try {
     const body = (await req.json()) as AgentReplyInput;
-    const text = await agentReply(body);
-    return NextResponse.json({ text });
+    const out = await agentReplyFull(body);
+    return NextResponse.json(out);
   } catch (err) {
     return aiErrorResponse(err);
   }

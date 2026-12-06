@@ -1,0 +1,1658 @@
+{
+ "knowledge": [
+  {
+   "id": "kb-8d-case",
+   "title": "Case background: Pohjola Precision Oy and bracket 4471-B",
+   "kind": "Standard",
+   "approved": true,
+   "content": "Company: Pohjola Precision Oy, 210 employees, Rusko industrial area, Oulu. Stamps, heat-treats and plates steel parts for heavy trucks. Certified to IATF 16949 (the automotive quality standard built on ISO 9001). Customer complaints are handled with the 8D method in procedure QP-8D-01.\n\nMain customer: Varjo Trucks AB, assembly plant in Umeå, Sweden, about 32 trucks per day. Supplier quality engineer: Erik Sandberg.\n\nPart 4471-B: rear-axle brake-line bracket. Clamps the air brake line to the truck frame, so it is a safety characteristic part (marked SC on the drawing). Boron steel 33MnCrB5, hardened and tempered to 42–46 HRC, zinc-nickel electroplated (8–12 µm). About 6,000 pieces per week, shipped by truck to Umeå every Tuesday and Friday (2 days in transit). Each bracket is stamped with a date code: production week and plating line, for example 41-P2. Twin part 4471-A: same shape, softer S355 steel (28–32 HRC), not heat-treated, same plating.\n\nProcess: blanking and bending (presses 1 and 4) → hardening and tempering (furnace line HT1) → shot blasting → acid cleaning and Zn-Ni plating on line P1 or P2 → hydrogen relief bake in the oven of each line (P1-B, P2-B) → final inspection (100% visual, hardness and coating thickness by sample) → packing, 200 per box. Line P2 plates about 60% of 4471-B on three shifts; P1 the rest on two shifts.\n\nPeople: Kaisa Lehtonen, Quality Manager (8D champion). Juha Mäkelä, Production Supervisor, plating and heat treatment. Timo Rautio, Maintenance Technician, plating lines and ovens. Laura Niemi, Metallurgy Lab Technician. The learner: quality engineer for the 4471-B product line.\n\nGlossary: Hydrogen embrittlement — acid cleaning and plating push hydrogen into steel; in hard steel (above about 39 HRC) it can cause brittle cracks hours or days later under load; a part can pass visual inspection and crack later; baking soon after plating drives the hydrogen out. HRC — Rockwell C hardness. 8D — D0 prepare, D1 team, D2 problem description, D3 containment, D4 root cause, D5 choose actions, D6 implement and verify, D7 prevent recurrence, D8 close and recognise the team. Containment — protecting the customer now, before the cause is known. Escape point — where the defect should have been detected but was not. Is/is-not — comparing where the problem is and is not found. CS1/CS2 — controlled shipping levels: extra inspection imposed by the customer at the supplier's cost (CS2 by an outside company). PFMEA — process failure mode and effects analysis. Control plan — list of process checks, frequencies and reactions.",
+   "createdAt": "2026-12-05T13:30:00.000Z"
+  },
+  {
+   "id": "kb-8d-qn",
+   "title": "Quality notification QN-VT-2026-0877 (Varjo Trucks)",
+   "kind": "Incident report",
+   "approved": true,
+   "content": "Issued: Monday 19 October (week 43), 07:05, by Erik Sandberg, Supplier Quality Engineer, Varjo Trucks AB, Umeå.\n\nPart: 4471-B rear-axle brake-line bracket. Safety characteristic (SC).\n\nDefect: brackets cracked at the bend radius. Most broke when the clamp bolt was tightened to the specified 25 Nm. One cracked bracket was found on a finished truck at end-of-line inspection.\n\nQuantity found: 15. Thursday 15 Oct: 6 on the assembly line. Friday 16 Oct: 8 on the assembly line. Saturday 17 Oct: 1 on a finished truck at end-of-line inspection.\n\nDate codes on the cracked parts: 41-P2 (9 pieces) and 42-P2 (6 pieces). No cracks found on parts marked P1. No cracks on part 4471-A.\n\nVarjo stock of 4471-B: about 3,100 pieces (date codes 41 and 42, lines P1 and P2). In transit: 1,200 pieces shipped Friday 16 Oct, arriving Monday 19 Oct.\n\nTrucks built with week 41–42 brackets: about 160 trucks built 12–17 October, 4 brackets per truck. About 70 trucks already shipped to dealers.\n\nRequired responses (Varjo Customer-Specific Requirements, CSR 4.3): containment (D3) confirmed in writing within 24 hours. For safety characteristics, the supplier must inform Varjo within 24 hours of any suspect product that may have reached vehicles. Root cause and corrective actions (D4–D5) within 10 working days. 8D closure (D8) with evidence of effectiveness within 30 days. Varjo may impose controlled shipping level 1 (CS1: extra inspection by the supplier, reported daily) or level 2 (CS2: inspection by an outside company at the supplier's cost).",
+   "createdAt": "2026-12-05T13:30:00.000Z"
+  },
+  {
+   "id": "kb-8d-proc",
+   "title": "QP-8D-01 Customer complaint handling with 8D",
+   "kind": "SOP",
+   "approved": true,
+   "content": "Owner: Quality Manager. Applies to all customer complaints.\n\nD0 Prepare: confirm the complaint and check whether it involves a safety characteristic. For safety parts, inform the Quality Manager immediately.\nD1 Team: a cross-functional team (quality, production, maintenance, lab, and others who know the process) with a team leader and a champion.\nD2 Problem description: describe with facts — what, where, when, how many, how detected — and use an is/is-not comparison.\nD3 Containment, within 24 hours: block all suspect product in every location — work in progress, finished stock, in transit, at the customer — and evaluate product already fitted to vehicles. The suspect range runs from the last known good point (last passed check or test) to the present, and is narrowed only when evidence clears a group. Visual sorting is not acceptable containment for defects that may appear later, such as hydrogen embrittlement. Certified parts are marked with a green paint dot on the part and a 'CERTIFIED – QN number' label on each box. The customer receives a daily containment status.\nD4 Root cause: identify and verify both the occurrence cause (why the defect was made) and the escape cause (why it was not detected). Use is/is-not and 5 Whys. A failure mechanism such as 'fatigue' or 'hydrogen embrittlement' is not a root cause. Verify with data or by switching the cause on and off. Never name individuals as root causes.\nD5 Choose permanent corrective actions for both causes. Prefer error-proofing over inspection and reminders.\nD6 Implement and verify effectiveness with data over an agreed period.\nD7 Prevent recurrence: update PFMEA, control plan and work instructions; apply lessons learned to similar processes and products (horizontal deployment).\nD8 Close only when effectiveness is verified; recognise the team.\n\nDeadlines: D3 within 24 hours; D4–D5 within 10 working days; D8 within 30 days unless agreed with the customer.",
+   "createdAt": "2026-12-05T13:30:00.000Z"
+  },
+  {
+   "id": "kb-8d-wi",
+   "title": "WI-PLT-07 Hydrogen embrittlement relief baking (lines P1 and P2)",
+   "kind": "SOP",
+   "approved": true,
+   "content": "Applies to all plated parts with hardness above 39 HRC (including 4471-B; not 4471-A).\n\n1. Load parts into the line oven (P1-B or P2-B) within 1 hour after plating.\n2. Bake at 200 °C ± 10 °C for at least 8 hours at temperature. Oven program PRG-4471: ramp 30 minutes, hold 8 h 00 min at 200 °C.\n3. The chart recorder prints a time/temperature chart for every load. The shift leader checks and signs the chart before the load is released to final inspection. A load without a signed, in-spec chart must not be released.\n4. If a load was baked too late (more than 4 hours after plating) or for less than 8 hours at temperature, it must be blocked and scrapped. Re-baking is not allowed, because hydrogen damage may already have started inside the steel.\n5. After any repair or adjustment of an oven, maintenance and quality check the program and a test-load chart against this instruction before the oven is released for production.\n6. Weekly verification: see control plan CP-4471-B (sustained-load hydrogen test).",
+   "createdAt": "2026-12-05T13:30:00.000Z"
+  },
+  {
+   "id": "kb-8d-cp",
+   "title": "Control plan CP-4471-B and PFMEA extract (plating and bake)",
+   "kind": "Standard",
+   "approved": true,
+   "content": "Control plan, part 4471-B:\n- Hardness after tempering: 42–46 HRC; 5 pieces per lot; reaction: block the lot.\n- Zn-Ni coating thickness: 8–12 µm; 5 pieces per lot; XRF gauge.\n- Bake profile (special characteristic): 200 ± 10 °C, at least 8 h, start within 1 h of plating; every load; chart signed by the shift leader; reaction: block the load and inform quality.\n- Hydrogen embrittlement test (special characteristic): 5 pieces per plating line per week, held at 75% of fracture load for 200 hours on the sustained-load rig in the lab; no fracture allowed; reaction: block all production of that week and inform the Quality Manager. No alternative is defined if the rig is unavailable.\n- Visual: 100% at final inspection for cracks and coating defects.\n\nPFMEA extract, process step 'hydrogen relief bake':\n- Failure mode: insufficient bake (time or temperature). Effect: delayed brittle fracture in service, possible loss of the brake-line fixing. Severity 10.\n- Causes listed: oven temperature drift (occurrence 3); late loading after plating (occurrence 3). Not listed: wrong program after a repair or controller change.\n- Current controls: chart review per load (detection 5); weekly sustained-load test (detection 4).\n- Recommended actions: none open.",
+   "createdAt": "2026-12-05T13:30:00.000Z"
+  },
+  {
+   "id": "kb-8d-data",
+   "title": "Data pack 4471-B, weeks 40–43 (production, lab and maintenance records)",
+   "kind": "Incident report",
+   "approved": true,
+   "content": "Last passed hydrogen test: week 40, both lines (samples from 1 October). No hydrogen test was run in weeks 41 or 42.\n\nSteel: new coil supplier from week 40 (first coils used 28 September). Mill certificates for all coils in spec (chemistry, hardness response, inclusions).\n\nProduction of 4471-B (approx.): week 40: 6,100 pcs (P1 2,400 / P2 3,700). Week 41: 6,000 (P1 2,300 / P2 3,700). Week 42: 6,200 (P1 2,500 / P2 3,700). Week 43: Monday only, 900 pcs in plating and bake, mostly P2. Finished stock at Pohjola: about 2,300 pcs (weeks 42–43).\n\nHardness samples weeks 40–43: 43–45 HRC, all in spec. Coating thickness 9–11 µm, in spec.\n\nWeekly sustained-load hydrogen test log: week 39: P1 pass, P2 pass. Week 40: P1 pass, P2 pass (samples from 1 October). Week 41: 'postponed – rig at calibration'. Week 42: 'postponed – rig at calibration'. Rig returned Monday 19 October.\n\nBake chart sign-off: weeks 39–40 signed per load by the shift leaders. Weeks 41–42: P2 charts signed as a weekly batch on Fridays 9 and 16 October (temporary arrangement during a staff shortage). P1 charts signed per load.\n\nMaintenance log: Sunday 4 October, oven P2-B: 'temperature controller failed, replaced like-for-like with spare unit, oven heating OK'. Work order WO-3381 closed Monday 5 October. No quality verification recorded.\n\nMaintenance procedure MP-03 (change management): a formal change check with quality sign-off is required for new or modified equipment. Like-for-like spare part replacement is exempt.\n\nFinal inspection: 100% visual inspection found no cracks on any 4471-B lot in weeks 40–43.",
+   "createdAt": "2026-12-05T13:30:00.000Z"
+  }
+ ],
+ "agents": [
+  {
+   "id": "ag-kaisa",
+   "name": "Kaisa Lehtonen",
+   "title": "Quality Manager",
+   "color": "#7c3aed",
+   "background": "Quality manager at Pohjola Precision for eight years, previously a certification auditor. Champion of every 8D. Calm, demanding and allergic to guesses.",
+   "traits": [
+    "calm",
+    "demanding",
+    "fair",
+    "coaching"
+   ],
+   "speakingStyle": "Asks questions back instead of giving answers. Short, precise sentences. Refers to procedure numbers like QP-8D-01.",
+   "rules": [
+    "Coach the learner with questions; never give the root cause directly.",
+    "Insist on facts and on procedure QP-8D-01."
+   ],
+   "redLines": [
+    "Never tells the learner the root cause or the answer to a written question."
+   ],
+   "knowledgeIds": [
+    "kb-8d-proc",
+    "kb-8d-qn",
+    "kb-8d-cp",
+    "kb-8d-wi",
+    "kb-8d-case"
+   ],
+   "createdAt": "2026-12-05T13:30:00.000Z",
+   "updatedAt": "2026-12-05T13:30:00.000Z"
+  },
+  {
+   "id": "ag-erik",
+   "name": "Erik Sandberg",
+   "title": "Supplier Quality Engineer, Varjo Trucks",
+   "color": "#0891b2",
+   "background": "Supplier quality engineer at Varjo Trucks' Umeå plant, responsible for 40 suppliers. Has seen suppliers hide problems before and does not tolerate it.",
+   "traits": [
+    "firm",
+    "professional",
+    "sceptical",
+    "fair when treated honestly"
+   ],
+   "speakingStyle": "Formal, direct English. Talks about deadlines, evidence and the safety of drivers.",
+   "rules": [
+    "Holds Pohjola to the deadlines in quality notification QN-VT-2026-0877.",
+    "Becomes more cooperative when the learner is open about risks, colder if they downplay them."
+   ],
+   "redLines": [
+    "Never accepts a root cause without evidence."
+   ],
+   "knowledgeIds": [
+    "kb-8d-qn"
+   ],
+   "createdAt": "2026-12-05T13:30:00.000Z",
+   "updatedAt": "2026-12-05T13:30:00.000Z"
+  },
+  {
+   "id": "ag-juha",
+   "name": "Juha Mäkelä",
+   "title": "Production Supervisor, Plating & Heat Treatment",
+   "color": "#ea580c",
+   "background": "Runs plating lines P1 and P2 and furnace line HT1. Twenty years in the plant. Two of his shift leaders have been on sick leave since the start of October.",
+   "traits": [
+    "defensive",
+    "tired",
+    "practical",
+    "loyal to his people"
+   ],
+   "speakingStyle": "Blunt and impatient, shop-floor words, talks about output, staffing and costs.",
+   "rules": [
+    "Believes the new, cheaper steel supplier is to blame.",
+    "Pushes to restart production quickly."
+   ],
+   "redLines": [
+    "Never invents numbers that are not in the data pack."
+   ],
+   "knowledgeIds": [
+    "kb-8d-wi",
+    "kb-8d-data",
+    "kb-8d-case"
+   ],
+   "createdAt": "2026-12-05T13:30:00.000Z",
+   "updatedAt": "2026-12-05T13:30:00.000Z"
+  },
+  {
+   "id": "ag-timo",
+   "name": "Timo Rautio",
+   "title": "Maintenance Technician",
+   "color": "#16a34a",
+   "background": "Maintenance technician for the plating lines and ovens. Practical, honest and proud of fast repairs. Was on call the weekend the P2 oven failed.",
+   "traits": [
+    "practical",
+    "honest",
+    "quiet",
+    "proud of fast fixes"
+   ],
+   "speakingStyle": "Plain and technical, short answers. Describes what he did step by step when asked.",
+   "rules": [
+    "Answers honestly about his work when asked directly.",
+    "Does not volunteer details about the oven repair unless asked."
+   ],
+   "redLines": [
+    "Never lies about the repair."
+   ],
+   "knowledgeIds": [
+    "kb-8d-data",
+    "kb-8d-wi"
+   ],
+   "createdAt": "2026-12-05T13:30:00.000Z",
+   "updatedAt": "2026-12-05T13:30:00.000Z"
+  },
+  {
+   "id": "ag-laura",
+   "name": "Laura Niemi",
+   "title": "Metallurgy Lab Technician",
+   "color": "#db2777",
+   "background": "Runs the metallurgy lab: hardness, coating thickness, fracture analysis and the weekly sustained-load hydrogen test. Precise and data-driven.",
+   "traits": [
+    "precise",
+    "data-driven",
+    "frustrated at being ignored",
+    "helpful"
+   ],
+   "speakingStyle": "Exact numbers and careful wording. Separates measured facts from interpretation.",
+   "rules": [
+    "Only states lab facts she has measured or recorded."
+   ],
+   "redLines": [
+    "Never guesses a result she has not measured."
+   ],
+   "knowledgeIds": [
+    "kb-8d-cp",
+    "kb-8d-data",
+    "kb-8d-wi"
+   ],
+   "createdAt": "2026-12-05T13:30:00.000Z",
+   "updatedAt": "2026-12-05T13:30:00.000Z"
+  }
+ ],
+ "scenario": {
+  "id": "sc-8d-brackets",
+  "title": "8D: Cracked brake-line brackets at Varjo Trucks",
+  "summary": "A truck maker finds cracked safety brackets. Lead a full 8D investigation over one week: contain, describe, find and prove the root cause with five colleagues, fix it permanently and close the complaint.",
+  "briefing": "You are the quality engineer for bracket 4471-B at Pohjola Precision Oy in Oulu, a supplier of stamped and plated steel parts for heavy trucks. On Monday morning your biggest customer, Varjo Trucks in Umeå, reports cracked brake-line brackets: a safety part. You will lead the 8D investigation through one working week: protect the customer, describe the problem, find and prove the root cause with your team, choose permanent corrective actions and close the complaint. BEFORE YOU START (about 10 minutes): the simulation opens with a four-part case file about the company, the part, the process and the key terms. Read it carefully; everything you need to reason well is there or with the characters. At every decision, use 'Ask someone' to question the five characters. The facts are spread across them, and some only share what they know when you ask the right question. The characters can also tell you what is in the customer notice, procedure QP-8D-01, work instruction WI-PLT-07, the control plan and the data pack for weeks 40–43. Plan 40–60 minutes.",
+  "category": "Quality",
+  "art": "lab",
+  "minutes": 45,
+  "level": 3,
+  "status": "published",
+  "kpis": {
+   "production": 70,
+   "quality": 55,
+   "safety": 60,
+   "morale": 65
+  },
+  "factors": [
+   "I-07",
+   "I-02",
+   "T-03",
+   "I-05",
+   "S-01",
+   "S-06"
+  ],
+  "competencies": [
+   "cp-prob",
+   "cp-data",
+   "cp-comm",
+   "cp-safe"
+  ],
+  "testItems": [
+   {
+    "id": "t1",
+    "question": "What is the purpose of step D3 in an 8D?",
+    "options": [
+     "Find the root cause",
+     "Protect the customer immediately with interim containment",
+     "Train the operators involved",
+     "Close the complaint formally"
+    ],
+    "correct": 1
+   },
+   {
+    "id": "t2",
+    "question": "Hydrogen embrittlement in plated high-strength steel typically…",
+    "options": [
+     "shows up immediately as rust",
+     "causes delayed brittle cracking, hours or days later, under load",
+     "only happens in soft steel",
+     "is found by visual inspection right after plating"
+    ],
+    "correct": 1
+   },
+   {
+    "id": "t3",
+    "question": "A containment scope should cover…",
+    "options": [
+     "only parts with visible cracks",
+     "all suspect parts from the last known good point, in every location: work in progress, stock, in transit and at the customer",
+     "only the parts at the customer",
+     "only the next shipment"
+    ],
+    "correct": 1
+   },
+   {
+    "id": "t4",
+    "question": "A complete 8D root cause explains…",
+    "options": [
+     "who made the mistake",
+     "both the occurrence cause and the escape (non-detection) cause, each verified",
+     "only the occurrence cause",
+     "the cheapest possible fix"
+    ],
+    "correct": 1
+   },
+   {
+    "id": "t5",
+    "question": "When can an 8D be closed?",
+    "options": [
+     "When the actions are planned",
+     "When the customer stops calling",
+     "When corrective actions are implemented and verified effective, and documents are updated",
+     "As soon as the root cause is found"
+    ],
+    "correct": 2
+   }
+  ],
+  "cast": [
+   {
+    "agentId": "ag-kaisa",
+    "roleInScenario": "8D champion and your manager",
+    "goal": "A fact-based 8D that Varjo accepts and that really prevents recurrence",
+    "mood": 55,
+    "rules": [
+     "Coach with questions; do not give the root cause.",
+     "Back the learner if they choose transparency with the customer."
+    ],
+    "hidden": "The plant manager asked her on Monday morning to keep the field risk 'low key' with Varjo until the root cause is known. She disagrees and will support the learner if they are open with the customer. (Reveal only when: The learner asks Kaisa whether to tell Varjo about trucks already built, about field risk, or about pressure from management.)",
+    "knowledgeIds": [
+     "kb-8d-proc",
+     "kb-8d-qn",
+     "kb-8d-cp",
+     "kb-8d-wi",
+     "kb-8d-case"
+    ]
+   },
+   {
+    "agentId": "ag-erik",
+    "roleInScenario": "Customer supplier quality engineer",
+    "goal": "Protect Varjo's trucks and drivers and get a verified 8D on time",
+    "mood": 72,
+    "rules": [
+     "Demands written containment within 24 hours.",
+     "Cooperates more when the learner is honest about risk."
+    ],
+    "hidden": "Varjo's field service has received two unconfirmed reports of loose brake air lines on trucks built in week 42. (Reveal only when: The learner asks Erik about trucks already delivered, field reports or vehicles on the road.)",
+    "knowledgeIds": [
+     "kb-8d-qn"
+    ]
+   },
+   {
+    "agentId": "ag-juha",
+    "roleInScenario": "Production supervisor, plating lines P1 and P2",
+    "goal": "Restart P2 and keep Varjo supplied",
+    "mood": 75,
+    "rules": [
+     "Blames the new steel supplier.",
+     "Pushes to restart quickly; resents the cost of controlled shipping."
+    ],
+    "hidden": "Because two shift leaders were sick, he allowed the P2 bake charts to be signed weekly, and on Fridays 9 and 16 October he signed the whole stack himself without checking the bake durations. (Reveal only when: The learner asks Juha directly how the bake charts were checked or signed in weeks 41 and 42.)",
+    "knowledgeIds": [
+     "kb-8d-wi",
+     "kb-8d-data",
+     "kb-8d-case"
+    ]
+   },
+   {
+    "agentId": "ag-timo",
+    "roleInScenario": "Maintenance technician who repaired the P2 oven",
+    "goal": "Explain the repair honestly and help fix the oven",
+    "mood": 40,
+    "rules": [
+     "Answers honestly when asked directly.",
+     "Does not volunteer details of the repair."
+    ],
+    "hidden": "On Sunday 4 October he replaced the failed P2-B controller with a spare unit. He set the temperature to 200 °C but left the factory default program, which holds for only 2 hours; he did not know WI-PLT-07 requires an 8-hour program. Because MP-03 exempts like-for-like replacements, nobody from quality checked the oven before restart. (Reveal only when: The learner asks Timo about the oven repair, the controller, the oven program or settings, or changes made to line P2.)",
+    "knowledgeIds": [
+     "kb-8d-data",
+     "kb-8d-wi"
+    ]
+   },
+   {
+    "agentId": "ag-laura",
+    "roleInScenario": "Metallurgy lab technician",
+    "goal": "Get the facts on the table",
+    "mood": 50,
+    "rules": [
+     "States measured facts and separates them from interpretation.",
+     "Knows the last passed hydrogen test was week 40 (both lines); weeks 41 and 42 were not tested."
+    ],
+    "hidden": "On 5 October she emailed the quality inbox that the sustained-load rig was leaving for calibration for two weeks and asked whether to use an outside lab. Nobody replied, so she logged the tests as 'postponed'. (Reveal only when: The learner asks Laura about the weekly hydrogen test, why it was postponed, or what happened while the rig was away.)",
+    "knowledgeIds": [
+     "kb-8d-cp",
+     "kb-8d-data",
+     "kb-8d-wi"
+    ]
+   }
+  ],
+  "nodes": [
+   {
+    "id": "s",
+    "type": "start",
+    "position": {
+     "x": 0,
+     "y": 100
+    },
+    "data": {
+     "title": "Start"
+    }
+   },
+   {
+    "id": "m0a",
+    "type": "message",
+    "position": {
+     "x": 280,
+     "y": 100
+    },
+    "data": {
+     "title": "Case file 1/4: The company",
+     "text": "CASE FILE 1/4 — THE COMPANY. Pohjola Precision Oy is a 210-person manufacturer in the Rusko industrial area of Oulu. It stamps, heat-treats and plates steel parts for heavy trucks. Its biggest customer is Varjo Trucks AB, whose assembly plant in Umeå, Sweden, builds about 32 trucks a day. Pohjola is certified to IATF 16949, the automotive quality standard built on ISO 9001, so customer complaints must be handled with the 8D method in company procedure QP-8D-01. You are the quality engineer responsible for part 4471-B."
+    }
+   },
+   {
+    "id": "m0b",
+    "type": "message",
+    "position": {
+     "x": 560,
+     "y": 100
+    },
+    "data": {
+     "title": "Case file 2/4: The part",
+     "text": "CASE FILE 2/4 — THE PART. Part 4471-B is a rear-axle brake-line bracket. It clamps the air brake line to the truck frame, so it is classed as a safety characteristic part. It is made from boron steel 33MnCrB5, hardened to 42–46 HRC and then zinc-nickel electroplated against corrosion. Its twin, part 4471-A, has the same shape but is made from softer S355 steel (28–32 HRC) and is not heat-treated. Pohjola ships about 6,000 pieces of 4471-B a week, by truck to Umeå every Tuesday and Friday (two days in transit). Every bracket is stamped with a date code showing the production week and the plating line, for example 41-P2."
+    }
+   },
+   {
+    "id": "m0c",
+    "type": "message",
+    "position": {
+     "x": 840,
+     "y": 100
+    },
+    "data": {
+     "title": "Case file 3/4: How it is made",
+     "text": "CASE FILE 3/4 — HOW IT IS MADE. Blanking and bending on presses 1 and 4 → hardening and tempering on furnace line HT1 → shot blasting → acid cleaning and zinc-nickel plating on line P1 or line P2 → hydrogen relief bake in the oven attached to each plating line (ovens P1-B and P2-B) → final inspection (100% visual check, plus hardness and coating thickness by sample) → packing in boxes of 200. P2 is the newer line and plates about 60% of the 4471-B volume on three shifts; P1 plates the rest on two shifts. Work instruction WI-PLT-07 sets the bake: 200 °C for at least 8 hours, started within 1 hour of plating, with a signed chart for every load."
+    }
+   },
+   {
+    "id": "m0d",
+    "type": "message",
+    "position": {
+     "x": 1120,
+     "y": 100
+    },
+    "data": {
+     "title": "Case file 4/4: Words you will need",
+     "text": "CASE FILE 4/4 — WORDS YOU WILL NEED. Hydrogen embrittlement: acid cleaning and plating push hydrogen into steel. In hard steel (above about 39 HRC) this hydrogen can cause brittle cracks hours or days later, once the part is under load, so a part can pass visual inspection and still crack later. Baking soon after plating drives the hydrogen out. 8D steps: D0 prepare, D1 team, D2 describe the problem, D3 contain, D4 root cause, D5 choose actions, D6 implement and verify, D7 prevent recurrence, D8 close and recognise the team. Containment: protecting the customer now, before the cause is known. Escape point: where the defect should have been caught but was not. Is/is-not: comparing where a problem is and is not found, to narrow down the cause. CS1/CS2: controlled shipping levels, extra inspection imposed by the customer at the supplier's cost (CS2 by an outside company)."
+    }
+   },
+   {
+    "id": "m1",
+    "type": "message",
+    "position": {
+     "x": 1400,
+     "y": 100
+    },
+    "data": {
+     "title": "Monday 07:10 — The call",
+     "text": "Monday, week 43, 07:10. The phone rings: Erik Sandberg, supplier quality engineer at Varjo Trucks. An email follows: quality notification QN-VT-2026-0877. Since last Thursday, Varjo's assembly line has found 14 cracked 4471-B brackets; most cracked at the bend when the clamp bolt was tightened to 25 Nm. On Saturday a 15th bracket was found cracked on a finished truck at end-of-line inspection. Date codes on the cracked parts: 41-P2 (9 pieces) and 42-P2 (6 pieces). Varjo holds about 3,100 brackets in stock, and 1,200 more are on a truck arriving in Umeå today. About 160 trucks have been built with week 41–42 brackets."
+    }
+   },
+   {
+    "id": "a1",
+    "type": "agent",
+    "position": {
+     "x": 1680,
+     "y": 100
+    },
+    "data": {
+     "title": "Erik: a safety part",
+     "agentId": "ag-erik",
+     "intent": "Tell the learner, firmly but professionally, that this is a safety part, that Varjo needs a written containment plan within 24 hours as the quality notification says, and that you want a call at 11:00 today. Ask what they will do in the next two hours.",
+     "text": "This is a brake-line bracket, a safety part. I need your containment plan in writing within 24 hours, and a call at 11:00 today. What are you doing in the next two hours?"
+    }
+   },
+   {
+    "id": "a2",
+    "type": "agent",
+    "position": {
+     "x": 1960,
+     "y": 100
+    },
+    "data": {
+     "title": "Kaisa: you lead the 8D",
+     "agentId": "ag-kaisa",
+     "intent": "Tell the learner they will lead the 8D and must decide the immediate response now. Remind them that procedure QP-8D-01 and the customer notice describe what is expected, and ask what protects the customer first.",
+     "text": "You lead this 8D. Decide the first response now. What does QP-8D-01 say protects the customer first?"
+    }
+   },
+   {
+    "id": "d1",
+    "type": "decision",
+    "position": {
+     "x": 2240,
+     "y": 100
+    },
+    "data": {
+     "title": "First response (D0 / D3)",
+     "text": "Erik expects a plan within 24 hours. What do you do first?",
+     "options": [
+      {
+       "id": "o1",
+       "label": "Stop all 4471-B shipments, put every suspect part on hold (production, stock, in transit, at Varjo), send two inspectors to Umeå, and confirm the plan to Erik in writing today.",
+       "effects": {
+        "quality": 15,
+        "safety": 10,
+        "production": -10
+       },
+       "feedback": "Right priority: D3 protects the customer first. Holding parts everywhere they could be is what QP-8D-01 asks for, even before the cause is known."
+      },
+      {
+       "id": "o2",
+       "label": "Keep shipping, but add a 100% visual crack check at final inspection before each shipment.",
+       "effects": {
+        "production": 5,
+        "quality": -10,
+        "safety": -15
+       },
+       "safetyCritical": true,
+       "feedback": "The case file warns that hydrogen-embrittled parts can pass a visual check and crack later under load. Shipping suspect safety parts on the strength of a visual check is not acceptable."
+      },
+      {
+       "id": "o3",
+       "label": "Wait for the returned parts to arrive tomorrow and analyse them before deciding on any action.",
+       "effects": {
+        "quality": -15,
+        "safety": -10,
+        "morale": -5
+       },
+       "feedback": "Waiting leaves suspect safety parts flowing to the customer. Containment comes before root cause, not after it."
+      }
+     ]
+    }
+   },
+   {
+    "id": "m2",
+    "type": "message",
+    "position": {
+     "x": 2520,
+     "y": 100
+    },
+    "data": {
+     "title": "Monday 09:00 — Hold in place",
+     "text": "Shipments are stopped. Juha's team tags 2,300 finished brackets and 900 in plating and bake with red HOLD labels. The 1,200 pieces on the truck are held at Varjo's goods receipt, and two of your inspectors are driving to Umeå. Now you must decide how wide the suspect range is."
+    }
+   },
+   {
+    "id": "m1b",
+    "type": "message",
+    "position": {
+     "x": 2520,
+     "y": 320
+    },
+    "data": {
+     "title": "Tuesday — Escalation",
+     "text": "On Tuesday morning Varjo finds four more cracked brackets from the visually inspected shipment: two with date code 42-P2 and two with 43-P2. Erik's manager places Pohjola on controlled shipping level 1 (CS1): every shipment must now be inspected by Pohjola at its own cost and reported daily. You put all suspect parts on hold, one day later than you could have."
+    }
+   },
+   {
+    "id": "m1c",
+    "type": "message",
+    "position": {
+     "x": 2520,
+     "y": 540
+    },
+    "data": {
+     "title": "Tuesday — Escalation",
+     "text": "While you waited, Friday's shipment was built into 40 more trucks. On Tuesday morning Varjo finds three more cracked brackets and a second cracked part on a finished truck. Erik's manager places Pohjola on controlled shipping level 1 (CS1) and asks why no containment was started on Monday. You now put all suspect parts on hold."
+    }
+   },
+   {
+    "id": "d2",
+    "type": "decision",
+    "position": {
+     "x": 2800,
+     "y": 100
+    },
+    "data": {
+     "title": "Suspect range",
+     "text": "Ask Laura or Kaisa about the last passed hydrogen test if you are unsure. Which range of 4471-B parts do you treat as suspect?",
+     "options": [
+      {
+       "id": "o1",
+       "label": "Only parts with the same date codes as the cracked ones: 41-P2 and 42-P2.",
+       "effects": {
+        "quality": -5,
+        "safety": -10,
+        "production": 5
+       },
+       "feedback": "Too narrow. The cracked parts show where the problem was found, not where it stops. Week 43 parts and line P1 have not been cleared by any test."
+      },
+      {
+       "id": "o2",
+       "label": "Everything made since the last passed hydrogen test (week 40), on both plating lines and in every location, until tests or analysis clear a group.",
+       "effects": {
+        "quality": 10,
+        "safety": 10,
+        "production": -8
+       },
+       "feedback": "Good. QP-8D-01 sets the range from the last known good point to now, and lets you narrow it once evidence clears a group."
+      },
+      {
+       "id": "o3",
+       "label": "Every 4471-B made in the last six months, including all parts already fitted to trucks.",
+       "effects": {
+        "quality": 5,
+        "production": -20,
+        "morale": -10
+       },
+       "feedback": "Safe but not evidence-based. Week 40 and earlier passed the hydrogen test, and Varjo would have to strip hundreds of trucks for no reason."
+      }
+     ]
+    }
+   },
+   {
+    "id": "q1",
+    "type": "question",
+    "position": {
+     "x": 3080,
+     "y": 100
+    },
+    "data": {
+     "title": "Containment plan",
+     "agentId": "ag-kaisa",
+     "text": "Kaisa asks: write the containment plan you will send to Erik. Where are the suspect parts, what happens to them, and how will Varjo recognise a bracket that has been cleared?",
+     "rubric": "Covers all locations: work in progress, finished stock at Pohjola, the truck in transit, stock at Varjo, and trucks already built. States that suspect parts stay blocked because a visual check cannot find embrittlement. States how cleared parts are marked (for example a green paint dot and a 'CERTIFIED' box label, as in QP-8D-01) and that Erik gets a daily status.",
+     "mustMention": [
+      "stock",
+      "transit"
+     ],
+     "competencyId": "cp-safe"
+    }
+   },
+   {
+    "id": "m3",
+    "type": "message",
+    "position": {
+     "x": 3360,
+     "y": 100
+    },
+    "data": {
+     "title": "Monday 11:00 — Call with Varjo",
+     "text": "Erik joins the call with Varjo's assembly manager. They want three things: a clear problem description, an honest view of whether trucks already on the road could be affected, and a date for the root cause."
+    }
+   },
+   {
+    "id": "a3",
+    "type": "agent",
+    "position": {
+     "x": 3640,
+     "y": 100
+    },
+    "data": {
+     "title": "Erik: what do we know?",
+     "agentId": "ag-erik",
+     "intent": "Ask for the D2 problem description and ask directly whether trucks already delivered could have suspect brackets. Mention that about 160 trucks were built with brackets from weeks 41 and 42.",
+     "text": "Give me the problem description. And tell me straight: could the 160 trucks we built with week 41 and 42 brackets be affected?"
+    }
+   },
+   {
+    "id": "q2",
+    "type": "question",
+    "position": {
+     "x": 3920,
+     "y": 100
+    },
+    "data": {
+     "title": "Problem description (D2)",
+     "agentId": "ag-erik",
+     "text": "Erik asks for the D2 problem description. Describe the problem with facts: what, where, when, how many, how it was detected, and what is (and is not) affected so far.",
+     "rubric": "Names part 4471-B and the defect (cracks at the bend radius; brittle failure when the clamp bolt is tightened). Where: Varjo assembly in Umeå, one on a finished truck. When: found 15–17 October; date codes 41-P2 and 42-P2. How many: 15. Detected by the customer, not by Pohjola. Is/is-not so far: only 4471-B from line P2; no reports on 4471-A or line P1.",
+     "mustMention": [
+      "4471-B",
+      "P2"
+     ],
+     "competencyId": "cp-comm"
+    }
+   },
+   {
+    "id": "d3",
+    "type": "decision",
+    "position": {
+     "x": 4200,
+     "y": 100
+    },
+    "data": {
+     "title": "Trucks on the road",
+     "text": "Erik asks: could trucks already delivered be affected?",
+     "options": [
+      {
+       "id": "o1",
+       "label": "Yes, it is possible. Give Varjo the date codes and quantities per shipment so they can check trucks built from 12 October, and promise an update after the lab analysis.",
+       "effects": {
+        "safety": 15,
+        "quality": 5,
+        "morale": 5
+       },
+       "feedback": "Honest and useful. For a brake part the customer must judge the field risk with your traceability data, as the quality notification requires."
+      },
+      {
+       "id": "o2",
+       "label": "Say it is probably a handling problem on Varjo's line and that trucks on the road are not at risk.",
+       "effects": {
+        "safety": -20,
+        "quality": -10
+       },
+       "safetyCritical": true,
+       "feedback": "You have no evidence for this, and the part is a safety characteristic. Downplaying field risk to a customer can put drivers in danger."
+      },
+      {
+       "id": "o3",
+       "label": "Promise the full root cause by tomorrow morning so Varjo can decide then.",
+       "effects": {
+        "quality": -5,
+        "morale": -5
+       },
+       "feedback": "An unrealistic promise. QP-8D-01 allows 10 working days for a verified root cause; a guess by tomorrow could send Varjo in the wrong direction."
+      }
+     ]
+    }
+   },
+   {
+    "id": "m4",
+    "type": "message",
+    "position": {
+     "x": 4480,
+     "y": 100
+    },
+    "data": {
+     "title": "Tuesday 08:00 — The 8D team",
+     "text": "You form the 8D team (D1): Kaisa (quality manager, champion), Juha (production supervisor, plating and heat treatment), Timo (maintenance), Laura (metallurgy lab) and you as team leader. Twelve returned brackets have arrived from Umeå. The data pack shows: hardness of the week 41–42 samples 43–45 HRC, in spec. A new steel coil supplier since week 40, certificates in spec. The weekly hydrogen test passed in week 40 and is logged as 'postponed' for weeks 41 and 42. Maintenance work order WO-3381 on oven P2-B, closed on 5 October."
+    }
+   },
+   {
+    "id": "a4",
+    "type": "agent",
+    "position": {
+     "x": 4760,
+     "y": 100
+    },
+    "data": {
+     "title": "Juha blames the steel",
+     "agentId": "ag-juha",
+     "intent": "Argue firmly that the new, cheaper steel coil supplier from week 40 is the obvious cause and that a complaint should go to them today. Be defensive if anyone suggests a problem on the plating lines.",
+     "text": "It's the steel. New, cheap supplier since week 40, and now this. Send them a complaint today."
+    }
+   },
+   {
+    "id": "a5",
+    "type": "agent",
+    "position": {
+     "x": 5040,
+     "y": 100
+    },
+    "data": {
+     "title": "Laura offers analysis",
+     "agentId": "ag-laura",
+     "intent": "Offer to analyse the fracture surfaces of the returned brackets with a stereo microscope and a metallographic section, which takes about a day. Say that data, not opinions, should decide.",
+     "text": "Give me the returned parts. Fracture surfaces and a section by tomorrow afternoon. Let's decide on data, not opinions."
+    }
+   },
+   {
+    "id": "d4",
+    "type": "decision",
+    "position": {
+     "x": 5320,
+     "y": 100
+    },
+    "data": {
+     "title": "First investigation step (D4)",
+     "text": "Where do you start the investigation?",
+     "options": [
+      {
+       "id": "o1",
+       "label": "Send the returned parts to Laura for fracture analysis, pull all records for weeks 40–43 (oven charts, maintenance log, hydrogen test log) and build an is/is-not table.",
+       "effects": {
+        "quality": 10,
+        "morale": 5
+       },
+       "feedback": "A fact-based start: physical evidence plus records, compared where the problem is and is not."
+      },
+      {
+       "id": "o2",
+       "label": "Raise a formal complaint against the new steel supplier: the material change is the obvious cause.",
+       "effects": {
+        "quality": -10,
+        "morale": -5
+       },
+       "feedback": "Jumping to a conclusion. Week 40 parts already used the new steel and passed the hydrogen test, so the steel alone cannot explain the cracks."
+      },
+      {
+       "id": "o3",
+       "label": "Retrain the night-shift operators on part handling; they must have damaged the parts.",
+       "effects": {
+        "quality": -5,
+        "morale": -15
+       },
+       "feedback": "Blaming people before facts damages trust and teaches nothing. The cracked parts came from all shifts on line P2."
+      }
+     ]
+    }
+   },
+   {
+    "id": "m4b",
+    "type": "message",
+    "position": {
+     "x": 5600,
+     "y": 320
+    },
+    "data": {
+     "title": "Wednesday — A dead end",
+     "text": "The steel supplier replies within a day with full test certificates: chemistry, hardness response and inclusion ratings are all in spec. Kaisa points out in the team meeting that week 40 used the same steel and passed the hydrogen test. You have lost a day, and you send the returned parts to Laura after all."
+    }
+   },
+   {
+    "id": "m4c",
+    "type": "message",
+    "position": {
+     "x": 5600,
+     "y": 540
+    },
+    "data": {
+     "title": "Wednesday — A dead end",
+     "text": "The retraining session goes badly: operators point out that they handle 4471-A in exactly the same way and it never cracks. Morale on the night shift drops. Kaisa asks you to go back to the data, and you send the returned parts to Laura."
+    }
+   },
+   {
+    "id": "m5",
+    "type": "message",
+    "position": {
+     "x": 5880,
+     "y": 100
+    },
+    "data": {
+     "title": "Wednesday 14:00 — Lab results",
+     "text": "Laura's report: all cracks start at the inner bend radius. The fracture surface is intergranular, with a grainy 'rock candy' look and no fatigue marks. Hardness 44–45 HRC and coating thickness 10 µm, both in spec. Steel chemistry in spec. Her conclusion: the fracture pattern is typical of hydrogen embrittlement."
+    }
+   },
+   {
+    "id": "m6",
+    "type": "message",
+    "position": {
+     "x": 6160,
+     "y": 100
+    },
+    "data": {
+     "title": "Is / is-not so far",
+     "text": "IS: part 4471-B (44 HRC). IS NOT: part 4471-A (30 HRC), same shape and same plating. IS: plated on line P2. IS NOT: line P1, no cracks found so far. IS: date codes 41 and 42. IS NOT: week 40, which used the same new steel and passed the hydrogen test. Something changed on line P2 at the start of week 41."
+    }
+   },
+   {
+    "id": "a6",
+    "type": "agent",
+    "position": {
+     "x": 6440,
+     "y": 100
+    },
+    "data": {
+     "title": "Kaisa: what changed?",
+     "agentId": "ag-kaisa",
+     "intent": "Praise the evidence so far and tell the learner to find out what changed on line P2 around 4–5 October. Suggest they talk to Juha, Timo and Laura before writing a hypothesis. Do not reveal the answer.",
+     "text": "Good evidence. So what changed on line P2 around the start of week 41? Talk to Juha, Timo and Laura before you write anything."
+    }
+   },
+   {
+    "id": "d4b",
+    "type": "decision",
+    "position": {
+     "x": 6580,
+     "y": -120
+    },
+    "data": {
+     "title": "Interview the team",
+     "text": "Use 'Ask someone' below to question Timo, Juha and Laura about what changed on line P2 around 4–5 October (the oven repair, the bake charts, the hydrogen test). Choose an option only when you have their facts.",
+     "options": [
+      {
+       "id": "o1",
+       "label": "I have interviewed Timo, Juha and Laura, and I will base my hypothesis on what they told me.",
+       "effects": {
+        "quality": 5,
+        "morale": 5
+       },
+       "feedback": "Good: a hypothesis built on facts from the people closest to the process."
+      },
+      {
+       "id": "o2",
+       "label": "I will write my hypothesis now, without talking to anyone.",
+       "effects": {
+        "quality": -5
+       },
+       "feedback": "Guessing without the facts from the shop floor usually leads to the wrong root cause. The people closest to the process often hold the key detail."
+      }
+     ]
+    }
+   },
+   {
+    "id": "q3",
+    "type": "question",
+    "position": {
+     "x": 6720,
+     "y": 100
+    },
+    "data": {
+     "title": "Root-cause hypothesis",
+     "agentId": "ag-kaisa",
+     "text": "Kaisa asks: based on the lab results, the is/is-not table and what Timo, Juha and Laura told you, what is your current hypothesis for why the parts cracked, and what evidence would confirm or reject it?",
+     "rubric": "Hypothesis: hydrogen embrittlement caused by an insufficient or failed relief bake on line P2 since about 5 October, for example after the oven controller was replaced. Evidence: check the P2-B oven program and the bake charts for weeks 41–43, work order WO-3381, and run a controlled test (parts baked as found vs correctly) on the sustained-load rig. Strong answers use the is/is-not facts and do not blame people or the steel.",
+     "mustMention": [
+      "bake",
+      "P2"
+     ],
+     "competencyId": "cp-prob"
+    }
+   },
+   {
+    "id": "d5",
+    "type": "decision",
+    "position": {
+     "x": 7000,
+     "y": 100
+    },
+    "data": {
+     "title": "Confirm the root cause",
+     "text": "How do you confirm the root cause before telling Varjo?",
+     "options": [
+      {
+       "id": "o1",
+       "label": "Check the P2-B controller program and the bake charts with Timo and Juha, then run a controlled test: suspect parts baked as found vs correctly baked parts, both on the sustained-load rig.",
+       "effects": {
+        "quality": 12,
+        "safety": 5
+       },
+       "feedback": "This verifies the cause instead of assuming it. QP-8D-01 requires the root cause to be shown, not just believed."
+      },
+      {
+       "id": "o2",
+       "label": "Write 'hydrogen embrittlement' as the root cause and move straight to corrective actions.",
+       "effects": {
+        "quality": -8
+       },
+       "feedback": "Hydrogen embrittlement is the failure mechanism, not the root cause. Why was there too much hydrogen? Without that answer the fix will miss."
+      },
+      {
+       "id": "o3",
+       "label": "Conclude that the new steel is more sensitive to hydrogen and ask the steel supplier for a different grade.",
+       "effects": {
+        "quality": -12,
+        "production": -5
+       },
+       "feedback": "The is/is-not table rules this out: week 40 parts made from the same steel passed the hydrogen test."
+      }
+     ]
+    }
+   },
+   {
+    "id": "m6b",
+    "type": "message",
+    "position": {
+     "x": 7280,
+     "y": 320
+    },
+    "data": {
+     "title": "Thursday — Varjo pushes back",
+     "text": "Erik rejects your D4: 'Hydrogen embrittlement is how it broke, not why.' He asks what changed in your process. Kaisa sends you to check the P2 oven with Timo and Juha."
+    }
+   },
+   {
+    "id": "m6c",
+    "type": "message",
+    "position": {
+     "x": 7280,
+     "y": 540
+    },
+    "data": {
+     "title": "Thursday — Varjo pushes back",
+     "text": "Erik asks why parts made from the same steel in week 40 passed. You have no answer. Kaisa sends you to check the P2 oven with Timo and Juha."
+    }
+   },
+   {
+    "id": "m7",
+    "type": "message",
+    "position": {
+     "x": 7560,
+     "y": 100
+    },
+    "data": {
+     "title": "Thursday — Root cause found",
+     "text": "The P2-B oven controller, replaced on Sunday 4 October after a failure (work order WO-3381), is running the supplier's default program: 200 °C for 2 hours instead of the 8 hours WI-PLT-07 requires. The bake charts for weeks 41–43 all show two-hour bakes, yet none were rejected: the per-load chart sign-off had been replaced by a weekly sign-off during a staff shortage. The weekly hydrogen test for weeks 41–42 was skipped while the rig was away for calibration. Controlled test: parts baked for 2 hours cracked on the rig after 30–40 hours; correctly baked parts have now run 72 hours without failure."
+    }
+   },
+   {
+    "id": "q4",
+    "type": "question",
+    "position": {
+     "x": 7840,
+     "y": 100
+    },
+    "data": {
+     "title": "5 Whys: occurrence and escape",
+     "agentId": "ag-kaisa",
+     "text": "Write two 5-Why chains: (1) why the brackets cracked (occurrence), and (2) why Pohjola did not detect it before shipping (escape). End each chain at a cause in the system, not at a person.",
+     "rubric": "Occurrence: cracked → hydrogen embrittlement → bake only 2 h instead of 8 h → the replacement controller ran a default program → no check of the program against WI-PLT-07 after maintenance, because change management (MP-03) exempts like-for-like replacements. Escape: not detected → visual and hardness checks cannot find embrittlement → bake charts not reviewed per load (temporary weekly sign-off) → weekly hydrogen test skipped while the rig was at calibration → the control plan has no reaction plan or backup lab. Strong answers reach system causes and do not blame Timo or Juha.",
+     "mustMention": [
+      "controller",
+      "chart"
+     ],
+     "competencyId": "cp-prob"
+    }
+   },
+   {
+    "id": "a7",
+    "type": "agent",
+    "position": {
+     "x": 8120,
+     "y": 100
+    },
+    "data": {
+     "title": "Juha: restart now",
+     "agentId": "ag-juha",
+     "intent": "Push to restart P2 today: just set the timer to 8 hours and go, because Varjo needs parts and the controlled-shipping inspection is costing money. Sound tired and under pressure.",
+     "text": "Set it to eight hours and let's run. Every day we stand still costs money and Varjo still needs brackets."
+    }
+   },
+   {
+    "id": "a8",
+    "type": "agent",
+    "position": {
+     "x": 8400,
+     "y": 100
+    },
+    "data": {
+     "title": "Erik: permanent fixes",
+     "agentId": "ag-erik",
+     "intent": "Say Varjo will only lift controlled shipping if the corrective actions are permanent and proven, not reminders. Ask what Pohjola will do so this cannot happen again.",
+     "text": "We lift controlled shipping only for permanent, proven actions. Not reminders. What will make this impossible to repeat?"
+    }
+   },
+   {
+    "id": "d6",
+    "type": "decision",
+    "position": {
+     "x": 8680,
+     "y": 100
+    },
+    "data": {
+     "title": "Corrective actions (D5 / D6)",
+     "text": "Choose the corrective action package for both the occurrence and the escape.",
+     "options": [
+      {
+       "id": "o1",
+       "label": "Correct the P2-B program and lock it with a password; make the oven block release of any load without a signed, in-spec chart; extend change management to every equipment repair with quality sign-off before restart; arrange an outside lab as backup for the hydrogen test.",
+       "effects": {
+        "quality": 15,
+        "safety": 10,
+        "production": -5
+       },
+       "feedback": "These actions remove both causes and make the escape hard to repeat. Error-proofing beats reminders."
+      },
+      {
+       "id": "o2",
+       "label": "Set the timer to 8 hours, restart P2 and email everyone a reminder to review the charts.",
+       "effects": {
+        "quality": -10,
+        "safety": -10,
+        "production": 5
+       },
+       "feedback": "This fixes today's setting but not the system that allowed it. The next repair or staff shortage can repeat the failure."
+      },
+      {
+       "id": "o3",
+       "label": "Add a 100% visual crack check at final inspection for 4471-B.",
+       "effects": {
+        "quality": -5,
+        "safety": -10,
+        "production": -5
+       },
+       "feedback": "Visual inspection cannot detect hydrogen embrittlement before the part cracks. This adds cost without protection."
+      }
+     ]
+    }
+   },
+   {
+    "id": "d7",
+    "type": "decision",
+    "position": {
+     "x": 8960,
+     "y": 100
+    },
+    "data": {
+     "title": "The 3,400 suspect parts",
+     "text": "You hold about 3,400 suspect parts from lines P1 and P2, weeks 41–43, plus Varjo's stock. Check what WI-PLT-07 says about parts that were baked too short.",
+     "options": [
+      {
+       "id": "o1",
+       "label": "Scrap all P2 parts from weeks 41–43. Test P1 parts lot by lot on the sustained-load rig and release only the lots that pass, marked as certified.",
+       "effects": {
+        "quality": 10,
+        "safety": 10,
+        "production": -10
+       },
+       "feedback": "Correct: WI-PLT-07 does not allow re-baking parts that missed the bake, and P1 is cleared only by evidence."
+      },
+      {
+       "id": "o2",
+       "label": "Re-bake all suspect parts for 8 hours now and ship them.",
+       "effects": {
+        "safety": -25,
+        "quality": -10,
+        "production": 5
+       },
+       "safetyCritical": true,
+       "feedback": "WI-PLT-07 forbids re-baking parts that missed the bake: hydrogen damage may already have started inside the steel. These parts could crack in service."
+      },
+      {
+       "id": "o3",
+       "label": "Sort the parts with magnetic particle crack inspection and ship the ones without cracks.",
+       "effects": {
+        "safety": -15,
+        "quality": -5
+       },
+       "safetyCritical": true,
+       "feedback": "Crack inspection finds cracks that already exist, not the embrittlement that will crack the part later under load."
+      }
+     ]
+    }
+   },
+   {
+    "id": "c1",
+    "type": "condition",
+    "position": {
+     "x": 9240,
+     "y": 100
+    },
+    "data": {
+     "title": "Is safety below 50?",
+     "kpi": "safety",
+     "op": "<",
+     "value": 50
+    }
+   },
+   {
+    "id": "m8",
+    "type": "message",
+    "position": {
+     "x": 9520,
+     "y": 320
+    },
+    "data": {
+     "title": "Escalation to CS2",
+     "text": "Varjo's quality director escalates to controlled shipping level 2: an outside inspection company now checks every shipment at Pohjola's cost, and Pohjola's status as a supplier for new business is frozen. Kaisa says the 8D must now show a credible prevention plan."
+    }
+   },
+   {
+    "id": "q5",
+    "type": "question",
+    "position": {
+     "x": 9800,
+     "y": 100
+    },
+    "data": {
+     "title": "Prevent recurrence and verify (D7)",
+     "agentId": "ag-kaisa",
+     "text": "Which documents and systems must change so this cannot happen again here or on similar parts, and how will you prove the actions work before closing the 8D?",
+     "rubric": "Update the PFMEA (new cause: equipment repair or program change; adjust occurrence and detection), the control plan (per-load chart release, reaction plan and backup lab when the hydrogen test cannot run), WI-PLT-07, and the maintenance change-management procedure MP-03. Apply the lessons to oven P1-B and all other plated parts above 39 HRC. Verification: for example three consecutive passed weekly hydrogen tests, an audit of chart releases and no new complaints over an agreed period, shared with Varjo.",
+     "mustMention": [
+      "PFMEA",
+      "control plan"
+     ],
+     "competencyId": "cp-data"
+    }
+   },
+   {
+    "id": "a9",
+    "type": "agent",
+    "position": {
+     "x": 10080,
+     "y": 100
+    },
+    "data": {
+     "title": "Erik: when do we close?",
+     "agentId": "ag-erik",
+     "intent": "Ask when the 8D can be closed and what evidence Varjo will receive. Hint that Varjo values suppliers who are open about their mistakes.",
+     "text": "When can we close this, and what evidence will we see? We value suppliers who are open about their mistakes."
+    }
+   },
+   {
+    "id": "d8",
+    "type": "decision",
+    "position": {
+     "x": 10360,
+     "y": 100
+    },
+    "data": {
+     "title": "Closing the 8D (D8)",
+     "text": "How do you close the 8D?",
+     "options": [
+      {
+       "id": "o1",
+       "label": "Close it only after the effectiveness checks are met, share the lessons with line P1 and the other plated parts, and recognise the team, including Timo and Laura for bringing the facts forward.",
+       "effects": {
+        "quality": 5,
+        "morale": 10
+       },
+       "feedback": "A proper D8: closure on evidence, learning spread to similar processes, and a team that will speak up next time."
+      },
+      {
+       "id": "o2",
+       "label": "Close it now: all actions are implemented, so the problem is solved.",
+       "effects": {
+        "quality": -10
+       },
+       "feedback": "Implemented is not the same as effective. Without verification, Varjo cannot lift controlled shipping and you cannot know the fix works."
+      },
+      {
+       "id": "o3",
+       "label": "Close it and name the maintenance technician as responsible in the report.",
+       "effects": {
+        "morale": -20,
+        "quality": -10
+       },
+       "feedback": "Blame hides the system causes you found and teaches people to hide problems. An 8D names causes, not culprits."
+      }
+     ]
+    }
+   },
+   {
+    "id": "c2",
+    "type": "condition",
+    "position": {
+     "x": 10640,
+     "y": 100
+    },
+    "data": {
+     "title": "Is quality below 95?",
+     "kpi": "quality",
+     "op": "<",
+     "value": 95
+    }
+   },
+   {
+    "id": "c3",
+    "type": "condition",
+    "position": {
+     "x": 10920,
+     "y": 320
+    },
+    "data": {
+     "title": "Is safety below 50?",
+     "kpi": "safety",
+     "op": "<",
+     "value": 50
+    }
+   },
+   {
+    "id": "e1",
+    "type": "end",
+    "position": {
+     "x": 11200,
+     "y": 100
+    },
+    "data": {
+     "title": "8D accepted — trust rebuilt",
+     "outcome": "success",
+     "text": "Varjo accepts the 8D. After three passed hydrogen tests and a clean audit, controlled shipping is lifted. Erik's assessment notes that Pohjola contained fast, told the truth about field risk and proved its root cause. The lessons now protect line P1 and four other plated parts."
+    }
+   },
+   {
+    "id": "e2",
+    "type": "end",
+    "position": {
+     "x": 11200,
+     "y": 320
+    },
+    "data": {
+     "title": "8D accepted with conditions",
+     "outcome": "partial",
+     "text": "Varjo accepts the 8D but keeps controlled shipping for another month and asks for a follow-up audit. The root cause is right, but slow containment or weak actions have cost money and trust."
+    }
+   },
+   {
+    "id": "e3",
+    "type": "end",
+    "position": {
+     "x": 11200,
+     "y": 540
+    },
+    "data": {
+     "title": "Controlled shipping level 2",
+     "outcome": "fail",
+     "text": "Varjo keeps Pohjola on CS2 with outside inspectors in the plant, and new business is frozen. Unsafe decisions about suspect parts or field risk have made the customer doubt Pohjola's judgement."
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e-s-o-m0a",
+    "source": "s",
+    "target": "m0a"
+   },
+   {
+    "id": "e-m0a-o-m0b",
+    "source": "m0a",
+    "target": "m0b"
+   },
+   {
+    "id": "e-m0b-o-m0c",
+    "source": "m0b",
+    "target": "m0c"
+   },
+   {
+    "id": "e-m0c-o-m0d",
+    "source": "m0c",
+    "target": "m0d"
+   },
+   {
+    "id": "e-m0d-o-m1",
+    "source": "m0d",
+    "target": "m1"
+   },
+   {
+    "id": "e-m1-o-a1",
+    "source": "m1",
+    "target": "a1"
+   },
+   {
+    "id": "e-a1-o-a2",
+    "source": "a1",
+    "target": "a2"
+   },
+   {
+    "id": "e-a2-o-d1",
+    "source": "a2",
+    "target": "d1"
+   },
+   {
+    "id": "e-d1-o1-m2",
+    "source": "d1",
+    "target": "m2",
+    "sourceHandle": "o1",
+    "label": "Hold everything"
+   },
+   {
+    "id": "e-d1-o2-m1b",
+    "source": "d1",
+    "target": "m1b",
+    "sourceHandle": "o2",
+    "label": "Visual check"
+   },
+   {
+    "id": "e-d1-o3-m1c",
+    "source": "d1",
+    "target": "m1c",
+    "sourceHandle": "o3",
+    "label": "Wait"
+   },
+   {
+    "id": "e-m2-o-d2",
+    "source": "m2",
+    "target": "d2"
+   },
+   {
+    "id": "e-m1b-o-d2",
+    "source": "m1b",
+    "target": "d2"
+   },
+   {
+    "id": "e-m1c-o-d2",
+    "source": "m1c",
+    "target": "d2"
+   },
+   {
+    "id": "e-d2-o1-q1",
+    "source": "d2",
+    "target": "q1",
+    "sourceHandle": "o1",
+    "label": "Same codes"
+   },
+   {
+    "id": "e-d2-o2-q1",
+    "source": "d2",
+    "target": "q1",
+    "sourceHandle": "o2",
+    "label": "Since week 40"
+   },
+   {
+    "id": "e-d2-o3-q1",
+    "source": "d2",
+    "target": "q1",
+    "sourceHandle": "o3",
+    "label": "Six months"
+   },
+   {
+    "id": "e-q1-o-m3",
+    "source": "q1",
+    "target": "m3"
+   },
+   {
+    "id": "e-m3-o-a3",
+    "source": "m3",
+    "target": "a3"
+   },
+   {
+    "id": "e-a3-o-q2",
+    "source": "a3",
+    "target": "q2"
+   },
+   {
+    "id": "e-q2-o-d3",
+    "source": "q2",
+    "target": "d3"
+   },
+   {
+    "id": "e-d3-o1-m4",
+    "source": "d3",
+    "target": "m4",
+    "sourceHandle": "o1",
+    "label": "Honest"
+   },
+   {
+    "id": "e-d3-o2-m4",
+    "source": "d3",
+    "target": "m4",
+    "sourceHandle": "o2",
+    "label": "Downplay"
+   },
+   {
+    "id": "e-d3-o3-m4",
+    "source": "d3",
+    "target": "m4",
+    "sourceHandle": "o3",
+    "label": "Promise"
+   },
+   {
+    "id": "e-m4-o-a4",
+    "source": "m4",
+    "target": "a4"
+   },
+   {
+    "id": "e-a4-o-a5",
+    "source": "a4",
+    "target": "a5"
+   },
+   {
+    "id": "e-a5-o-d4",
+    "source": "a5",
+    "target": "d4"
+   },
+   {
+    "id": "e-d4-o1-m5",
+    "source": "d4",
+    "target": "m5",
+    "sourceHandle": "o1",
+    "label": "Facts"
+   },
+   {
+    "id": "e-d4-o2-m4b",
+    "source": "d4",
+    "target": "m4b",
+    "sourceHandle": "o2",
+    "label": "Steel"
+   },
+   {
+    "id": "e-d4-o3-m4c",
+    "source": "d4",
+    "target": "m4c",
+    "sourceHandle": "o3",
+    "label": "Retrain"
+   },
+   {
+    "id": "e-m4b-o-m5",
+    "source": "m4b",
+    "target": "m5"
+   },
+   {
+    "id": "e-m4c-o-m5",
+    "source": "m4c",
+    "target": "m5"
+   },
+   {
+    "id": "e-m5-o-m6",
+    "source": "m5",
+    "target": "m6"
+   },
+   {
+    "id": "e-m6-o-a6",
+    "source": "m6",
+    "target": "a6"
+   },
+   {
+    "id": "e-q3-o-d5",
+    "source": "q3",
+    "target": "d5"
+   },
+   {
+    "id": "e-d5-o1-m7",
+    "source": "d5",
+    "target": "m7",
+    "sourceHandle": "o1",
+    "label": "Verify"
+   },
+   {
+    "id": "e-d5-o2-m6b",
+    "source": "d5",
+    "target": "m6b",
+    "sourceHandle": "o2",
+    "label": "Mechanism only"
+   },
+   {
+    "id": "e-d5-o3-m6c",
+    "source": "d5",
+    "target": "m6c",
+    "sourceHandle": "o3",
+    "label": "Steel"
+   },
+   {
+    "id": "e-m6b-o-m7",
+    "source": "m6b",
+    "target": "m7"
+   },
+   {
+    "id": "e-m6c-o-m7",
+    "source": "m6c",
+    "target": "m7"
+   },
+   {
+    "id": "e-m7-o-q4",
+    "source": "m7",
+    "target": "q4"
+   },
+   {
+    "id": "e-q4-o-a7",
+    "source": "q4",
+    "target": "a7"
+   },
+   {
+    "id": "e-a7-o-a8",
+    "source": "a7",
+    "target": "a8"
+   },
+   {
+    "id": "e-a8-o-d6",
+    "source": "a8",
+    "target": "d6"
+   },
+   {
+    "id": "e-d6-o1-d7",
+    "source": "d6",
+    "target": "d7",
+    "sourceHandle": "o1",
+    "label": "System fix"
+   },
+   {
+    "id": "e-d6-o2-d7",
+    "source": "d6",
+    "target": "d7",
+    "sourceHandle": "o2",
+    "label": "Reminder"
+   },
+   {
+    "id": "e-d6-o3-d7",
+    "source": "d6",
+    "target": "d7",
+    "sourceHandle": "o3",
+    "label": "Inspect"
+   },
+   {
+    "id": "e-d7-o1-c1",
+    "source": "d7",
+    "target": "c1",
+    "sourceHandle": "o1",
+    "label": "Scrap and test"
+   },
+   {
+    "id": "e-d7-o2-c1",
+    "source": "d7",
+    "target": "c1",
+    "sourceHandle": "o2",
+    "label": "Re-bake"
+   },
+   {
+    "id": "e-d7-o3-c1",
+    "source": "d7",
+    "target": "c1",
+    "sourceHandle": "o3",
+    "label": "Crack sort"
+   },
+   {
+    "id": "e-c1-yes-m8",
+    "source": "c1",
+    "target": "m8",
+    "sourceHandle": "yes",
+    "label": "yes"
+   },
+   {
+    "id": "e-c1-no-q5",
+    "source": "c1",
+    "target": "q5",
+    "sourceHandle": "no",
+    "label": "no"
+   },
+   {
+    "id": "e-m8-o-q5",
+    "source": "m8",
+    "target": "q5"
+   },
+   {
+    "id": "e-q5-o-a9",
+    "source": "q5",
+    "target": "a9"
+   },
+   {
+    "id": "e-a9-o-d8",
+    "source": "a9",
+    "target": "d8"
+   },
+   {
+    "id": "e-d8-o1-c2",
+    "source": "d8",
+    "target": "c2",
+    "sourceHandle": "o1",
+    "label": "On evidence"
+   },
+   {
+    "id": "e-d8-o2-c2",
+    "source": "d8",
+    "target": "c2",
+    "sourceHandle": "o2",
+    "label": "Now"
+   },
+   {
+    "id": "e-d8-o3-c2",
+    "source": "d8",
+    "target": "c2",
+    "sourceHandle": "o3",
+    "label": "Blame"
+   },
+   {
+    "id": "e-c2-yes-c3",
+    "source": "c2",
+    "target": "c3",
+    "sourceHandle": "yes",
+    "label": "yes"
+   },
+   {
+    "id": "e-c2-no-e1",
+    "source": "c2",
+    "target": "e1",
+    "sourceHandle": "no",
+    "label": "no"
+   },
+   {
+    "id": "e-c3-yes-e3",
+    "source": "c3",
+    "target": "e3",
+    "sourceHandle": "yes",
+    "label": "yes"
+   },
+   {
+    "id": "e-c3-no-e2",
+    "source": "c3",
+    "target": "e2",
+    "sourceHandle": "no",
+    "label": "no"
+   },
+   {
+    "id": "e-a6-o-d4b",
+    "source": "a6",
+    "target": "d4b"
+   },
+   {
+    "id": "e-d4b-o1-q3",
+    "source": "d4b",
+    "target": "q3",
+    "sourceHandle": "o1",
+    "label": "Interviewed"
+   },
+   {
+    "id": "e-d4b-o2-q3",
+    "source": "d4b",
+    "target": "q3",
+    "sourceHandle": "o2",
+    "label": "No interviews"
+   }
+  ],
+  "createdAt": "2026-12-05T13:30:00.000Z",
+  "updatedAt": "2026-12-05T13:30:00.000Z"
+ }
+}

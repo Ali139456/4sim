@@ -1,25 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, use, useEffect, useRef, useState } from "react";
+import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight, Mic, MicOff, RotateCcw, Send, Sparkles, Volume2, VolumeX } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Mic, MicOff, RotateCcw, Send, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { playable } from "@/lib/scenarioIo";
 import { useT } from "@/lib/i18n";
 import { aiStatus, getAgentLine } from "@/lib/ai/client";
-import { applyOption, blockById, evaluateCondition, moodOf, newRun, nextId, openAnswers, scoreRun } from "@/lib/engine";
+import { applyOption, blockById, evaluateCondition, gradeTone, kpiChange, moodOf, newRun, nextId, openAnswers, scoreRun } from "@/lib/engine";
 import { assessAndSave } from "@/lib/assess";
 import { speak, stopSpeaking, useSpeechInput } from "@/lib/speech";
-import { KPI_KEYS, type Block, type DecisionOption, type KpiDelta, type FlagReason, type Run, type RunEvent, type RunFlag, type RunSurveys, type Scenario } from "@/lib/types";
+import { KPI_KEYS, type Block, type DecisionOption, type KnowledgeDoc, type KpiDelta, type FlagReason, type Run, type RunEvent, type RunFlag, type RunSurveys, type Scenario } from "@/lib/types";
 import { Avatar, Badge, Button, KPI_COLOR, KpiMeter, Progress, Typing, cn } from "@/components/ui";
 import { Cover } from "@/components/Cover";
 import { PostSurveys, PreTest } from "@/components/Surveys";
 import { FlagLine } from "@/components/FlagLine";
 import { HotspotPicker, VideoEmbed, isHotspot } from "@/components/Media";
 import { postSurveysDue, researchOf } from "@/lib/surveys";
+import { Markdown, wordCount } from "@/components/Markdown";
+import { Modal } from "@/components/Modal";
+import { CaseDocsButton, DocViewer, SourceChips } from "@/components/play/CaseDocs";
+import { DEFAULT_REFLECTION, ReflectionStep } from "@/components/play/Reflection";
+import { learnerDocs } from "@/lib/docs";
+import { plural } from "@/lib/format";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
+/** Narration longer than this waits for "Continue" (or a reading-time pause in auto mode). */
+const LONG_WORDS = 60;
+const isLong = (b?: Block) => !!b && (b.type === "message" || b.type === "scene") && wordCount(b.data.text) > LONG_WORDS;
 
 export default function PlayPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -31,7 +41,10 @@ export default function PlayPage({ params }: { params: Promise<{ id: string }> }
 }
 
 function Play({ id }: { id: string }) {
-  const scenario = useStore((s) => s.scenarios.find((x) => x.id === id));
+  const current = useStore((s) => s.scenarios.find((x) => x.id === id));
+  const test = useSearchParams().get("test") === "1";
+  // Learners play the published copy while the educator edits the next version (T15).
+  const scenario = useMemo(() => playable(current, test), [current, test]);
   if (!scenario)
     return (
       <div className="p-10">
@@ -66,6 +79,12 @@ function Room({ scenario }: { scenario: Scenario }) {
   const [talkTo, setTalkTo] = useState<string>(scenario.cast[0]?.agentId ?? "");
   const [input, setInput] = useState("");
   const [preTest, setPreTest] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [confirmAnswer, setConfirmAnswer] = useState(false);
+  const [openDoc, setOpenDoc] = useState<KnowledgeDoc | null>(null);
+  const [canContinue, setCanContinue] = useState(false);
+  const continueRef = useRef<(() => void) | null>(null);
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
@@ -110,13 +129,54 @@ function Room({ scenario }: { scenario: Scenario }) {
     if (!agent) return;
     setTyping(agentId);
     const r = runRef.current!;
-    const [{ text, ai }] = await Promise.all([
+    const [{ text, ai, fallback, sources, revealed }] = await Promise.all([
       getAgentLine({ lang, agent, scenario, agents, knowledge, run: r, kpis: r.kpis, ...opts }),
       sleep(700),
     ]);
     setTyping(null);
-    push({ kind: "agent", blockId: opts.blockId, agentId, text, ai, at: now() });
+    if (revealed) push({ kind: "reveal", agentId, at: now() });
+    push({ kind: "agent", blockId: opts.blockId, agentId, text, ai, ...(fallback ? { fallback } : {}), ...(sources?.length ? { sources } : {}), at: now() });
     if (voiceRef.current) speak(text, lang);
+  }
+
+  /** Wait for the learner to press "Continue", or for `ms` (auto pacing). */
+  function waitContinue(ms: number | null) {
+    return new Promise<void>((resolve) => {
+      let tm: ReturnType<typeof setTimeout> | null = null;
+      const go = () => {
+        if (tm) clearTimeout(tm);
+        continueRef.current = null;
+        setCanContinue(false);
+        resolve();
+      };
+      continueRef.current = go;
+      setCanContinue(true);
+      if (ms != null) tm = setTimeout(go, ms);
+    });
+  }
+
+  /** Reading pace after a narration or scene block (T2). Short blocks flow on; long ones wait. */
+  async function pace(b: Block) {
+    if (!isLong(b)) return;
+    const words = wordCount(b.data.text);
+    await waitContinue((scenario.pacing ?? "learner") === "auto" ? Math.min(120_000, (words / 200) * 60_000) : null);
+  }
+
+  /** The learner opened a case document: show it and log it (T3). */
+  function openDocument(d: KnowledgeDoc) {
+    setOpenDoc(d);
+    const r = runRef.current;
+    if (r && r.status === "in_progress") push({ kind: "doc_open", docId: d.id, title: d.title, at: now() });
+  }
+
+  /** Autosave the written answer while the learner types (T1). */
+  function editDraft(blockId: string, text: string) {
+    setDraft(text);
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    draftTimer.current = setTimeout(() => {
+      const r = runRef.current;
+      if (r && r.status === "in_progress") commit({ ...r, draft: { blockId, text } });
+    }, 500);
   }
 
   function finish(end: Block | null) {
@@ -143,6 +203,7 @@ function Room({ scenario }: { scenario: Scenario }) {
       if (b.type === "message") {
         await sleep(450);
         push({ kind: "narration", blockId: b.id, text: b.data.text ?? "", video: b.data.video || undefined, at: now() }, { currentBlockId: b.id });
+        await pace(b);
         cur = nextId(scenario, b.id);
         continue;
       }
@@ -166,6 +227,7 @@ function Room({ scenario }: { scenario: Scenario }) {
       if (b.type === "scene") {
         await sleep(350);
         push({ kind: "narration", blockId: b.id, text: b.data.text ?? "", scene: b.data.title || "New scene", image: b.data.image, video: b.data.video || undefined, at: now() }, { currentBlockId: b.id });
+        await pace(b);
         cur = nextId(scenario, b.id);
         continue;
       }
@@ -180,6 +242,8 @@ function Room({ scenario }: { scenario: Scenario }) {
         else push({ kind: "narration", blockId: b.id, text: b.data.text ?? "", at: now() }, { currentBlockId: b.id });
         if (voiceRef.current && b.data.text) speak(b.data.text, lang);
         if (b.data.agentId) setTalkTo(b.data.agentId);
+        const saved = runRef.current?.draft;
+        setDraft(saved?.blockId === b.id ? saved.text : "");
         setBusy(false);
         return;
       }
@@ -206,6 +270,7 @@ function Room({ scenario }: { scenario: Scenario }) {
     setRun(r);
     const cur = blockById(scenario, r.currentBlockId);
     if (!cur) return advanceFrom(r.currentBlockId);
+    if (cur.type === "question") setDraft(r.draft?.blockId === cur.id ? r.draft.text : "");
     if (cur.type === "decision" || cur.type === "question" || cur.type === "end") {
       // Already waiting for the learner (or about to finish).
       if (cur.type === "question" && !r.events.some((e) => "blockId" in e && e.blockId === cur.id)) advanceFrom(cur.id);
@@ -214,6 +279,12 @@ function Room({ scenario }: { scenario: Scenario }) {
     }
     // Left while a line was playing: carry on from the next block.
     const played = r.events.some((e) => "blockId" in e && e.blockId === cur.id);
+    if (played && isLong(cur)) {
+      // They were reading a long block: let them finish it first.
+      setBusy(true);
+      waitContinue((scenario.pacing ?? "learner") === "auto" ? 4000 : null).then(() => advanceFrom(nextId(scenario, cur.id)));
+      return;
+    }
     advanceFrom(played ? nextId(scenario, cur.id) : cur.id);
   }
 
@@ -226,25 +297,27 @@ function Room({ scenario }: { scenario: Scenario }) {
     setPreTest(false);
     if (unfinished) deleteRuns([unfinished.id]);
     const r = newRun(scenario, me);
-    commit({ ...r, currentBlockId: null, ...(pre ? { surveys: { pre } } : {}) });
+    const order: RunEvent[] = pre?.order ? [{ kind: "test_order", phase: "pre", order: pre.order, at: now() }] : [];
+    commit({ ...r, currentBlockId: null, lang, events: order, ...(pre ? { surveys: { pre } } : {}) });
     advanceFrom(r.currentBlockId);
   }
 
   function choose(b: Block, o: DecisionOption) {
     const r = runRef.current!;
-    push(
-      { kind: "decision", blockId: b.id, optionId: o.id, label: o.label, effects: o.effects, safetyCritical: o.safetyCritical, at: now() },
-      applyOption(scenario, r, o),
-    );
-    setDelta(o.effects);
+    const applied = applyOption(scenario, r, o);
+    push({ kind: "decision", blockId: b.id, optionId: o.id, label: o.label, effects: o.effects, safetyCritical: o.safetyCritical, at: now() }, applied);
+    setDelta(kpiChange(r.kpis, applied.kpis));
     advanceFrom(nextId(scenario, b.id, o.id));
   }
 
+  /** Submit the written answer (after the learner confirmed). Chat messages never count as the answer. */
   async function answer(b: Block) {
-    const text = input.trim();
+    const text = draft.trim();
     if (!text) return;
-    setInput("");
-    push({ kind: "learner", blockId: b.id, text, to: b.data.agentId, at: now() });
+    setConfirmAnswer(false);
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    setDraft("");
+    push({ kind: "learner", blockId: b.id, text, to: b.data.agentId, at: now() }, { draft: undefined });
     setBusy(true);
     if (aiLive && b.data.agentId)
       await voiceLine(b.data.agentId, {
@@ -269,7 +342,7 @@ function Room({ scenario }: { scenario: Scenario }) {
   if (!run && preTest) {
     return (
       <div className="h-full overflow-y-auto bg-bg px-4 py-6 sm:py-10">
-        <PreTest items={items} onDone={(pre) => start(pre)} onSkip={() => start()} />
+        <PreTest items={items} seed={me} onDone={(pre) => start(pre)} onSkip={() => start()} />
       </div>
     );
   }
@@ -293,9 +366,11 @@ function Room({ scenario }: { scenario: Scenario }) {
             {(test || session.role !== "learner") && <Badge tone="warn">Play-test</Badge>}
           </div>
           <h1 className="mt-3 text-[26px] font-semibold tracking-tight sm:text-[32px]">{scenario.title}</h1>
-          <p className="mt-3 text-[15.5px] leading-relaxed text-ink-2">{scenario.briefing || scenario.summary}</p>
+          <Markdown text={scenario.briefing || scenario.summary} className="mt-3 text-[15.5px] leading-relaxed text-ink-2" />
 
-          <h2 className="mt-8 text-[13px] font-semibold uppercase tracking-wide text-muted">Who you&apos;ll work with</h2>
+          <h2 className="mt-8 text-[13px] font-semibold uppercase tracking-wide text-muted">
+            You&apos;ll talk to {plural(scenario.cast.length, "AI character")}
+          </h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {scenario.cast.map((c) => {
               const a = agentOf(c.agentId);
@@ -365,19 +440,31 @@ function Room({ scenario }: { scenario: Scenario }) {
 
   // ---------------------------------------------------------------- room
   const done = run.status === "completed";
+  const docs = learnerDocs(scenario, agents, knowledge);
+  const docById = (id: string) => docs.find((d) => d.id === id);
   // The stored copy picks up the AI assessor's marks after the run ends.
   const stored = allRuns.find((r) => r.id === run.id) ?? run;
   const result = done ? scoreRun(scenario, stored) : null;
   const verdict = result?.verdict ?? null;
   const grading = stored.assessment?.aiStatus === "running";
-  // After the end: questionnaires first (if any are due and not skipped), then the result.
-  const due = done && research && !stored.surveys?.skipped ? postSurveysDue(scenario, stored, allRuns) : null;
+  // After the end: reflection, then questionnaires (if any are due and not skipped), then the result.
+  const prompts = (scenario.reflection ?? DEFAULT_REFLECTION).filter((p) => p.trim());
+  const reflectionDue = done && prompts.length > 0 && !stored.reflection;
+  const due = done && !reflectionDue && research && !stored.surveys?.skipped ? postSurveysDue(scenario, stored, allRuns) : null;
   const surveysDue = !!due && Object.values(due).some(Boolean);
+  const saveReflection = (reflection: NonNullable<Run["reflection"]>) => {
+    updateRun(run.id, { reflection });
+    runRef.current = { ...run, reflection };
+    setRun(runRef.current);
+  };
+  // Written answers still being marked (or waiting for the trainer): hold the number back (T10).
+  const answersPending = !!result && (grading || result.ungraded > 0);
   // Saved through the store so the AI assessor's marks on the stored run are kept.
   const saveSurveys = (patch: RunSurveys) => {
     const surveys = { ...stored.surveys, ...patch };
-    updateRun(run.id, { surveys });
-    runRef.current = { ...run, surveys };
+    const events: RunEvent[] = patch.post?.order ? [...stored.events, { kind: "test_order", phase: "post", order: patch.post.order, at: now() }] : stored.events;
+    updateRun(run.id, { surveys, events });
+    runRef.current = { ...run, surveys, events };
     setRun(runRef.current);
   };
 
@@ -390,7 +477,9 @@ function Room({ scenario }: { scenario: Scenario }) {
           </Link>
           <span className="truncate text-[14px] font-semibold">{scenario.title}</span>
           {(test || session.role !== "learner") && <Badge tone="warn">Play-test</Badge>}
-          <span className="ml-auto hidden shrink-0 text-[12px] text-muted sm:inline">
+          <span className="ml-auto" />
+          {!done && <CaseDocsButton docs={docs} onOpen={openDocument} />}
+          <span className="hidden shrink-0 text-[12px] text-muted sm:inline">
             {(() => { const n = run.events.filter((e) => e.kind === "decision").length; return `${n} ${n === 1 ? "decision" : "decisions"} made`; })()}
           </span>
         </div>
@@ -420,6 +509,11 @@ function Room({ scenario }: { scenario: Scenario }) {
                 aiLabel={t("aiCharacter")}
                 flag={run.flags?.find((f) => f.event === i)}
                 onFlag={e.kind === "agent" && e.ai ? (reason, note) => flagLine(i, e.agentId, reason, note) : undefined}
+                canOpen={(id) => !!docById(id)}
+                onOpenDoc={(id) => {
+                  const d = docById(id);
+                  if (d) openDocument(d);
+                }}
               />
             ))}
             {typing && (
@@ -430,28 +524,40 @@ function Room({ scenario }: { scenario: Scenario }) {
                 </div>
               </div>
             )}
-            {done && surveysDue && due && (
+            {reflectionDue && (
               <div className="animate-rise">
-                <PostSurveys due={due} items={items} onDone={saveSurveys} onSkip={() => saveSurveys({ skipped: true })} />
+                <ReflectionStep prompts={prompts} onDone={saveReflection} />
               </div>
             )}
-            {done && !surveysDue && (
-              <div className="animate-rise rounded-2xl border border-line bg-surface p-6 text-center">
+            {done && surveysDue && due && (
+              <div className="animate-rise">
+                <PostSurveys due={due} items={items} seed={`${me}:${run.id}`} onDone={saveSurveys} onSkip={() => saveSurveys({ skipped: true })} />
+              </div>
+            )}
+            {done && !reflectionDue && !surveysDue && (
+              <div className="animate-rise rounded-2xl border border-line bg-surface p-6 text-center" aria-live="polite">
                 <div className="text-[12px] font-semibold uppercase tracking-wide text-muted">Simulation complete</div>
-                <div className="mt-2 font-mono text-[44px] font-semibold">{stored.score}</div>
-                <div className={cn("font-medium", verdict === "Strong" ? "text-ok" : verdict === "Competent" ? "text-brand" : "text-danger")}>{verdict}</div>
+                {answersPending ? (
+                  grading ? (
+                    <p className="mt-4 flex items-center justify-center gap-1.5 text-[14px] text-ai">
+                      <Typing /> Checking your written answers…
+                    </p>
+                  ) : (
+                    <p className="mx-auto mt-4 max-w-sm text-[14px] text-ink-2">
+                      Your written answers are waiting for your trainer. Your score appears once they&apos;re marked.
+                    </p>
+                  )
+                ) : (
+                  <>
+                    <div className="mt-2 font-mono text-[44px] font-semibold">{result?.score ?? stored.score}</div>
+                    <div className={cn("font-medium", `text-${gradeTone(verdict)}`)}>{verdict}</div>
+                  </>
+                )}
                 {run.safetyGate && (
                   <p className="mx-auto mt-2 flex max-w-sm items-center justify-center gap-1.5 text-[13px] text-danger">
                     <AlertTriangle size={14} /> A safety-critical rule was broken. Score capped at 45.
                   </p>
                 )}
-                {grading ? (
-                  <p className="mt-2 flex items-center justify-center gap-1.5 text-[12px] text-ai">
-                    <Typing /> Checking your written answers…
-                  </p>
-                ) : result && result.ungraded > 0 ? (
-                  <p className="mt-2 text-[12px] text-muted">Your written answers are not scored yet. Your trainer will grade them.</p>
-                ) : null}
                 <p className="mt-1 text-[12px] text-muted">Your trainer will confirm this score.</p>
                 <div className="mt-5 flex justify-center gap-2">
                   <Button
@@ -479,7 +585,7 @@ function Room({ scenario }: { scenario: Scenario }) {
             <div className="mx-auto max-h-[46dvh] max-w-2xl overflow-y-auto px-3 py-3 sm:px-6 sm:py-4 lg:max-h-none">
               {waiting?.type === "decision" && (
                 <div className="animate-rise space-y-2.5">
-                  <div className="text-[13px] font-semibold text-ink-2">{waiting.data.text || waiting.data.title || "What do you do?"}</div>
+                  <Markdown text={waiting.data.text || waiting.data.title || "What do you do?"} className="text-[13px] font-semibold text-ink-2" />
                   {isHotspot(waiting.data.image, waiting.data.options) ? (
                     <HotspotPicker image={waiting.data.image!} options={waiting.data.options!} onChoose={(o) => choose(waiting, o)} disabled={busy} />
                   ) : (waiting.data.options ?? []).map((o, i) => (
@@ -497,54 +603,67 @@ function Room({ scenario }: { scenario: Scenario }) {
                 </div>
               )}
 
-              {(waiting?.type === "decision" || waiting?.type === "question") && (
-                <div className={cn(waiting.type === "decision" && "mt-4 border-t border-line pt-3")}>
-                  {waiting.type === "decision" ? (
-                    <div className="mb-2 flex items-center gap-2 text-[12px] text-muted">
-                      Before you decide, ask someone:
-                      <select value={talkTo} onChange={(e) => setTalkTo(e.target.value)} className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-[12px] text-ink">
-                        {scenario.cast.map((c) => (
-                          <option key={c.agentId} value={c.agentId}>
-                            {agentOf(c.agentId)?.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : (
-                    <div className="mb-2 text-[12px] text-muted">Answer {agentOf(waiting.data.agentId)?.name ?? ""} in your own words</div>
-                  )}
-                  <div className="flex items-end gap-2">
+              {waiting?.type === "question" && (
+                <div className="animate-rise space-y-3">
+                  <div>
+                    <label htmlFor="answer-box" className="text-[13px] font-semibold text-ink-2">
+                      Your answer{agentOf(waiting.data.agentId) ? ` to ${agentOf(waiting.data.agentId)!.name}` : ""}
+                    </label>
+                    <p className="text-[12px] text-muted">Only what you submit here is marked. Your draft is saved as you type.</p>
                     <textarea
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          if (waiting.type === "question") answer(waiting);
-                          else ask();
-                        }
-                      }}
-                      rows={waiting.type === "question" ? 3 : 1}
-                      placeholder={speech.listening ? "Listening…" : t("typeMessage")}
-                      className="flex-1 resize-none rounded-xl border border-line-strong/70 px-3 py-2.5 text-[14px] focus:border-brand focus:outline-none"
+                      id="answer-box"
+                      value={draft}
+                      onChange={(e) => editDraft(waiting.id, e.target.value)}
+                      rows={3}
+                      placeholder="Write your answer in your own words…"
+                      className="mt-1.5 w-full resize-y rounded-xl border border-line-strong/70 px-3 py-2.5 text-[14px] focus:border-brand focus:outline-none"
                     />
-                    {speech.supported && (
-                      <button
-                        onClick={speech.listening ? speech.stop : speech.start}
-                        aria-label={speech.listening ? "Stop listening" : "Speak"}
-                        className={cn("flex h-11 w-11 items-center justify-center rounded-xl border", speech.listening ? "border-danger bg-danger-soft text-danger" : "border-line text-ink-2 hover:bg-subtle")}
-                      >
-                        {speech.listening ? <MicOff size={18} /> : <Mic size={18} />}
-                      </button>
-                    )}
-                    <Button variant="primary" className="h-11" disabled={!input.trim()} onClick={() => (waiting.type === "question" ? answer(waiting) : ask())}>
-                      <Send size={15} />
-                    </Button>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <Button variant="primary" disabled={!draft.trim()} onClick={() => setConfirmAnswer(true)}>
+                        <CheckCircle2 size={15} /> Submit answer
+                      </Button>
+                      <span className="text-[12px] text-muted">{wordCount(draft)} words</span>
+                    </div>
                   </div>
+                  <ChatBox
+                    label="Need more information first? Ask someone:"
+                    cast={scenario.cast.map((c) => ({ id: c.agentId, name: agentOf(c.agentId)?.name ?? c.agentId }))}
+                    talkTo={talkTo}
+                    setTalkTo={setTalkTo}
+                    input={input}
+                    setInput={setInput}
+                    onSend={ask}
+                    speech={speech}
+                    placeholder={t("typeMessage")}
+                  />
                 </div>
               )}
 
-              {!waiting && (
+              {waiting?.type === "decision" && (
+                <div className="mt-4 border-t border-line pt-3">
+                  <ChatBox
+                    label="Before you decide, ask someone:"
+                    cast={scenario.cast.map((c) => ({ id: c.agentId, name: agentOf(c.agentId)?.name ?? c.agentId }))}
+                    talkTo={talkTo}
+                    setTalkTo={setTalkTo}
+                    input={input}
+                    setInput={setInput}
+                    onSend={ask}
+                    speech={speech}
+                    placeholder={t("typeMessage")}
+                  />
+                </div>
+              )}
+
+              {!waiting && canContinue && (
+                <div className="flex justify-center py-1">
+                  <Button variant="primary" onClick={() => continueRef.current?.()} autoFocus>
+                    Continue <ArrowRight size={15} />
+                  </Button>
+                </div>
+              )}
+
+              {!waiting && !canContinue && (
                 <div className="flex items-center justify-center gap-2 py-2 text-[13px] text-muted">
                   <Typing /> The scene is playing…
                 </div>
@@ -553,6 +672,24 @@ function Room({ scenario }: { scenario: Scenario }) {
           </div>
         )}
       </div>
+
+      <DocViewer doc={openDoc} onClose={() => setOpenDoc(null)} />
+      <Modal
+        open={confirmAnswer && waiting?.type === "question"}
+        title="Submit this as your answer?"
+        onClose={() => setConfirmAnswer(false)}
+        footer={
+          <>
+            <Button onClick={() => setConfirmAnswer(false)}>Keep editing</Button>
+            <Button variant="primary" onClick={() => waiting?.type === "question" && answer(waiting)}>
+              Submit answer
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-ink-2">You can&apos;t change it afterwards.</p>
+        <blockquote className="mt-3 max-h-48 overflow-y-auto rounded-xl border border-line bg-subtle/50 px-3 py-2 text-[13.5px] whitespace-pre-wrap">{draft}</blockquote>
+      </Modal>
 
       <aside className="hidden w-[300px] shrink-0 flex-col gap-6 overflow-y-auto border-l border-line bg-surface p-5 lg:flex">
         <section>
@@ -614,19 +751,91 @@ function Room({ scenario }: { scenario: Scenario }) {
   );
 }
 
+function ChatBox({
+  label,
+  cast,
+  talkTo,
+  setTalkTo,
+  input,
+  setInput,
+  onSend,
+  speech,
+  placeholder,
+}: {
+  label: string;
+  cast: { id: string; name: string }[];
+  talkTo: string;
+  setTalkTo: (id: string) => void;
+  input: string;
+  setInput: (v: string) => void;
+  onSend: () => void;
+  speech: ReturnType<typeof useSpeechInput>;
+  placeholder: string;
+}) {
+  return (
+    <div>
+      <div className="mb-2 flex items-center gap-2 text-[12px] text-muted">
+        <label htmlFor="talk-to">{label}</label>
+        <select id="talk-to" value={talkTo} onChange={(e) => setTalkTo(e.target.value)} className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-[12px] text-ink">
+          {cast.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex items-end gap-2">
+        <textarea
+          aria-label={`Message to ${cast.find((c) => c.id === talkTo)?.name ?? "character"}`}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              onSend();
+            }
+          }}
+          rows={1}
+          placeholder={speech.listening ? "Listening…" : placeholder}
+          className="flex-1 resize-none rounded-xl border border-line-strong/70 px-3 py-2.5 text-[14px] focus:border-brand focus:outline-none"
+        />
+        {speech.supported && (
+          <button
+            onClick={speech.listening ? speech.stop : speech.start}
+            aria-label={speech.listening ? "Stop listening" : "Speak"}
+            className={cn("flex h-11 w-11 items-center justify-center rounded-xl border", speech.listening ? "border-danger bg-danger-soft text-danger" : "border-line text-ink-2 hover:bg-subtle")}
+          >
+            {speech.listening ? <MicOff size={18} /> : <Mic size={18} />}
+          </button>
+        )}
+        <Button variant="primary" className="h-11" disabled={!input.trim()} onClick={onSend} aria-label="Send message">
+          <Send size={15} />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function EventView({
   e,
   agentOf,
   aiLabel,
   flag,
   onFlag,
+  canOpen,
+  onOpenDoc,
 }: {
   e: RunEvent;
   agentOf: (id?: string) => ReturnType<typeof useStore.getState>["agents"][number] | undefined;
   aiLabel: string;
   flag?: RunFlag;
   onFlag?: (reason: FlagReason, note?: string) => void;
+  canOpen: (docId: string) => boolean;
+  onOpenDoc: (docId: string) => void;
 }) {
+  if (e.kind === "reveal" || e.kind === "test_order") return null;
+  if (e.kind === "doc_open")
+    return <div className="text-center text-[12px] text-muted">You opened “{e.title ?? "a document"}”</div>;
   if (e.kind === "narration" && e.scene)
     return (
       <div className="animate-rise overflow-hidden rounded-2xl border border-line bg-surface">
@@ -637,16 +846,16 @@ function EventView({
         <div className="px-5 py-4">
           <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-brand">Scene</div>
           <div className="mt-0.5 text-[17px] font-semibold tracking-tight">{e.scene}</div>
-          {e.text && <p className="mt-1 text-[14px] leading-relaxed text-ink-2">{e.text}</p>}
+          {e.text && <Markdown text={e.text} className="mt-1 text-[14px] leading-relaxed text-ink-2" />}
           {e.video && <VideoEmbed url={e.video} className="mt-3" />}
         </div>
       </div>
     );
   if (e.kind === "narration")
     return (
-      <div className="animate-rise rounded-2xl border border-dashed border-line-strong bg-surface/60 px-5 py-4 text-[14.5px] leading-relaxed text-ink-2 italic">
-        {e.text}
-        {e.video && <VideoEmbed url={e.video} className="mt-3 not-italic" />}
+      <div className="animate-rise rounded-2xl border border-dashed border-line-strong bg-surface/60 px-5 py-4 text-[14.5px] leading-relaxed text-ink-2">
+        <Markdown text={e.text} />
+        {e.video && <VideoEmbed url={e.video} className="mt-3" />}
       </div>
     );
   if (e.kind === "agent") {
@@ -663,10 +872,13 @@ function EventView({
                 {aiLabel}
               </span>
             ) : (
-              <span className="rounded-full bg-subtle px-1.5 py-0.5 text-[10.5px] font-medium text-muted">Scripted line</span>
+              <span className="rounded-full bg-subtle px-1.5 py-0.5 text-[10.5px] font-medium text-muted" title={e.fallback ? "The AI didn't answer in time, so a prepared line was used." : undefined}>
+                Scripted line
+              </span>
             )}
           </div>
           <div className="mt-1 inline-block rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-2.5 text-[14.5px] leading-relaxed">{e.text}</div>
+          {e.sources?.length ? <SourceChips sources={e.sources} canOpen={canOpen} onOpen={onOpenDoc} /> : null}
           {(onFlag || flag) && <div>{<FlagLine flag={flag} onFlag={onFlag ?? (() => {})} />}</div>}
         </div>
       </div>
@@ -676,8 +888,8 @@ function EventView({
     const to = agentOf(e.to);
     return (
       <div className="animate-rise flex flex-col items-end">
-        <div className="text-[12px] text-muted">You{to ? ` → ${to.name}` : ""}</div>
-        <div className="mt-1 max-w-[85%] rounded-2xl rounded-tr-md bg-brand px-4 py-2.5 text-[14.5px] leading-relaxed text-white">{e.text}</div>
+        <div className="text-[12px] text-muted">{e.blockId ? `Your answer${to ? ` to ${to.name}` : ""}` : `You${to ? ` → ${to.name}` : ""}`}</div>
+        <div className={cn("mt-1 max-w-[85%] rounded-2xl rounded-tr-md px-4 py-2.5 text-[14.5px] leading-relaxed text-white whitespace-pre-wrap", e.blockId ? "bg-brand-strong" : "bg-brand")}>{e.text}</div>
       </div>
     );
   }

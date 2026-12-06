@@ -9,6 +9,9 @@ import { useT } from "@/lib/i18n";
 import { KPI_KEYS, type Art, type CastMember, type Category, type Scenario, type ScenarioVar } from "@/lib/types";
 import { Avatar, Badge, Button, Card, Empty, Field, IconButton, Input, KPI_COLOR, Textarea, cn } from "../ui";
 import { Cover, PHOTOS, fileToCover } from "../Cover";
+import { MdTextarea } from "../MdTextarea";
+import { DEFAULT_REFLECTION } from "../play/Reflection";
+import { scenarioDocIds } from "@/lib/docs";
 
 // ------------------------------------------------------------------ Cast
 export function CastTab({ scenario }: { scenario: Scenario }) {
@@ -129,8 +132,11 @@ export function CastTab({ scenario }: { scenario: Scenario }) {
                     onBlur={(e) => setCast(a.id, { rules: e.target.value.split("\n").map((x) => x.trim()).filter(Boolean) })}
                   />
                 </Field>
-                <Field label="Hidden knowledge" hint="Only revealed if the learner asks the right question.">
+                <Field label="Hidden knowledge" hint="A fact this character keeps back. Shared in their own words, only when the condition below is met.">
                   <Input value={c.hidden} onChange={(e) => setCast(a.id, { hidden: e.target.value })} />
+                </Field>
+                <Field label="Reveal only when" hint='Checked by AI before each reply, e.g. "the learner asks specifically about the bake oven records".'>
+                  <Input value={c.revealWhen ?? ""} onChange={(e) => setCast(a.id, { revealWhen: e.target.value || undefined })} />
                 </Field>
                 <div>
                   <span className="text-[13px] font-medium text-ink-2">Extra documents for this scene</span>
@@ -171,6 +177,7 @@ export function CastTab({ scenario }: { scenario: Scenario }) {
 
 // --------------------------------------------------------------- Scoring
 export function ScoringTab({ scenario }: { scenario: Scenario }) {
+  const grading = useStore((s) => s.grading);
   const updateScenario = useStore((s) => s.updateScenario);
   const t = useT();
   const decisions = scenario.nodes.filter((n) => n.type === "decision");
@@ -272,7 +279,7 @@ export function ScoringTab({ scenario }: { scenario: Scenario }) {
         <Card className="p-5">
           <div className="text-[12px] font-medium uppercase tracking-wide text-muted">Verdict bands</div>
           <p className="mt-2 text-[13px] leading-relaxed">
-            <b>Strong</b> 80+ · <b>Competent</b> 60–79 · <b>Not yet competent</b> under 60
+            <b>Strong</b> {grading.strong}+ · <b>Competent</b> {grading.competent}–{grading.strong - 1} · <b>Developing</b> {grading.developing}–{grading.competent - 1} · <b>Not yet competent</b> under {grading.developing}
           </p>
         </Card>
         <Card className="p-5">
@@ -303,9 +310,9 @@ export function DetailsTab({ scenario }: { scenario: Scenario }) {
         <Field label="Summary" hint="Shown on the library card.">
           <Textarea rows={2} value={scenario.summary} onChange={(e) => set({ summary: e.target.value })} />
         </Field>
-        <Field label="Briefing" hint="What the learner reads before starting. Also given to every AI character as context.">
-          <Textarea rows={5} value={scenario.briefing} onChange={(e) => set({ briefing: e.target.value })} />
-        </Field>
+        <Group label="Briefing" hint="What the learner reads before starting. Also given to every AI character as context. Markdown works.">
+          <MdTextarea rows={5} value={scenario.briefing} onChange={(e) => set({ briefing: e.target.value })} aria-label="Briefing" />
+        </Group>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Category">
             <select value={scenario.category} onChange={(e) => set({ category: e.target.value as Category })} className="h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-3 text-sm">
@@ -325,8 +332,32 @@ export function DetailsTab({ scenario }: { scenario: Scenario }) {
             </select>
           </Field>
         </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Pacing" hint="Learner-controlled: long narration waits for Continue. Auto: pauses for reading time (200 words a minute).">
+            <select value={scenario.pacing ?? "learner"} onChange={(e) => set({ pacing: e.target.value as Scenario["pacing"] })} className="h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-3 text-sm">
+              <option value="learner">Learner-controlled</option>
+              <option value="auto">Auto (reading time)</option>
+            </select>
+          </Field>
+          <Field label="KPI changes" hint="Diminishing: gains shrink near 100 and losses near 0, so KPIs don't max out early.">
+            <select value={scenario.kpiCurve ?? "diminishing"} onChange={(e) => set({ kpiCurve: e.target.value as Scenario["kpiCurve"] })} className="h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-3 text-sm">
+              <option value="diminishing">Diminishing near the limits</option>
+              <option value="linear">Linear</option>
+            </select>
+          </Field>
+        </div>
+        <Group label="Reflection prompts" hint="Asked after the last block, before the questionnaires. One per line; leave empty for none.">
+          <Textarea
+            rows={2}
+            aria-label="Reflection prompts"
+            value={(scenario.reflection ?? DEFAULT_REFLECTION).join("\n")}
+            onChange={(e) => set({ reflection: e.target.value.split("\n") })}
+            onBlur={(e) => set({ reflection: e.target.value.split("\n").map((x) => x.trim()).filter(Boolean) })}
+          />
+        </Group>
         <FrameworkPicker scenario={scenario} />
       </Card>
+      <ScenarioDocsCard scenario={scenario} />
       <Card className="h-fit space-y-3 p-5">
         <div className="text-[13px] font-medium text-ink-2">Cover photo</div>
         <div className="relative overflow-hidden rounded-xl">
@@ -387,6 +418,67 @@ export function DetailsTab({ scenario }: { scenario: Scenario }) {
         </div>
       </Card>
     </div>
+  );
+}
+
+/** Documents this scenario uses, and which of them learners can open while playing (T3). */
+function ScenarioDocsCard({ scenario }: { scenario: Scenario }) {
+  const updateScenario = useStore((s) => s.updateScenario);
+  const updateDoc = useStore((s) => s.updateDoc);
+  const knowledge = useStore((s) => s.knowledge);
+  const agents = useStore((s) => s.agents);
+  const linked = new Set(scenarioDocIds(scenario, agents));
+  const docs = knowledge.filter((d) => linked.has(d.id));
+  const others = knowledge.filter((d) => !linked.has(d.id));
+  return (
+    <Card className="space-y-3 p-6 lg:col-span-2">
+      <div>
+        <h3 className="text-[14px] font-semibold">Documents learners can open in this scenario</h3>
+        <p className="text-[12.5px] text-muted">
+          Linked through the cast or added here. Ticked documents appear under &quot;Case documents&quot; in the player, and opening them is logged. Only approved documents are shown to learners.
+        </p>
+      </div>
+      {docs.length === 0 && <p className="text-[13px] text-muted">No documents linked yet.</p>}
+      <ul className="divide-y divide-line rounded-xl border border-line">
+        {docs.map((d) => (
+          <li key={d.id} className="flex items-center gap-3 px-3 py-2">
+            <input
+              id={`lv-${d.id}`}
+              type="checkbox"
+              checked={!!d.learnerVisible}
+              onChange={(e) => updateDoc(d.id, { learnerVisible: e.target.checked })}
+              className="accent-[var(--brand)]"
+            />
+            <label htmlFor={`lv-${d.id}`} className="min-w-0 flex-1 text-[13.5px]">
+              <span className="block truncate">{d.title}</span>
+              <span className="text-[11.5px] text-muted">
+                {d.kind} · {d.approved ? "approved" : "draft: not shown until approved"}
+              </span>
+            </label>
+            {(scenario.documents ?? []).includes(d.id) && (
+              <IconButton label="Remove from this scenario" onClick={() => updateScenario(scenario.id, { documents: (scenario.documents ?? []).filter((x) => x !== d.id) })}>
+                <Trash2 size={14} />
+              </IconButton>
+            )}
+          </li>
+        ))}
+      </ul>
+      {others.length > 0 && (
+        <select
+          aria-label="Add a document to this scenario"
+          value=""
+          onChange={(e) => e.target.value && updateScenario(scenario.id, { documents: [...(scenario.documents ?? []), e.target.value] })}
+          className="h-9 rounded-xl border border-line-strong/70 bg-surface px-3 text-[13px]"
+        >
+          <option value="">+ Add a document to this scenario…</option>
+          {others.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.title}
+            </option>
+          ))}
+        </select>
+      )}
+    </Card>
   );
 }
 

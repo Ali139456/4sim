@@ -1,17 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AlertTriangle, BookOpen, Check, ClipboardList, FileText, FileUp, Loader2, Plus, Search, ShieldCheck, StickyNote, Trash2, X } from "lucide-react";
+import { AlertTriangle, BookOpen, Check, ClipboardList, Eye, FileText, FileUp, FolderOpen, Loader2, Plus, Search, ShieldCheck, StickyNote, Table2, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { authHeader } from "@/lib/ai/client";
 import { useT } from "@/lib/i18n";
-import type { Agent, KnowledgeDoc } from "@/lib/types";
+import { KNOWLEDGE_KINDS, type Agent, type KnowledgeDoc } from "@/lib/types";
 import { Avatar, Button, Card, Empty, Field, IconButton, Input, PageHeader, Textarea, cn } from "@/components/ui";
 
-const KINDS: KnowledgeDoc["kind"][] = ["SOP", "Standard", "Incident report", "Manual", "Note"];
-const KIND_ICON: Record<string, typeof FileText> = { SOP: ClipboardList, Standard: ShieldCheck, "Incident report": AlertTriangle, Manual: BookOpen, Note: StickyNote };
+const KINDS = KNOWLEDGE_KINDS;
+const KIND_ICON: Record<string, typeof FileText> = { SOP: ClipboardList, Standard: ShieldCheck, "Incident report": AlertTriangle, Manual: BookOpen, Note: StickyNote, "Case file": FolderOpen, "Data / records": Table2 };
 
-const KIND_COLOR: Record<string, string> = { SOP: "#14b8a6", Standard: "#3b82f6", "Incident report": "#f43f5e", Manual: "#f59e0b", Note: "#8b5cf6" };
+const KIND_COLOR: Record<string, string> = { SOP: "#14b8a6", Standard: "#3b82f6", "Incident report": "#f43f5e", Manual: "#f59e0b", Note: "#8b5cf6", "Case file": "#0ea5e9", "Data / records": "#64748b" };
 
 export default function KnowledgePage() {
   const knowledge = useStore((s) => s.knowledge);
@@ -230,6 +230,20 @@ export default function KnowledgePage() {
                       <span>Added {new Date(doc.createdAt).toLocaleDateString()}</span>
                       <span>{doc.content.trim() ? doc.content.trim().split(/\s+/).length.toLocaleString() : 0} words</span>
                       <span className={cn("font-medium", doc.approved ? "text-ok" : "text-warn")}>{doc.approved ? "Used by AI characters" : "Not used by AI until approved"}</span>
+                      <label className="flex items-center gap-1.5 text-ink-2">
+                        <input type="checkbox" checked={!!doc.learnerVisible} onChange={(e) => updateDoc(doc.id, { learnerVisible: e.target.checked })} className="accent-[var(--brand)]" />
+                        <Eye size={13} /> Learners can open it during play
+                      </label>
+                      <select
+                        aria-label="Document type"
+                        value={doc.kind}
+                        onChange={(e) => updateDoc(doc.id, { kind: e.target.value as KnowledgeDoc["kind"] })}
+                        className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-[12px] text-ink"
+                      >
+                        {KINDS.map((k) => (
+                          <option key={k}>{k}</option>
+                        ))}
+                      </select>
                     </div>
                   </div>
 

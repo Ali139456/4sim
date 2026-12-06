@@ -1,6 +1,5 @@
-import type { Role, Run, Scenario } from "./types";
-import { KPI_KEYS } from "./types";
-import { surveyColumns } from "./surveys";
+import type { Competency, Role, Run, Scenario } from "./types";
+import { runRecords } from "./researchExport";
 
 /** How each role is labelled and coloured across the app. */
 export const ROLE_META: Record<Role, { label: string; color: string; view: string }> = {
@@ -67,14 +66,16 @@ export function researchId(runId: string) {
 }
 
 /** Download completed runs as CSV, learners pseudonymised. */
-export function downloadRunsCsv(runs: Run[], scenarios: Scenario[], who: (name: string) => string) {
-  const header = ["research_id", "participant", "scenario", "category", "started", "finished", "outcome", "score", "safety_gate", "review", ...KPI_KEYS.map((k) => `end_${k}`), "decisions", ...Object.keys(surveyColumns({} as Run))];
-  const rows = runs.map((r) => {
-    const s = scenarios.find((x) => x.id === r.scenarioId);
-    const decisions = r.events.map((e) => (e.kind === "decision" ? e.label : "")).filter(Boolean).join(" | ");
-    return [researchId(r.id), who(r.learner), s?.title ?? r.scenarioId, s?.category ?? "", r.startedAt, r.finishedAt ?? "", r.outcome ?? "", r.score ?? "", r.safetyGate ? 1 : 0, r.review, ...KPI_KEYS.map((k) => r.kpis[k]), decisions, ...Object.values(surveyColumns(r))];
-  });
-  const csv = [header, ...rows].map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+/** Research CSV: one row per run with every run-level variable in the codebook (T19). */
+export function downloadRunsCsv(runs: Run[], scenarios: Scenario[], who: (name: string) => string, competencies: Competency[] = []) {
+  const rows = runRecords(runs, scenarios, { who, research: true, competencies }).map((r, i) => ({
+    ...r,
+    decisions: runs[i].events.map((e) => (e.kind === "decision" ? e.label : "")).filter(Boolean).join(" | "),
+  }));
+  const header = rows.length ? Object.keys(rows[0]) : ["run_id"];
+  const csv = [header, ...rows.map((r) => header.map((h) => (r as Record<string, unknown>)[h] ?? ""))]
+    .map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+    .join("\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   const a = document.createElement("a");
   a.href = url;

@@ -14,6 +14,10 @@ const ACTION_LABEL: Record<AccessEntry["action"], string> = {
   exported: "Exported results",
   deleted: "Deleted results",
   consent: "Consent changed",
+  override: "Changed an AI mark or score (with reason)",
+  reopened: "Reopened a review (with reason)",
+  user: "Changed a user account",
+  imported: "Imported a simulation",
 };
 
 const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });

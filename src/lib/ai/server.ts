@@ -2,6 +2,9 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod/v4";
+import { retrieve, terms } from "../docs";
+import { gateSecret, parseVerdict, REVEAL_SYSTEM } from "./secrets";
+import type { SourceRef } from "../types";
 
 // One place for every AI call (PRD NFR-18: provider abstraction).
 // GEMINI_API_KEY set -> Google Gemini. Otherwise ANTHROPIC_API_KEY -> Claude.
@@ -172,22 +175,29 @@ export interface AgentReplyInput {
     mood: number;
     rules: string[];
     hidden: string;
+    revealWhen?: string;
   } | null;
   scenario: { title: string; briefing: string };
   others: { name: string; title: string }[];
-  knowledge: { title: string; content: string }[];
+  knowledge: { id?: string; title: string; content: string }[];
   transcript: string[]; // already formatted "Name: text" lines, oldest first
   kpis: Record<string, number>;
   intent?: string; // the line the author wants (scripted beat)
   learnerMessage?: string; // free text the learner just said to this agent
 }
 
-function agentSystemPrompt(i: AgentReplyInput) {
+function agentSystemPrompt(i: AgentReplyInput, extra: { passages: SourceRef[]; secret?: string }) {
   const a = i.agent;
   const c = i.cast;
   const knowledge = i.knowledge.length
     ? i.knowledge.map((k) => `### ${k.title}\n${k.content}`).join("\n\n")
     : "(no documents linked)";
+  const relevant = extra.passages.length
+    ? extra.passages.map((p) => `From "${p.title}":\n${p.excerpt}`).join("\n\n")
+    : "(nothing in your documents matches this exactly)";
+  const secretLine = extra.secret
+    ? `The learner has earned this information. Share it now, in your own words and in character; never read it out verbatim: ${extra.secret}`
+    : "Nothing extra to share right now. If asked about things you'd rather keep to yourself, stay vague in character.";
   return `You are voicing one character in a workplace training simulation for manufacturing. A learner is practising decisions. Stay in character and keep every reply short.
 
 # Your character
@@ -205,23 +215,69 @@ ${c ? `Your role here: ${c.roleInScenario}
 Your goal: ${c.goal}
 Stress level right now: ${c.mood}/100 (0 calm, 100 very stressed)
 Rules in this simulation: ${c.rules.join(" | ") || "none"}
-Something you know but only reveal if asked well: ${c.hidden || "nothing"}` : ""}
+${secretLine}` : ""}
 Other people here: ${i.others.map((o) => `${o.name} (${o.title})`).join(", ") || "none"}
 
 # Approved knowledge you can draw on
 ${knowledge}
 
+# Passages most relevant to this moment
+${relevant}
+
 # How to answer
 - Reply in ${LANG_NAME[i.lang] ?? "English"}.
 - Speak only as ${a.name}, in the first person, 1–3 sentences, like real speech on a factory floor.
 - No stage directions, no quotation marks, no name prefix.
-- Only state facts that are in the situation or the knowledge above. If you don't know, say so in character.
+- Only state facts that are in the situation or the knowledge above. Quote numbers, dates and limits exactly as in the documents. If it isn't in your documents, say you would need to check.
 - You do not score the learner. Do not bring up being an AI yourself, but if the learner asks whether you are a real person or an AI, say honestly that you are an AI character in a training simulation, then carry on in role. Never claim to be human.
-- Only reveal what you know "but only reveal if asked well" when the learner asks a relevant, specific question; then share it plainly.
 - Never encourage anything unsafe beyond what your character would plausibly say; never give medical advice.`;
 }
 
-export async function agentReply(i: AgentReplyInput): Promise<string> {
+/** Strict yes/no: does the learner's message meet the reveal condition? */
+async function classifyReveal(q: { message: string; condition: string; context: string }): Promise<boolean> {
+  const user = `Condition: ${q.condition}\n\nRecent conversation:\n${q.context || "(none)"}\n\nLearner's latest message: """${q.message.slice(0, 1500)}"""`;
+  if (AI_PROVIDER === "gemini") {
+    const out = await gemini(
+      { system: REVEAL_SYSTEM, user, maxTokens: 200, thinking: "MINIMAL", jsonSchema: { type: "object", properties: { satisfies: { type: "boolean" } }, required: ["satisfies"] } },
+      { models: [AI_MODEL, CHAT_FALLBACK], timeoutMs: 10_000, attempts: 1, budgetMs: 15_000 },
+    );
+    return parseVerdict(out);
+  }
+  const r = await getClient().messages.create({
+    model: AI_MODEL,
+    max_tokens: 200,
+    system: REVEAL_SYSTEM,
+    messages: [{ role: "user", content: user }],
+  });
+  return parseVerdict(r.content.map((b) => (b.type === "text" ? b.text : "")).join(""));
+}
+
+/** Passages a reply actually draws on: they share a number, or three or more content words, with it. */
+function usedSources(reply: string, passages: SourceRef[]): SourceRef[] {
+  const r = new Set(terms(reply));
+  return passages.filter((p) => {
+    const shared = new Set(terms(p.excerpt).filter((w) => r.has(w)));
+    return [...shared].some((w) => /\d/.test(w)) || shared.size >= 3;
+  });
+}
+
+export interface AgentReplyOutput {
+  text: string;
+  sources: SourceRef[];
+  revealed: boolean;
+}
+
+export async function agentReplyFull(i: AgentReplyInput): Promise<AgentReplyOutput> {
+  const recent = i.transcript.slice(-6).join("\n");
+  const docs = i.knowledge.map((k, n) => ({ id: k.id ?? `doc-${n}`, title: k.title, content: k.content, kind: "Note" as const, approved: true, createdAt: "" }));
+  const query = [i.learnerMessage, i.intent, i.transcript.slice(-2).join(" ")].filter(Boolean).join(" ");
+  const passages: SourceRef[] = retrieve(query, docs, 3).map((p) => ({ docId: p.docId, title: p.title, excerpt: p.excerpt }));
+  const gate = await gateSecret(i.cast, i.learnerMessage, recent, classifyReveal);
+  const text = await agentReply(i, { passages, secret: gate.secret });
+  return { text, sources: usedSources(text, passages).map((p) => ({ ...p, excerpt: p.excerpt.slice(0, 400) })), revealed: gate.reveal };
+}
+
+export async function agentReply(i: AgentReplyInput, extra: { passages: SourceRef[]; secret?: string } = { passages: [] }): Promise<string> {
   const instruction = i.learnerMessage
     ? `The learner (shift team leader) says to you: "${i.learnerMessage}"\nRespond as ${i.agent.name}.${i.intent ? `\n${i.intent}` : ""}`
     : `Say your next line. What you want to get across: ${i.intent || "react to what just happened"}.`;
@@ -239,7 +295,7 @@ Current plant indicators (0–100): ${kpiLine}
 ${instruction}`;
   if (AI_PROVIDER === "gemini") {
     const out = await gemini(
-      { system: agentSystemPrompt(i), user: userText, maxTokens: 2000, thinking: "MINIMAL" },
+      { system: agentSystemPrompt(i, extra), user: userText, maxTokens: 2000, thinking: "MINIMAL" },
       { models: [AI_MODEL, CHAT_FALLBACK], timeoutMs: 20_000, attempts: 2, budgetMs: 55_000 },
     );
     return out.replace(/^["“]|["”]$/g, "") || "…";
@@ -251,7 +307,7 @@ ${instruction}`;
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "low" },
-    system: [{ type: "text", text: agentSystemPrompt(i), cache_control: { type: "ephemeral" } }],
+    system: [{ type: "text", text: agentSystemPrompt(i, extra), cache_control: { type: "ephemeral" } }],
     messages: [
       {
         role: "user",
@@ -285,7 +341,22 @@ const DraftSchema = z.object({
   category: z.enum(["Safety", "Quality", "Lean", "Human factors", "Ergonomics"]),
   art: z.enum(["line", "warehouse", "cobot", "mezzanine", "lab", "packing"]),
   minutes: z.number(),
+  level: z.number().describe("1 foundation, 2 intermediate, 3 advanced. Use the educator's level if they gave one."),
   kpis: KpiEffects,
+  factors: z.array(z.string()).describe("Codes from the factor library that this simulation trains, e.g. S-06"),
+  competencies: z.array(z.string()).describe("Ids from the competency list that this simulation trains"),
+  testItems: z
+    .array(
+      z.object({
+        question: z.string(),
+        options: z.array(z.string()).describe("3 or 4 options"),
+        correct: z.number().describe("Index of the correct option"),
+        explanation: z.string().describe("One line: why the correct answer is right"),
+      }),
+    )
+    .describe("Exactly 5 multiple-choice questions asked before and after the simulation"),
+  reflection: z.array(z.string()).describe("1 or 2 reflection prompts for the end"),
+  documentUsers: z.array(z.string()).describe("Agent ids or refs who would know the attached document (empty if no document)"),
   newAgents: z.array(
     z.object({
       ref: z.string().describe("Temporary id like new-1, used in cast and blocks"),
@@ -331,6 +402,7 @@ const DraftSchema = z.object({
       value: z.number().nullable(),
       outcome: z.enum(["success", "partial", "fail"]).nullable(),
       rubric: z.string().nullable(),
+      competencyId: z.string().nullable().describe("Question blocks: the competency id this answer shows"),
     }),
   ),
   links: z.array(
@@ -368,7 +440,20 @@ function repairDraft(raw: unknown): unknown {
     summary: str(d.summary),
     briefing: str(d.briefing),
     minutes: num(d.minutes, 15),
+    level: Math.max(1, Math.min(3, Math.round(num(d.level, 1)))),
     kpis: kpis(d.kpis, 70),
+    factors: arr(d.factors).map((t) => str(t)),
+    competencies: arr(d.competencies).map((t) => str(t)),
+    testItems: arr(d.testItems)
+      .map((t: Record<string, unknown>) => ({
+        question: str(t.question),
+        options: arr(t.options).map((o) => str(o)),
+        correct: Math.max(0, Math.round(num(t.correct, 0))),
+        explanation: str(t.explanation),
+      }))
+      .filter((t) => t.question && t.options.length >= 2),
+    reflection: arr(d.reflection).map((t) => str(t)).filter(Boolean),
+    documentUsers: arr(d.documentUsers).map((t) => str(t)),
     newAgents: arr(d.newAgents).map((a: Record<string, unknown>) => ({
       ...a,
       ref: str(a.ref),
@@ -412,6 +497,7 @@ function repairDraft(raw: unknown): unknown {
         value: b.value == null ? (b.type === "condition" ? 50 : null) : num(b.value, 50),
         outcome: ["success", "partial", "fail"].includes(str(b.outcome)) ? b.outcome : b.type === "end" ? "partial" : null,
         rubric: nul(b.rubric),
+        competencyId: nul(b.competencyId),
       })),
     links: arr(d.links).map((l: Record<string, unknown>) => ({
       source: str(l.source),
@@ -428,6 +514,13 @@ export interface CoBuildInput {
   lang: string;
   agents: { id: string; name: string; title: string; traits: string[] }[];
   current?: unknown; // the scenario being edited, compact JSON
+  /** Factor library and competency framework to pick from. */
+  factors?: { code: string; name: string }[];
+  competencies?: { id: string; name: string }[];
+  /** The educator's level and length from Details (used unless the request says otherwise). */
+  level?: number;
+  minutes?: number;
+  documentName?: string;
 }
 
 const COBUILDER_SYSTEM = `You design branching training simulations for manufacturing (Lean, safety, quality, human factors). An educator describes what they want; you return the complete simulation as JSON.
@@ -453,7 +546,13 @@ Rules:
 - Investigations: when the learner must find a cause or fact by talking to people, put that fact in the relevant character's "hidden" with a "revealWhen" condition. Never put the answer in the briefing, messages or scripted lines the learner sees before asking.
 - Give every cast member a concrete "hidden" fact or motive (one sentence) and a "revealWhen".
 - Include at least one recovery path: after a poor first decision the learner gets a second decision or a question that lets them correct course before any fail ending.
-- Use 2 or more decisions and at least one question block.`;
+- Use 2 or more decisions and at least one question block.
+- Respect the requested level (1 foundation, 2 intermediate, 3 advanced) and length in minutes. A 45-minute simulation needs about 35-50 blocks.
+- Pick "factors" (codes) and "competencies" (ids) only from the lists given. Every question block gets a "competencyId" from your chosen competencies and a rubric.
+- Write exactly 5 "testItems" checking the key knowledge of the topic, each with 3-4 options, the right one at varying positions, and a one-line explanation.
+- Add 1-2 "reflection" prompts.
+- If a document is attached, list in "documentUsers" the cast members who would know it (ids or refs). Decision options must not contradict the document or the cast's rules; mark an option safetyCritical when it breaks the document's safety steps.
+- Every cast member speaks at least once (in an agent or question block).`;
 
 export async function coBuild(i: CoBuildInput): Promise<CoBuilderDraft> {
   // A short request on an existing draft ("rename Leena", "make the ending harsher") is a small edit.
@@ -462,6 +561,9 @@ export async function coBuild(i: CoBuildInput): Promise<CoBuilderDraft> {
   const parts = [
     `Language for learner-facing text: ${LANG_NAME[i.lang] ?? "English"}`,
     `Existing agents:\n${agentList}`,
+    i.factors?.length ? `Factor library (codes):\n${i.factors.map((f) => `- ${f.code} ${f.name}`).join("\n")}` : "",
+    i.competencies?.length ? `Competencies (ids):\n${i.competencies.map((c) => `- ${c.id}: ${c.name}`).join("\n")}` : "",
+    i.level || i.minutes ? `Educator's settings: level ${i.level ?? "not set"}, ${i.minutes ?? "?"} minutes (the request below wins if it says otherwise).` : "",
     i.current ? `Current simulation (revise it rather than starting over):\n${JSON.stringify(i.current)}` : "",
     i.documentText ? `Source document from the educator:\n"""\n${i.documentText.slice(0, 60000)}\n"""` : "",
     `Educator's request: ${i.instruction}`,

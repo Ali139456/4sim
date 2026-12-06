@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { FileText, Mic, MicOff, Paperclip, Send, Sparkles, Square, X } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { runCoBuilder } from "@/lib/ai/client";
+import { authHeader, runCoBuilder } from "@/lib/ai/client";
 import { useSpeechInput } from "@/lib/speech";
 import type { Scenario } from "@/lib/types";
+import { checkDraft, docTitleFrom, guessDocKind, matchCompetency, parseLevelMinutes, spreadCorrect } from "@/lib/cobuild";
 import { Button, IconButton, Typing, cn } from "../ui";
 
 type Msg = { role: "user" | "ai"; text: string; meta?: string };
@@ -21,6 +22,9 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
   const lang = useStore((s) => s.lang);
   const createAgent = useStore((s) => s.createAgent);
   const updateScenario = useStore((s) => s.updateScenario);
+  const addDoc = useStore((s) => s.addDoc);
+  const factorLib = useStore((s) => s.factors);
+  const competencyLib = useStore((s) => s.competencies);
   const chatKey = `4sim-cobuilder-chat:${scenario.id}`;
   const [msgs, setMsgs] = useState<Msg[]>(() => {
     // The conversation survives a page reload (kept per simulation in this browser).
@@ -78,16 +82,54 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
         lang,
         agents,
         current: scenario,
+        factors: factorLib.map((f) => ({ code: f.code, name: f.name })),
+        competencies: competencyLib.map((c) => ({ id: c.id, name: c.name })),
+        documentName: doc?.name,
       });
       for (const a of res.newAgents) createAgent(a);
-      updateScenario(scenario.id, res.patch);
+      const allAgents = [...agents, ...res.newAgents];
+      const patch = { ...res.patch };
+      // Level and length: what the request says, else the educator's choice in Details (T6).
+      const asked = parseLevelMinutes(instruction);
+      patch.level = asked.level ?? scenario.level ?? patch.level;
+      patch.minutes = asked.minutes ?? (scenario.nodes.length > 1 || scenario.minutes !== 15 ? scenario.minutes : patch.minutes);
+      // Frameworks: keep only known codes and ids; every question gets a competency.
+      const compIds = new Set(competencyLib.map((c) => c.id));
+      patch.competencies = (patch.competencies ?? []).filter((id) => compIds.has(id));
+      const pool = competencyLib.filter((c) => patch.competencies!.includes(c.id));
+      patch.nodes = patch.nodes.map((n) =>
+        n.type === "question" && !(n.data.competencyId && compIds.has(n.data.competencyId))
+          ? { ...n, data: { ...n.data, competencyId: matchCompetency(`${n.data.text ?? ""} ${n.data.rubric ?? ""}`, pool.length ? pool : competencyLib) } }
+          : n,
+      );
+      for (const n of patch.nodes) if (n.data.competencyId && !patch.competencies.includes(n.data.competencyId)) patch.competencies.push(n.data.competencyId);
+      patch.factors = (patch.factors ?? []).map((code) => {
+        const f = factorLib.find((x) => x.code === code || `${x.code} ${x.name}` === code);
+        return f ? `${f.code} ${f.name}` : code;
+      });
+      patch.testItems = spreadCorrect(patch.testItems ?? []);
+      // An attached file becomes a draft knowledge document, linked to the people who'd know it.
+      let docNote = "";
+      if (doc) {
+        const kd = addDoc({ title: docTitleFrom(doc.name, doc.text), kind: guessDocKind(doc.name, doc.text), content: doc.text, approved: false, status: "draft", learnerVisible: false });
+        const users = res.documentUsers.length ? res.documentUsers : patch.cast.map((c) => c.agentId);
+        patch.cast = patch.cast.map((c) => (users.includes(c.agentId) ? { ...c, knowledgeIds: [...new Set([...(c.knowledgeIds ?? []), kd.id])] } : c));
+        (patch as Partial<Scenario>).documents = [...new Set([...(scenario.documents ?? []), kd.id])];
+        const names = users.map((id) => allAgents.find((a) => a.id === id)?.name).filter(Boolean);
+        docNote = ` I added "${kd.title}" to the knowledge base as a draft (${kd.kind}) and linked it to ${names.join(", ") || "the scenario"}. Approve it in the Knowledge base so the characters can use it.`;
+      }
+      updateScenario(scenario.id, patch);
+      const issues = checkDraft({ ...scenario, ...patch }, allAgents, doc?.text ?? "");
+      const verdict = issues.length
+        ? ` Before you publish, check: ${issues.slice(0, 6).join(" ")}${issues.length > 6 ? ` (+${issues.length - 6} more)` : ""}`
+        : " Ready: every question has a rubric and a competency, everyone in the cast speaks, and there are test items.";
       const decisions = res.patch.nodes.filter((n) => n.type === "decision").length;
       setMsgs((m) => [
         ...m,
         {
           role: "ai",
-          text: res.reply,
-          meta: `${res.patch.nodes.length} blocks · ${decisions} decisions · ${res.patch.cast.length} characters${
+          text: res.reply + docNote + verdict,
+          meta: `Level ${patch.level} · ${patch.minutes} min · ${res.patch.nodes.length} blocks · ${decisions} decisions · ${(patch.testItems ?? []).length} test items · ${res.patch.cast.length} characters${
             res.newAgents.length ? ` (${res.newAgents.length} new)` : ""
           }${res.mode === "offline" ? " · template mode" : ""} · Undo in the top bar reverts this draft while this tab stays open`,
         },
@@ -115,12 +157,21 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
   }
 
   async function onFile(f: File) {
-    if (!/\.(txt|md|csv|json)$/i.test(f.name) && !f.type.startsWith("text/")) {
-      setMsgs((m) => [...m, { role: "ai", text: "For now I can read text files (.txt, .md). For a PDF, copy its text into the Knowledge base or paste it here." }]);
+    if (/\.(txt|md|csv|json)$/i.test(f.name) || f.type.startsWith("text/")) {
+      setDoc({ name: f.name, text: (await f.text()).slice(0, 60_000) });
       return;
     }
-    const text = (await f.text()).slice(0, 60_000);
-    setDoc({ name: f.name, text });
+    // PDF and Word files are read on the server (same as the Knowledge base upload).
+    try {
+      const body = new FormData();
+      body.append("file", f);
+      const res = await fetch("/api/extract", { method: "POST", body, headers: await authHeader() });
+      const out = await res.json();
+      if (!res.ok || !out.text) throw new Error(out.error || "unreadable");
+      setDoc({ name: f.name, text: String(out.text).slice(0, 60_000) });
+    } catch {
+      setMsgs((m) => [...m, { role: "ai", text: "I couldn't read that file. Try a .txt, .md, .pdf or .docx file, or paste the text here." }]);
+    }
   }
 
   return (
@@ -217,7 +268,7 @@ export function CoBuilderPanel({ scenario, onClose }: { scenario: Scenario; onCl
           />
           <div className="flex items-center justify-between px-2 pb-2">
             <div className="flex items-center">
-              <input ref={fileRef} type="file" accept=".txt,.md,.csv,.json,text/*,.pdf" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+              <input ref={fileRef} type="file" accept=".txt,.md,.csv,.json,text/*,.pdf,.docx" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
               <IconButton label="Attach document" onClick={() => fileRef.current?.click()}>
                 <Paperclip size={16} />
               </IconButton>

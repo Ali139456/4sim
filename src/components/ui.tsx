@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { useState } from "react";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import type { Agent, KpiKey } from "@/lib/types";
 
 export const cn = clsx;
@@ -98,6 +98,14 @@ export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputEleme
       )}
       {...rest}
     />
+  );
+}
+
+export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select className={cn("h-10 w-full rounded-lg border border-line bg-surface px-2.5 text-sm text-ink focus:border-brand focus:outline-none", className)} {...rest}>
+      {children}
+    </select>
   );
 }
 
