@@ -344,6 +344,8 @@ export interface Scenario {
   pacing?: "learner" | "auto";
   /** Extra knowledge documents linked to the whole scenario (besides the cast's). */
   documents?: string[];
+  /** Case documents released during the story: docId -> the block from which learners can open it (round 5 task 10). Missing = from the start. */
+  docRelease?: Record<string, string>;
   /** Reflection prompts shown after the last block, before the questionnaires. Missing = defaults. */
   reflection?: string[];
   /** How decision effects move KPIs near the limits. Missing = diminishing. */

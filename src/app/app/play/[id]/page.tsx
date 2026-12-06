@@ -118,7 +118,7 @@ import {
   DEFAULT_REFLECTION,
   ReflectionStep,
 } from "@/components/play/Reflection";
-import { learnerDocs } from "@/lib/docs";
+import { docReleased, learnerDocs } from "@/lib/docs";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
@@ -967,7 +967,9 @@ function Room({ scenario }: { scenario: Scenario }) {
       scenario,
       b,
       agents,
-      learnerDocs(scenario, agents, knowledge),
+      learnerDocs(scenario, agents, knowledge).filter((d) =>
+        docReleased(scenario, r, d.id),
+      ),
       t,
     ).slice(0, hintCap(supportOf(r)));
     const n = hintsUsed(r, b.id);
@@ -1526,7 +1528,10 @@ function Room({ scenario }: { scenario: Scenario }) {
 
   // ---------------------------------------------------------------- room
   const done = run.status === "completed";
-  const docs = learnerDocs(scenario, agents, knowledge);
+  // Documents released later in the story stay locked until the run reaches their block (round 5 task 10).
+  const allDocs = learnerDocs(scenario, agents, knowledge);
+  const docs = allDocs.filter((d) => docReleased(scenario, run, d.id));
+  const lockedDocs = allDocs.filter((d) => !docs.includes(d));
   const docById = (id: string) => docs.find((d) => d.id === id);
   // The stored copy picks up the AI assessor's marks after the run ends.
   const stored = allRuns.find((r) => r.id === run.id) ?? run;
@@ -1615,7 +1620,13 @@ function Room({ scenario }: { scenario: Scenario }) {
             <CircleHelp size={16} />{" "}
             <span className="hidden sm:inline">{t("Help")}</span>
           </button>
-          {!done && <CaseDocsButton docs={docs} onOpen={openDocument} />}
+          {!done && (
+            <CaseDocsButton
+              docs={docs}
+              locked={lockedDocs}
+              onOpen={openDocument}
+            />
+          )}
           <span className="hidden shrink-0 text-[12px] text-muted sm:inline">
             {t.n(
               run.events.filter((e) => e.kind === "decision").length,

@@ -37,6 +37,13 @@ export const round5Builder: PhraseGroup = {
     "No End blocks yet.": "Ei vielä Loppu-lohkoja.",
     "Written answers add up to 40% on top of this once marked; a safety-critical choice caps the total at 45. Timed events are not played through.":
       "Kirjalliset vastaukset tuovat arvioinnin jälkeen tähän päälle enintään 40 %; turvallisuuskriittinen valinta rajaa kokonaispisteet 45:een. Ajastettuja tapahtumia ei pelata läpi.",
+    // Documents released during the story (task 10)
+    "Available later": "Saatavilla myöhemmin",
+    "Available from": "Saatavilla alkaen",
+    "Available from block, for {doc}": "Saatavilla alkaen lohkosta: {doc}",
+    "the start": "alusta",
+    '"Available from" releases a document later in the story: until the learner reaches that block it is listed as "Available later" and can\'t be opened.':
+      '"Saatavilla alkaen" avaa asiakirjan myöhemmin tarinassa: siihen asti, kunnes oppija pääsee kyseiseen lohkoon, se näkyy merkinnällä "Saatavilla myöhemmin" eikä sitä voi avata.',
   },
   el: {
     'Ending "{title}" cannot be reached on any route.':
@@ -72,6 +79,12 @@ export const round5Builder: PhraseGroup = {
     "No End blocks yet.": "Δεν υπάρχουν ακόμη μπλοκ Τέλους.",
     "Written answers add up to 40% on top of this once marked; a safety-critical choice caps the total at 45. Timed events are not played through.":
       "Οι γραπτές απαντήσεις προσθέτουν έως 40% μόλις βαθμολογηθούν· μια επιλογή κρίσιμη για την ασφάλεια περιορίζει το σύνολο στο 45. Τα χρονικά συμβάντα δεν εκτελούνται.",
+    "Available later": "Διαθέσιμο αργότερα",
+    "Available from": "Διαθέσιμο από",
+    "Available from block, for {doc}": "Διαθέσιμο από μπλοκ, για {doc}",
+    "the start": "την αρχή",
+    '"Available from" releases a document later in the story: until the learner reaches that block it is listed as "Available later" and can\'t be opened.':
+      'Το "Διαθέσιμο από" αποδεσμεύει ένα έγγραφο αργότερα στην ιστορία: μέχρι ο εκπαιδευόμενος να φτάσει σε εκείνο το μπλοκ, εμφανίζεται ως "Διαθέσιμο αργότερα" και δεν ανοίγει.',
   },
   it: {
     'Ending "{title}" cannot be reached on any route.':
@@ -107,6 +120,12 @@ export const round5Builder: PhraseGroup = {
     "No End blocks yet.": "Ancora nessun blocco Fine.",
     "Written answers add up to 40% on top of this once marked; a safety-critical choice caps the total at 45. Timed events are not played through.":
       "Le risposte scritte aggiungono fino al 40% una volta valutate; una scelta critica per la sicurezza limita il totale a 45. Gli eventi a tempo non vengono simulati.",
+    "Available later": "Disponibile più avanti",
+    "Available from": "Disponibile da",
+    "Available from block, for {doc}": "Disponibile dal blocco, per {doc}",
+    "the start": "l'inizio",
+    '"Available from" releases a document later in the story: until the learner reaches that block it is listed as "Available later" and can\'t be opened.':
+      '"Disponibile da" rende disponibile un documento più avanti nella storia: finché chi impara non raggiunge quel blocco, appare come "Disponibile più avanti" e non si può aprire.',
   },
   sr: {
     'Ending "{title}" cannot be reached on any route.':
@@ -142,6 +161,12 @@ export const round5Builder: PhraseGroup = {
     "No End blocks yet.": "Još nema blokova Kraj.",
     "Written answers add up to 40% on top of this once marked; a safety-critical choice caps the total at 45. Timed events are not played through.":
       "Pisani odgovori dodaju do 40% kada se ocene; izbor kritičan za bezbednost ograničava ukupni rezultat na 45. Vremenski događaji se ne simuliraju.",
+    "Available later": "Dostupno kasnije",
+    "Available from": "Dostupno od",
+    "Available from block, for {doc}": "Dostupno od bloka, za {doc}",
+    "the start": "početka",
+    '"Available from" releases a document later in the story: until the learner reaches that block it is listed as "Available later" and can\'t be opened.':
+      '"Dostupno od" otvara dokument kasnije u priči: dok polaznik ne stigne do tog bloka, dokument je naveden kao "Dostupno kasnije" i ne može se otvoriti.',
   },
   pt: {
     'Ending "{title}" cannot be reached on any route.':
@@ -177,5 +202,12 @@ export const round5Builder: PhraseGroup = {
     "No End blocks yet.": "Ainda não há blocos de Fim.",
     "Written answers add up to 40% on top of this once marked; a safety-critical choice caps the total at 45. Timed events are not played through.":
       "As respostas escritas acrescentam até 40% depois de avaliadas; uma escolha crítica para a segurança limita o total a 45. Os eventos temporizados não são simulados.",
+    "Available later": "Disponível mais tarde",
+    "Available from": "Disponível a partir de",
+    "Available from block, for {doc}":
+      "Disponível a partir do bloco, para {doc}",
+    "the start": "o início",
+    '"Available from" releases a document later in the story: until the learner reaches that block it is listed as "Available later" and can\'t be opened.':
+      '"Disponível a partir de" liberta um documento mais tarde na história: até o formando chegar a esse bloco, aparece como "Disponível mais tarde" e não pode ser aberto.',
   },
 };

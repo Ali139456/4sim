@@ -1,18 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { FileText, FolderOpen } from "lucide-react";
+import { FileText, FolderOpen, Lock } from "lucide-react";
 import type { KnowledgeDoc, SourceRef } from "@/lib/types";
 import { Markdown } from "@/components/Markdown";
 import { Modal } from "@/components/Modal";
 import { Badge, Button, cn } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
-/** "Case documents" button and viewer for the player (T3). */
-export function CaseDocsButton({ docs, onOpen }: { docs: KnowledgeDoc[]; onOpen: (d: KnowledgeDoc) => void }) {
+/**
+ * "Case documents" button and viewer for the player (T3). `locked` documents are released later in
+ * the story: listed as "Available later", not openable (round 5 task 10).
+ */
+export function CaseDocsButton({
+  docs,
+  locked = [],
+  onOpen,
+}: {
+  docs: KnowledgeDoc[];
+  locked?: KnowledgeDoc[];
+  onOpen: (d: KnowledgeDoc) => void;
+}) {
   const [open, setOpen] = useState(false);
   const t = useT();
-  if (!docs.length) return null;
+  if (!docs.length && !locked.length) return null;
   return (
     <>
       <Button size="sm" onClick={() => setOpen(true)} aria-haspopup="dialog">
@@ -36,6 +47,22 @@ export function CaseDocsButton({ docs, onOpen }: { docs: KnowledgeDoc[]; onOpen:
                   <span className="text-[12px] text-muted">{t(d.kind)}</span>
                 </span>
               </button>
+            </li>
+          ))}
+          {locked.map((d) => (
+            <li key={d.id}>
+              <div
+                aria-disabled="true"
+                className="flex w-full items-start gap-3 rounded-xl border border-dashed border-line p-3 text-left text-muted"
+              >
+                <Lock size={17} className="mt-0.5 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-[14px] font-medium">{d.title}</span>
+                  <span className="text-[12px]">
+                    {t(d.kind)} · {t("Available later")}
+                  </span>
+                </span>
+              </div>
             </li>
           ))}
         </ul>
