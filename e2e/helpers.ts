@@ -155,8 +155,12 @@ export async function playThrough(
     } else if (await option.isVisible().catch(() => false)) {
       decisions++;
       await option.click();
-    } else if (await cont.isVisible().catch(() => false)) {
-      await cont.click();
+    } else if (
+      (await cont.isVisible().catch(() => false)) &&
+      (await cont.isEnabled().catch(() => false))
+    ) {
+      // The reflection step can appear between checks; its Continue stays disabled until filled.
+      await cont.click({ timeout: 5000 }).catch(() => {});
     } else {
       await page.waitForTimeout(250);
     }
