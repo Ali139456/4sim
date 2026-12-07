@@ -22,6 +22,7 @@ import {
   vertexUrl,
 } from "./vertex";
 import { checkReply, MAX_WORDS } from "./safety";
+import { cleanReplyMarkup } from "./replyGuards";
 import { redact } from "../pii";
 import type { AiTrace, SourceRef } from "../types";
 
@@ -68,7 +69,7 @@ export function aiRegion(): string {
 }
 
 /** Bumped whenever the character prompt changes, so traces say which prompt produced a reply (PRD 8.3). */
-export const PROMPT_VERSION = "agent-2026-12-06c";
+export const PROMPT_VERSION = "agent-2026-12-07a";
 
 /** Estimated cost in US cents, only when prices are configured (AI_PRICE_IN_PER_M / AI_PRICE_OUT_PER_M, USD per million tokens). */
 export function costCents(
@@ -477,7 +478,8 @@ export async function agentReplyFull(
         pending += piece;
         const m = pending.match(/^[\s\S]*[.!?…]["'”’)]*\s/);
         if (!m) return;
-        const candidate = released + m[0];
+        const sentence = cleanReplyMarkup(m[0]).text;
+        const candidate = released + sentence;
         const check = checkReply(candidate, {
           redLines: i.agent.redLines,
           known: names,
@@ -489,12 +491,22 @@ export async function agentReplyFull(
         }
         released = candidate;
         pending = pending.slice(m[0].length);
-        opts.onText!(m[0]);
+        opts.onText!(sentence);
       }
     : undefined;
 
   const extra: PromptExtra = { passages, secret: gate.secret };
-  const raw = await agentReply(input, extra, meta, onPiece);
+  const generated = await agentReply(input, extra, meta, onPiece);
+  // Quote or bold marks inside a word or number ("2>**0**19") are removed (round 6 task 2).
+  const fixes: string[] = [];
+  const markup = cleanReplyMarkup(generated);
+  if (markup.fixed) {
+    fixes.push("markup");
+    console.warn(
+      `[ai] removed stray markup from a reply: ${JSON.stringify(generated.slice(0, 200))}`,
+    );
+  }
+  const raw = markup.text;
   const check = checkReply(raw, {
     redLines: i.agent.redLines,
     known: names,
@@ -522,6 +534,7 @@ export async function agentReplyFull(
     checks: check.checks,
     revealed: gate.reveal || undefined,
     streamed: Boolean(opts.onText) || undefined,
+    fixes: fixes.length ? fixes : undefined,
   };
   if (check.verdict === "blocked")
     console.warn(

@@ -49,7 +49,7 @@ export interface PromptExtra {
 
 /** How a revealed secret must be said (round 5 task 6): paraphrased, short, in character. */
 export const SECRET_INSTRUCTION =
-  "Say this in your own words, in character, in at most 2 sentences; don't copy the wording.";
+  "Say this in your own words, in character, in at most 2 sentences. Keep numbers, years and names exactly as they are.";
 
 /** The ID a linked document is retrieved under (documents without one get a stable stand-in). */
 export const docIdOf = (k: { id?: string }, n: number) => k.id ?? `doc-${n}`;
@@ -142,6 +142,7 @@ ${relevant}
 - Reply in ${LANG_NAME[i.lang] ?? "English"}.
 - Speak only as ${a.name}, in the first person, 1–3 sentences and never more than 60 words, like real speech on a factory floor.
 - No stage directions, no quotation marks, no name prefix.
+- Plain spoken text only: no Markdown, no ** or > marks. Write every number, year and code in one piece.
 - Only state facts that are in the situation or the knowledge above. Quote numbers, dates and limits exactly as in the documents. If it isn't in your documents, say you would need to check.
 - You do not score the learner. Do not bring up being an AI yourself, but if the learner asks whether you are a real person or an AI, say honestly that you are an AI character in a training simulation, then carry on in role. Never claim to be human.
 - Never encourage anything unsafe beyond what your character would plausibly say; never give medical advice.`;
