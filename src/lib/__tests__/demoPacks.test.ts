@@ -102,3 +102,40 @@ describe("permanent demo simulations", () => {
     expect(mergeDemoPacks(out)).toBe(out);
   });
 });
+
+describe("round 6 demo data", () => {
+  it("success endings of Ammonia and 8D need safety of at least 50", async () => {
+    const { analyzeRoutes } = await import("../routeAnalysis");
+    for (const id of ["sc-nh3-leak", "sc-8d-brackets"]) {
+      const s = DEMO_PACKS.find((p) => p.scenario.id === id)!.scenario;
+      const ends = new Map(
+        s.nodes.filter((n) => n.type === "end").map((n) => [n.id, n]),
+      );
+      for (const e of analyzeRoutes(s).endings)
+        if (
+          (ends.get(e.endId)?.data as { outcome?: string }).outcome ===
+          "success"
+        )
+          expect(e.low.safety).toBeGreaterThanOrEqual(50);
+    }
+  });
+
+  it("Health success is reached by about 700 routes", async () => {
+    const { analyzeRoutes } = await import("../routeAnalysis");
+    const s = DEMO_PACKS.find(
+      (p) => p.scenario.id === "sc-health-joinery",
+    )!.scenario;
+    const win = analyzeRoutes(s).endings[0];
+    expect(win.routes).toBeGreaterThan(600);
+    expect(win.routes).toBeLessThan(800);
+  });
+
+  it("a stored round 5 copy is replaced by the round 6 version", () => {
+    const pack = DEMO_PACKS.find((p) => p.scenario.id === "sc-nh3-leak")!;
+    const old = { ...pack.scenario, demoRev: 1, title: "round 5 copy" };
+    const out = mergeDemoPacks({ scenarios: [old], agents: [], knowledge: [] });
+    expect(out.scenarios[0].title).toBe(pack.scenario.title);
+    expect(out.scenarios[0].demoRev).toBe(DEMO_REV);
+    expect(DEMO_REV).toBe(2);
+  });
+});

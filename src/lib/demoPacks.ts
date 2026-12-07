@@ -13,9 +13,9 @@ export interface DemoPack {
 /**
  * Marks the shipped copy. A stored copy of a demo ID without this mark is an older test copy
  * and is replaced; a copy that has it (even after edits) belongs to the team and is kept.
- * Raise it to push a new version of the demo content.
+ * Raise it to push a new version of the demo content (2: round 6, fairer pass marks and safety wiring).
  */
-export const DEMO_REV = 1;
+export const DEMO_REV = 2;
 
 export const DEMO_PACKS: DemoPack[] = (packs as unknown as DemoPack[]).map(
   (p) => ({

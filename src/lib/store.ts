@@ -527,7 +527,7 @@ export const useStore = create<State>()(
     {
       name: "4sim-store-v1",
       storage: createJSONStorage(() => localStorage),
-      version: 8,
+      version: 9,
       onRehydrateStorage: () => (state) => {
         setGradingConfig(state?.grading);
         if (state?.lang) setFormatLang(state.lang);
@@ -557,6 +557,11 @@ export const useStore = create<State>()(
             agents: add(s.agents, seedAgents),
             knowledge: add(s.knowledge, seedKnowledge),
           });
+        }
+        if (from < 9 && s.scenarios && s.agents && s.knowledge) {
+          // v9: the four demo simulations were rebuilt (fairer pass marks, safety wiring); stored
+          // copies of them, with their characters and documents, are replaced by the shipped ones.
+          s = mergeDemoPacks(s as State);
         }
         return s as State;
       },

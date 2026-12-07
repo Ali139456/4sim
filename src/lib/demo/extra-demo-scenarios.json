@@ -834,10 +834,10 @@
      "id": "c2",
      "type": "condition",
      "data": {
-      "title": "Is safety below 70?",
+      "title": "Is safety below 60?",
       "kpi": "safety",
       "op": "<",
-      "value": 70
+      "value": 60
      },
      "position": {
       "x": 900,
@@ -2202,10 +2202,10 @@
       "y": 1810
      },
      "data": {
-      "title": "Is quality below 80?",
+      "title": "Is quality below 75?",
       "kpi": "quality",
       "op": "<",
-      "value": 80
+      "value": 75
      }
     },
     {
@@ -2533,39 +2533,22 @@
      "target": "d8"
     },
     {
-     "id": "e-d8-o1-c2",
+     "id": "e-d8-o2-c3",
      "source": "d8",
-     "target": "c2",
-     "sourceHandle": "o1",
-     "label": "On evidence"
-    },
-    {
-     "id": "e-d8-o2-c2",
-     "source": "d8",
-     "target": "c2",
-     "sourceHandle": "o2",
-     "label": "Now"
-    },
-    {
-     "id": "e-d8-o3-c2",
-     "source": "d8",
-     "target": "c2",
-     "sourceHandle": "o3",
-     "label": "Blame"
-    },
-    {
-     "id": "e-c2-yes-c3",
-     "source": "c2",
      "target": "c3",
-     "sourceHandle": "yes",
-     "label": "yes"
+     "sourceHandle": "o2"
     },
     {
-     "id": "e-c2-no-e1",
-     "source": "c2",
-     "target": "e1",
-     "sourceHandle": "no",
-     "label": "no"
+     "id": "e-d8-o3-c3",
+     "source": "d8",
+     "target": "c3",
+     "sourceHandle": "o3"
+    },
+    {
+     "id": "e-d8-o1-c3",
+     "source": "d8",
+     "target": "c3",
+     "sourceHandle": "o1"
     },
     {
      "id": "e-c3-yes-e3",
@@ -2575,9 +2558,23 @@
      "label": "yes"
     },
     {
-     "id": "e-c3-no-e2",
+     "id": "e-c3-no-c2",
      "source": "c3",
+     "target": "c2",
+     "sourceHandle": "no",
+     "label": "no"
+    },
+    {
+     "id": "e-c2-yes-e2",
+     "source": "c2",
      "target": "e2",
+     "sourceHandle": "yes",
+     "label": "yes"
+    },
+    {
+     "id": "e-c2-no-e1",
+     "source": "c2",
+     "target": "e1",
      "sourceHandle": "no",
      "label": "no"
     }
@@ -3873,10 +3870,10 @@
       "y": 100
      },
      "data": {
-      "title": "Is quality below 80?",
+      "title": "Is quality below 75?",
       "kpi": "quality",
       "op": "<",
-      "value": 80
+      "value": 75
      }
     },
     {
@@ -4256,55 +4253,6 @@
      "target": "d8"
     },
     {
-     "id": "e-d8-o1-c2",
-     "source": "d8",
-     "target": "c2",
-     "sourceHandle": "o1",
-     "label": "On evidence"
-    },
-    {
-     "id": "e-d8-o2-c2",
-     "source": "d8",
-     "target": "c2",
-     "sourceHandle": "o2",
-     "label": "Now"
-    },
-    {
-     "id": "e-d8-o3-c2",
-     "source": "d8",
-     "target": "c2",
-     "sourceHandle": "o3",
-     "label": "Blame"
-    },
-    {
-     "id": "e-c2-yes-c3",
-     "source": "c2",
-     "target": "c3",
-     "sourceHandle": "yes",
-     "label": "yes"
-    },
-    {
-     "id": "e-c2-no-e1",
-     "source": "c2",
-     "target": "e1",
-     "sourceHandle": "no",
-     "label": "no"
-    },
-    {
-     "id": "e-c3-yes-e3",
-     "source": "c3",
-     "target": "e3",
-     "sourceHandle": "yes",
-     "label": "yes"
-    },
-    {
-     "id": "e-c3-no-e2",
-     "source": "c3",
-     "target": "e2",
-     "sourceHandle": "no",
-     "label": "no"
-    },
-    {
      "id": "e-a6-o-d4b",
      "source": "a6",
      "target": "d4b"
@@ -4322,6 +4270,52 @@
      "target": "q3",
      "sourceHandle": "o2",
      "label": "No interviews"
+    },
+    {
+     "id": "e-d8-o1-c3",
+     "source": "d8",
+     "target": "c3",
+     "sourceHandle": "o1"
+    },
+    {
+     "id": "e-d8-o2-c3",
+     "source": "d8",
+     "target": "c3",
+     "sourceHandle": "o2"
+    },
+    {
+     "id": "e-d8-o3-c3",
+     "source": "d8",
+     "target": "c3",
+     "sourceHandle": "o3"
+    },
+    {
+     "id": "e-c3-yes-e3",
+     "source": "c3",
+     "target": "e3",
+     "sourceHandle": "yes",
+     "label": "yes"
+    },
+    {
+     "id": "e-c3-no-c2",
+     "source": "c3",
+     "target": "c2",
+     "sourceHandle": "no",
+     "label": "no"
+    },
+    {
+     "id": "e-c2-yes-e2",
+     "source": "c2",
+     "target": "e2",
+     "sourceHandle": "yes",
+     "label": "yes"
+    },
+    {
+     "id": "e-c2-no-e1",
+     "source": "c2",
+     "target": "e1",
+     "sourceHandle": "no",
+     "label": "no"
     }
    ],
    "createdAt": "2026-12-05T13:30:00.000Z",
@@ -5328,10 +5322,10 @@
      "id": "c2",
      "type": "condition",
      "data": {
-      "title": "Is quality below 70?",
+      "title": "Is quality below 65?",
       "kpi": "quality",
       "op": "<",
-      "value": 70
+      "value": 65
      },
      "position": {
       "x": 1500,
