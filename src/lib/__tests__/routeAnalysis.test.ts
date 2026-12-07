@@ -96,18 +96,19 @@ describe("route analysis (round 5 task 8)", () => {
     },
   );
 
-  it("matches playing every route one by one", () => {
-    // TODO(round 6 task 5): add "sc-lean-smed" back once route analysis follows the new decision
-    // scoring; with the round 6 demo data its lowest success score is 1 point off (74 vs 75).
-    for (const id of ["sc-nh3-leak", "sc-health-joinery"]) {
-      const s = pack(id);
-      const slow = bruteForce(s);
-      for (const e of analyzeRoutes(s).endings) {
-        const x = slow.get(e.endId)!;
-        expect([e.routes, e.max, e.min]).toEqual([x.routes, x.max, x.min]);
+  it.each(DEMO_PACKS.map((p) => [p.scenario.id] as const))(
+    "%s: matches playing every route one by one, under both curves",
+    (id) => {
+      for (const curve of ["diminishing", "linear"] as const) {
+        const s = { ...pack(id), kpiCurve: curve };
+        const slow = bruteForce(s);
+        for (const e of analyzeRoutes(s).endings) {
+          const x = slow.get(e.endId)!;
+          expect([e.routes, e.max, e.min]).toEqual([x.routes, x.max, x.min]);
+        }
       }
-    }
-  });
+    },
+  );
 
   it("follows the branch the KPIs lead to, so each ending has its own KPI range", () => {
     const a = analyzeRoutes(pack("sc-nh3-leak"));

@@ -20,6 +20,8 @@ import { useT } from "@/lib/i18n";
 import {
   answerPoints,
   competencyLevels,
+  decisionPoints,
+  effectWeight,
   gradeTone,
   openAnswers,
   passed,
@@ -653,13 +655,12 @@ export default function DebriefPage({
             if (e.kind !== "decision") return null;
             const block = scenario.nodes.find((n) => n.id === e.blockId);
             const opt = block?.data.options?.find((o) => o.id === e.optionId);
+            // Scored like scoreRun: against the best option on the block (round 6 task 5).
+            const points = decisionPoints(scenario, e.blockId, e.effects);
             const best = block?.data.options
               ?.slice()
               .sort(
-                (a, b) =>
-                  (b.effects.safety ?? 0) * 2 +
-                  sum(b.effects) -
-                  ((a.effects.safety ?? 0) * 2 + sum(a.effects)),
+                (a, b) => effectWeight(b.effects) - effectWeight(a.effects),
               )[0];
             return (
               <div
@@ -671,8 +672,25 @@ export default function DebriefPage({
                     : "border-line",
                 )}
               >
-                <div className="text-[12px] font-medium text-muted">
+                <div className="flex items-start justify-between gap-3 text-[12px] font-medium text-muted">
                   <MdInline text={block?.data.title} />
+                  {points != null && (
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px]",
+                        points >= 85
+                          ? "bg-ok-soft text-ok"
+                          : points >= 50
+                            ? "bg-warn-soft text-warn"
+                            : "bg-danger-soft text-danger",
+                      )}
+                      title={t(
+                        "Points for this decision: the best option on this step gets 100, the weakest 0.",
+                      )}
+                    >
+                      {t("{points} / 100 points", { points })}
+                    </span>
+                  )}
                 </div>
                 <div className="mt-1 flex items-start gap-2 font-medium">
                   {e.safetyCritical ? (
@@ -716,7 +734,7 @@ export default function DebriefPage({
                     <MdInline text={opt.feedback} />
                   </p>
                 )}
-                {best && best.id !== e.optionId && (
+                {best && best.id !== e.optionId && points !== 100 && (
                   <p className="mt-2 text-[12.5px] text-muted">
                     {t("Stronger option:")}{" "}
                     <MdInline className="text-ink-2" text={best.label} />
@@ -1056,10 +1074,6 @@ export default function DebriefPage({
       </Card>
     </div>
   );
-}
-
-function sum(e: Partial<Record<string, number>>) {
-  return Object.values(e).reduce<number>((a, b) => a + (b ?? 0), 0);
 }
 
 const RATINGS: {

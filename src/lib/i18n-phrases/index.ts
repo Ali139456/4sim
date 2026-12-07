@@ -7,6 +7,7 @@ import { round5Player } from "./round5Player";
 import { round5Results } from "./round5Results";
 import { round5Builder } from "./round5Builder";
 import { round6Player } from "./round6Player";
+import { round6Scoring } from "./round6Scoring";
 import { shared } from "./shared";
 import { staffClasses } from "./staffClasses";
 import { staffQuality } from "./staffQuality";
@@ -27,4 +28,5 @@ export const PHRASE_GROUPS: PhraseGroup[] = [
   round5Results,
   round5Builder,
   round6Player,
+  round6Scoring,
 ];

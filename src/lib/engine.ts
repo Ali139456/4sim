@@ -335,7 +335,31 @@ export const effectWeight = (effects: KpiDelta) =>
     0,
   );
 
-/** Decision score before clamping: end KPIs, summed effect weight and the ending reached. */
+/**
+ * Points (0-100, whole) for one decision, judged against the other options on its block (round 6
+ * task 5): the option with the highest effect weight gets 100, the lowest 0, the rest in between.
+ * Uses the authored effects, so the score doesn't depend on display order, the KPI curve or where
+ * the KPIs stood. Null when the block is gone from the scenario.
+ */
+export function decisionPoints(
+  s: Pick<Scenario, "nodes">,
+  blockId: string,
+  effects: KpiDelta,
+): number | null {
+  const options = s.nodes.find((n) => n.id === blockId)?.data.options;
+  if (!options?.length) return null;
+  const weights = options.map((o) => effectWeight(o.effects));
+  const best = Math.max(...weights);
+  const worst = Math.min(...weights);
+  if (best === worst) return 100;
+  const share = (effectWeight(effects) - worst) / (best - worst);
+  return Math.round(100 * Math.max(0, Math.min(1, share)));
+}
+
+/**
+ * The fallback decision score when a run has no scorable decision: end KPIs, summed effect weight
+ * and the ending reached (the scoring before round 6). Not clamped.
+ */
 export function rawDecisionPoints(
   kpis: Kpis,
   delta: number,
@@ -363,11 +387,21 @@ export function scoreRun(
   );
   const decisions = run.events.filter((e) => e.kind === "decision");
 
-  // Decision quality: how much the learner's choices moved KPIs, safety weighted double.
-  let delta = 0;
+  // Decision quality (round 6 task 5): each decision against the best option on its block,
+  // averaged over the decisions taken. Without any, the end KPIs and ending decide.
+  let sum = 0;
+  let n = 0;
   for (const d of decisions)
-    if (d.kind === "decision") delta += effectWeight(d.effects);
-  const decisionScore = clamp(rawDecisionPoints(run.kpis, delta, run.outcome));
+    if (d.kind === "decision") {
+      const p = decisionPoints(s, d.blockId, d.effects);
+      if (p != null) {
+        sum += p;
+        n++;
+      }
+    }
+  const decisionScore = n
+    ? clamp(sum / n)
+    : clamp(rawDecisionPoints(run.kpis, 0, run.outcome));
 
   // Open answers count for 40% once marked (by the trainer, or provisionally by the AI assessor).
   const answers = openAnswers(s, run);
