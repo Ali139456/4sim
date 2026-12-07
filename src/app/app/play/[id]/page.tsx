@@ -1715,20 +1715,20 @@ function Room({ scenario }: { scenario: Scenario }) {
             <button
               onClick={() => setTextStep(textStep - 1)}
               disabled={textStep === 0}
-              aria-label={t("Smaller text")}
               title={t("Smaller text")}
               className="h-full rounded-l-lg px-2 text-[12px] font-semibold text-ink-2 hover:bg-subtle disabled:opacity-40"
             >
-              A−
+              <span aria-hidden>A−</span>
+              <span className="sr-only">{t("Smaller text")}</span>
             </button>
             <button
               onClick={() => setTextStep(textStep + 1)}
               disabled={textStep === TEXT_SIZES.length - 1}
-              aria-label={t("Larger text")}
               title={t("Larger text")}
               className="h-full rounded-r-lg border-l border-line px-2 text-[15px] font-semibold text-ink-2 hover:bg-subtle disabled:opacity-40"
             >
-              A+
+              <span aria-hidden>A+</span>
+              <span className="sr-only">{t("Larger text")}</span>
             </button>
           </div>
           {!done && (
