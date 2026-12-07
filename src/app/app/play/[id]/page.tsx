@@ -37,7 +37,12 @@ import {
 import { useStore } from "@/lib/store";
 import { playable } from "@/lib/scenarioIo";
 import { useT, type T } from "@/lib/i18n";
-import { aiStatus, getAgentLine, mapFreeText } from "@/lib/ai/client";
+import {
+  agentBlockPrompt,
+  aiStatus,
+  getAgentLine,
+  mapFreeText,
+} from "@/lib/ai/client";
 import { aiBanner, getAiHealth, subscribeAiHealth } from "@/lib/ai/health";
 import {
   applyOption,
@@ -655,18 +660,14 @@ function Room({ scenario }: { scenario: Scenario }) {
       if (b.type === "agent") {
         commit({ ...runRef.current!, currentBlockId: b.id });
         const after = blockById(scenario, nextId(scenario, b.id));
-        const closing =
-          after?.type === "end"
-            ? " This is the last line before the scene ends: do not ask the learner a question."
-            : after?.type === "question"
-              ? " Do not ask the learner a question yourself: the question comes straight after this line."
-              : "";
+        // No "do not ask" note when the author's intent asks the learner something (round 6 task 4).
+        const line = agentBlockPrompt(b.data, after?.type);
         if (b.data.agentId)
           await voiceLine(b.data.agentId, {
-            intent: (b.data.intent || b.data.text || "") + closing,
+            intent: line.intent,
             fallback: b.data.text,
             blockId: b.id,
-            noQuestion: !!closing,
+            noQuestion: line.noQuestion,
           });
         cur = nextId(scenario, b.id);
         continue;

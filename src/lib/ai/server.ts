@@ -69,7 +69,7 @@ export function aiRegion(): string {
 }
 
 /** Bumped whenever the character prompt changes, so traces say which prompt produced a reply (PRD 8.3). */
-export const PROMPT_VERSION = "agent-2026-12-07b";
+export const PROMPT_VERSION = "agent-2026-12-07c";
 
 /** Estimated cost in US cents, only when prices are configured (AI_PRICE_IN_PER_M / AI_PRICE_OUT_PER_M, USD per million tokens). */
 export function costCents(

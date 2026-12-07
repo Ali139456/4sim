@@ -164,14 +164,95 @@ ${relevant}
 export const INTENT_QUESTION_RULE =
   "If the intent asks you to ask the learner something, end your line with that question.";
 
+/** A negation right before "ask" ("do not ask", "without asking"). */
+const NEGATED = /(?:\bnot|\bnever|n't|\bwithout)\s+$/i;
+const ASK_QUESTION =
+  /\bask(?:ing)?\b[^.;?]{0,40}?\b(?:who|what|whether|if|why|how|when|where|which)\b/gi;
+
+/**
+ * Does the author's intent ask the character to put a question to the learner (round 6 task 4)?
+ * True for a question mark, or "ask" followed by a question word ("ask who owns this"), unless
+ * negated ("do not ask ..."). "Someone asks what" does not count: that is someone else asking.
+ */
+export function intentAsksQuestion(intent?: string): boolean {
+  if (!intent) return false;
+  if (intent.includes("?")) return true;
+  return [...intent.matchAll(ASK_QUESTION)].some(
+    (m) => !NEGATED.test(intent.slice(0, m.index)),
+  );
+}
+
+/** Added to an agent block's intent when the scene ends straight after it. */
+export const LAST_LINE_NOTE =
+  " This is the last line before the scene ends: do not ask the learner a question.";
+/** Added when a question block comes straight after it. */
+export const BEFORE_QUESTION_NOTE =
+  " Do not ask the learner a question yourself: the question comes straight after this line.";
+
+/**
+ * What the player sends for an agent block: the intent (or scripted line), plus a "do not ask"
+ * note when the next block is the end or a question block. When the author's intent itself asks
+ * the learner something, the note and the trailing-question removal are skipped, so the
+ * question survives (round 6 task 4, Lean block a4 before q3).
+ */
+export function agentBlockPrompt(
+  d: { intent?: string; text?: string },
+  nextType?: string,
+): { intent: string; noQuestion: boolean } {
+  const base = d.intent || d.text || "";
+  const closing = intentAsksQuestion(base)
+    ? ""
+    : nextType === "end"
+      ? LAST_LINE_NOTE
+      : nextType === "question"
+        ? BEFORE_QUESTION_NOTE
+        : "";
+  return { intent: base + closing, noQuestion: !!closing };
+}
+
+/**
+ * The question the line should end with: quoted in the intent ("...?"), written after
+ * "End with:" or "ask:", or else the last sentence of the author's scripted line if it is a
+ * question. The scripted line is in the scenario's language, so pass it only when that is the
+ * reply language.
+ */
+export function intentQuestion(
+  intent?: string,
+  scripted?: string,
+): string | undefined {
+  const quoted = intent?.match(/["“‘]([^"“”‘’]{2,200}\?)["”’]/);
+  if (quoted) return quoted[1].trim();
+  const after = intent?.match(
+    /\b(?:end(?:ing)?(?: your line)? with|ask(?:ing)?)\s*:\s*([^\n]{2,200}?\?)/i,
+  );
+  if (after) return after[1].trim();
+  const sentences = scripted?.trim().match(/[^.!?…]+[.!?…]+["'”’)]*\s*/g);
+  const last = sentences?.[sentences.length - 1]?.trim();
+  return last?.endsWith("?") ? last : undefined;
+}
+
+/**
+ * Deterministic fallback (round 6 task 4): when the intent asks the learner something and the
+ * model's line has no question mark, append the intent's question.
+ */
+export function withIntentQuestion(
+  reply: string,
+  intent: string | undefined,
+  scripted?: string,
+): { text: string; added: boolean } {
+  if (!intentAsksQuestion(intent) || /[?？]/.test(reply))
+    return { text: reply, added: false };
+  const q = intentQuestion(intent, scripted);
+  if (!q) return { text: reply, added: false };
+  return { text: `${reply.trim()} ${q}`, added: true };
+}
+
 /** The user turn: the conversation so far, the indicators and what to say now. */
 export function agentUserPrompt(i: AgentReplyInput) {
   const instruction = i.learnerMessage
     ? `The learner (shift team leader) says to you: "${i.learnerMessage}"\nRespond as ${i.agent.name}.${i.intent ? `\n${i.intent}` : ""}`
     : `Say your next line. What you want to get across: ${i.intent || "react to what just happened"}.${
-        i.intent
-          ? `\n${INTENT_QUESTION_RULE} (Unless you are told not to ask the learner a question here.)`
-          : ""
+        i.intent ? `\n${INTENT_QUESTION_RULE}` : ""
       }`;
 
   const transcript = i.transcript.length

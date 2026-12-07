@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  agentBlockPrompt,
   agentSystemPrompt,
   agentUserPrompt,
+  BEFORE_QUESTION_NOTE,
   INTENT_QUESTION_RULE,
+  intentAsksQuestion,
+  intentQuestion,
+  LAST_LINE_NOTE,
   SECRET_INSTRUCTION,
   SECRET_RETRY_INSTRUCTION,
+  withIntentQuestion,
   type AgentReplyInput,
 } from "../ai/agentPrompt";
 import { gateSecret } from "../ai/secrets";
@@ -108,5 +114,75 @@ describe("agent intent keeps its question (round 5 task 20)", () => {
       agentUserPrompt(input({ intent, learnerMessage: "Who should do it?" })),
     ).not.toContain(INTENT_QUESTION_RULE);
     expect(agentUserPrompt(input())).not.toContain(INTENT_QUESTION_RULE);
+  });
+});
+
+describe("Outi's question survives on Lean block a4 (round 6 task 4)", () => {
+  const lean = DEMO_PACKS.find((p) => p.scenario.id === "sc-lean-smed")!;
+  const a4 = lean.scenario.nodes.find((b) => b.id === "a4")!;
+  const nextId = lean.scenario.edges.find((e) => e.source === "a4")!.target;
+  const nextType = lean.scenario.nodes.find((b) => b.id === nextId)!.type;
+
+  it("sends the intent with the question rule and no 'do not ask' note", () => {
+    expect(nextType).toBe("question"); // a4 leads straight into q3
+    expect(intentAsksQuestion(a4.data.intent)).toBe(true);
+    const line = agentBlockPrompt(a4.data, nextType);
+    expect(line.noQuestion).toBe(false);
+    expect(line.intent).toBe(a4.data.intent);
+    const prompt = agentUserPrompt(input({ intent: line.intent }));
+    expect(prompt).toContain(
+      "\nIf the intent asks you to ask the learner something, end your line with that question.",
+    );
+    expect(prompt).not.toMatch(/do not ask|Unless you are told/i);
+  });
+
+  it("appends the question when the mocked model drops it", () => {
+    const reply =
+      "Just so we are clear, the air gauge has to be calibrated and checked every morning, and the full CMM report still follows within the shift.";
+    const r = withIntentQuestion(reply, a4.data.intent, a4.data.text);
+    expect(r.added).toBe(true);
+    expect(r.text).toBe(`${reply} Who owns that?`);
+    // A reply that already asks, or no scripted line in the reply language: unchanged.
+    const asks = "Who is taking the gauge?";
+    expect(withIntentQuestion(asks, a4.data.intent, a4.data.text).added).toBe(
+      false,
+    );
+    expect(withIntentQuestion(reply, a4.data.intent, undefined).added).toBe(
+      false,
+    );
+  });
+
+  it("takes a quoted or 'End with:' question from the intent", () => {
+    expect(intentQuestion('Close by asking "Who owns that?" firmly.')).toBe(
+      "Who owns that?",
+    );
+    expect(
+      intentQuestion(
+        "Point out that nobody has taken charge of the valve. End with: Who owns that?",
+      ),
+    ).toBe("Who owns that?");
+  });
+
+  it("keeps the 'do not ask' note for intents that ask nothing", () => {
+    const elina = DEMO_PACKS.find(
+      (p) => p.scenario.id === "sc-nh3-leak",
+    )!.scenario.nodes.find((b) => b.id === "a4")!;
+    expect(intentAsksQuestion(elina.data.intent)).toBe(false);
+    expect(agentBlockPrompt(elina.data, "question")).toEqual({
+      intent: elina.data.intent + BEFORE_QUESTION_NOTE,
+      noQuestion: true,
+    });
+    expect(agentBlockPrompt(elina.data, "end").intent).toContain(
+      LAST_LINE_NOTE,
+    );
+    expect(agentBlockPrompt(elina.data, "decision").noQuestion).toBe(false);
+    expect(
+      intentAsksQuestion(
+        "Say you might help if someone asks what is in the tool store.",
+      ),
+    ).toBe(false);
+    expect(
+      intentAsksQuestion("React briefly. Do not ask what they think."),
+    ).toBe(false);
   });
 });
