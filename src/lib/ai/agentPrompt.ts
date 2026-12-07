@@ -48,6 +48,8 @@ export interface PromptExtra {
   secret?: string;
   /** The first try repeated the secret almost word for word: ask harder for a paraphrase. */
   secretRetry?: boolean;
+  /** That first try, shown back on the retry so the model can see what it copied. */
+  secretDraft?: string;
 }
 
 /** How a revealed secret must be said (round 5 task 6, round 6 task 3): paraphrased, short, in character. */
@@ -56,7 +58,7 @@ export const SECRET_INSTRUCTION =
 
 /** Added on the one retry when the first reveal copied the notes (round 6 task 3). */
 export const SECRET_RETRY_INSTRUCTION =
-  "Your first try repeated these notes almost word for word. Say it the way you would tell a colleague on the floor: same facts, completely different words and sentence structure.";
+  "Your first try repeated these notes almost word for word. Say it again the way you would tell a colleague on the floor: start with your own reaction, use short spoken sentences in your own words and a different order, and never reuse four words in a row from the notes. Keep numbers, years and names exactly as they are.";
 
 /** The ID a linked document is retrieved under (documents without one get a stable stand-in). */
 export const docIdOf = (k: { id?: string }, n: number) => k.id ?? `doc-${n}`;
@@ -118,7 +120,7 @@ export function agentSystemPrompt(i: AgentReplyInput, extra: PromptExtra) {
   const secretLine = extra.secret
     ? `The learner has earned some information you had kept to yourself. Facts you may now share:
 ${facts}
-${SECRET_INSTRUCTION}${extra.secretRetry ? `\n${SECRET_RETRY_INSTRUCTION}` : ""}`
+${SECRET_INSTRUCTION}${extra.secretRetry ? `\n${SECRET_RETRY_INSTRUCTION}${extra.secretDraft ? `\nYour first try (don't repeat it): "${extra.secretDraft.replace(/"/g, "'")}"` : ""}` : ""}`
     : "Nothing extra to share right now. If asked about things you'd rather keep to yourself, stay vague in character.";
   return `You are voicing one character in a workplace training simulation for manufacturing. A learner is practising decisions. Stay in character and keep every reply short.
 

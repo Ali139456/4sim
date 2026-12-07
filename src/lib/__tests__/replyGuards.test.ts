@@ -55,6 +55,8 @@ describe("overlap guard on revealed secrets (round 6 task 3)", () => {
     const r = await guardSecretOverlap(PETTERI, generate);
     expect(generate).toHaveBeenCalledTimes(2);
     expect(generate.mock.calls.map((c) => c[0])).toEqual([false, true]);
+    // The retry is shown the copied first try.
+    expect((generate.mock.calls[1] as unknown[])[1]).toBe(verbatim);
     expect(r).toMatchObject({ text: paraphrase, retried: true });
   });
 
@@ -63,6 +65,18 @@ describe("overlap guard on revealed secrets (round 6 task 3)", () => {
     const r = await guardSecretOverlap(PETTERI, generate);
     expect(generate).toHaveBeenCalledTimes(2);
     expect(r.retried).toBe(true);
+  });
+
+  it("keeps the first try when the retry copies even more", async () => {
+    const partly =
+      "I timed my own changeovers last spring and almost a third of the time is searching for tools, honestly.";
+    expect(secretOverlap(partly, PETTERI)).toBeGreaterThan(OVERLAP_LIMIT);
+    expect(secretOverlap(partly, PETTERI)).toBeLessThan(
+      secretOverlap(verbatim, PETTERI),
+    );
+    const generate = vi.fn(async (retry: boolean) => (retry ? verbatim : partly));
+    const r = await guardSecretOverlap(PETTERI, generate);
+    expect(r).toMatchObject({ text: partly, retried: true });
   });
 
   it("keeps a good paraphrase and lines without a secret as they are", async () => {

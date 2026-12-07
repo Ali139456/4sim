@@ -81,8 +81,10 @@ describe("secret reveals are paraphrased (round 5 task 6)", () => {
       passages: [],
       secret: castMember.hidden,
       secretRetry: true,
+      secretDraft: "a \"copied\" first try",
     });
     expect(prompt).toContain(SECRET_RETRY_INSTRUCTION);
+    expect(prompt).toContain(`Your first try (don't repeat it): "a 'copied' first try"`);
   });
 
   it("keeps the secret and the instruction out of the prompt without a reveal", async () => {

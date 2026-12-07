@@ -503,14 +503,14 @@ export async function agentReplyFull(
   // Tokens of every call, so a regenerated reveal counts both tries in the trace and cost.
   let usedIn: number | undefined;
   let usedOut: number | undefined;
-  const guarded = await guardSecretOverlap(gate.secret, async (retry) => {
+  const guarded = await guardSecretOverlap(gate.secret, async (retry, draft) => {
     if (retry) {
       usedIn = meta.tokensIn;
       usedOut = meta.tokensOut;
     }
     const generated = await agentReply(
       input,
-      retry ? { ...extra, secretRetry: true } : extra,
+      retry ? { ...extra, secretRetry: true, secretDraft: draft } : extra,
       meta,
       streamPiece,
     );
