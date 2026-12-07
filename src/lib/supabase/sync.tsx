@@ -3,6 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useStore } from "../store";
 import { supabase, supabaseEnabled } from "./client";
+import { serverSyncEnabled } from "./syncConfig";
 
 type Kind =
   | "scenario"
@@ -163,6 +164,11 @@ export function SupabaseSync() {
     (async () => {
       setStatus("checking");
       const { data } = await supabase()!.auth.getSession();
+      // Demo accounts go through /api/sync; skip it silently when the server has no sync keys.
+      if (!data.session && !serverSyncEnabled) {
+        setStatus("local");
+        return;
+      }
       transport = data.session ? direct() : viaServer;
       const rows = await transport.load();
       if (cancelled) return;
