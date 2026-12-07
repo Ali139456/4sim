@@ -7,7 +7,7 @@ import {
   applyEffects,
   applyOption,
   clamp,
-  effectWeight,
+  decisionPoints,
   evaluateCondition,
   rawDecisionPoints,
   startBlock,
@@ -15,7 +15,14 @@ import {
   type Issue,
 } from "./engine";
 import { makeT, type T } from "./i18n-core";
-import type { KpiKey, Kpis, Link, Run, Scenario } from "./types";
+import type {
+  DecisionOption,
+  KpiKey,
+  Kpis,
+  Link,
+  Run,
+  Scenario,
+} from "./types";
 import { KPI_KEYS } from "./types";
 
 export type KpiCurve = "linear" | "diminishing";
@@ -72,15 +79,25 @@ export interface RouteAnalysis {
 }
 
 /**
- * What the routes from one story state lead to, per ending. Scores are "raw" (before clamping) and
- * count only the decisions from this state on; the caller adds the decisions made before it.
+ * Routes with the same number of decisions from one story state on. `max`/`min` are the highest and
+ * lowest sum of decision points; with no decisions, the fallback score itself (not clamped).
  */
-interface Agg {
-  routes: number;
+interface Bucket {
   max: number;
   min: number;
   best: Kpis;
   worst: Kpis;
+}
+
+/**
+ * What the routes from one story state lead to, per ending. The decision score is the average of
+ * the points per decision, so routes are kept apart by how many decisions they take: the caller
+ * adds the decisions made before this state, and sums become averages only at the end of the walk.
+ */
+interface Agg {
+  routes: number;
+  /** Per number of decisions from this state on. */
+  byCount: Map<number, Bucket>;
   low: Kpis;
   high: Kpis;
   dmin: number;
@@ -110,33 +127,62 @@ const kpiMax = (a: Kpis, b: Kpis): Kpis => ({
 });
 
 /**
- * Add `from` to `into` (a summary this walk step owns), with `points` and one decision added to
- * every route of `from` when `picked`.
+ * Add `from` to `into` (a summary this walk step owns). With `points`, every route of `from` gets
+ * one more decision, worth that many points.
  */
-function merge(into: Summary, from: Summary, points = 0, picked = false) {
-  const p = picked ? 1 : 0;
+function merge(into: Summary, from: Summary, points?: number) {
+  const p = points == null ? 0 : 1;
   for (const [id, b] of from) {
-    const a = into.get(id);
-    const max = b.max + points;
-    const min = b.min + points;
+    let a = into.get(id);
     if (!a) {
-      into.set(id, { ...b, max, min, dmin: b.dmin + p, dmax: b.dmax + p });
-      continue;
+      a = { ...b, byCount: new Map(), dmin: b.dmin + p, dmax: b.dmax + p };
+      into.set(id, a);
+    } else {
+      a.routes += b.routes;
+      a.low = kpiMin(a.low, b.low);
+      a.high = kpiMax(a.high, b.high);
+      a.dmin = Math.min(a.dmin, b.dmin + p);
+      a.dmax = Math.max(a.dmax, b.dmax + p);
     }
-    a.routes += b.routes;
-    if (max > a.max) {
-      a.max = max;
-      a.best = b.best;
+    for (const [n, x] of b.byCount) {
+      // A route without decisions holds its fallback score; its sum of points starts here.
+      const max = points == null ? x.max : n ? x.max + points : points;
+      const min = points == null ? x.min : n ? x.min + points : points;
+      const c = a.byCount.get(n + p);
+      if (!c) {
+        a.byCount.set(n + p, { max, min, best: x.best, worst: x.worst });
+        continue;
+      }
+      if (max > c.max) {
+        c.max = max;
+        c.best = x.best;
+      }
+      if (min < c.min) {
+        c.min = min;
+        c.worst = x.worst;
+      }
     }
-    if (min < a.min) {
-      a.min = min;
-      a.worst = b.worst;
-    }
-    a.low = kpiMin(a.low, b.low);
-    a.high = kpiMax(a.high, b.high);
-    a.dmin = Math.min(a.dmin, b.dmin + p);
-    a.dmax = Math.max(a.dmax, b.dmax + p);
   }
+}
+
+/** Highest and lowest decision score over the routes to one ending, with their end KPIs. */
+function scoreRange(a: Agg) {
+  let r: Pick<EndingRoutes, "max" | "min" | "best" | "worst"> | undefined;
+  for (const [n, x] of a.byCount) {
+    // Same rounding as scoreRun: the average of whole points, then clamped.
+    const max = clamp(n ? x.max / n : x.max);
+    const min = clamp(n ? x.min / n : x.min);
+    if (!r) r = { max, min, best: x.best, worst: x.worst };
+    if (max > r.max) {
+      r.max = max;
+      r.best = x.best;
+    }
+    if (min < r.min) {
+      r.min = min;
+      r.worst = x.worst;
+    }
+  }
+  return r;
 }
 
 /** Does the graph have a loop reachable from `from`? Then a route may not visit a block twice. */
@@ -174,15 +220,16 @@ export function analyzeRoutes(
   const result = (total: Summary = new Map()) =>
     ends.map((n): EndingRoutes => {
       const a = total.get(n.id);
+      const r = a && scoreRange(a);
       return {
         endId: n.id,
         title: n.data.title || "End",
         outcome: n.data.outcome ?? "partial",
         routes: a?.routes ?? 0,
-        max: a ? clamp(a.max) : 0,
-        min: a ? clamp(a.min) : 0,
-        best: a?.best ?? { ...s.kpis },
-        worst: a?.worst ?? { ...s.kpis },
+        max: r?.max ?? 0,
+        min: r?.min ?? 0,
+        best: r?.best ?? { ...s.kpis },
+        worst: r?.worst ?? { ...s.kpis },
         low: a?.low ?? { ...s.kpis },
         high: a?.high ?? { ...s.kpis },
         decisions: { min: a?.dmin ?? 0, max: a?.dmax ?? 0 },
@@ -208,10 +255,6 @@ export function analyzeRoutes(
   const outcomeOf = new Map(
     ends.map((n) => [n.id, n.data.outcome ?? "partial"]),
   );
-  // Points one unit of effect weight adds to the decision score (the score is linear in it).
-  const perWeight =
-    rawDecisionPoints(s.kpis, 1, "partial") -
-    rawDecisionPoints(s.kpis, 0, "partial");
   const loop = hasLoop(s, start.id);
   const memo = new Map<string, Summary>();
   const reachLow = new Map<string, Kpis>();
@@ -233,6 +276,17 @@ export function analyzeRoutes(
     return e?.target ?? null;
   };
   const NONE: Summary = new Map();
+  // Each option's decision points, worked out once (they don't depend on the story state).
+  const points = new Map<string, number>();
+  const pointsFor = (blockId: string, o: DecisionOption) => {
+    const key = `${blockId}|${o.id}`;
+    let p = points.get(key);
+    if (p == null) {
+      p = decisionPoints(s, blockId, o.effects) ?? 0;
+      points.set(key, p);
+    }
+    return p;
+  };
 
   const walk = (from: string, st: State, seenIn: Set<string>): Summary => {
     // Plain blocks (narration, lines, questions, scenes) just pass on to the next one.
@@ -265,13 +319,13 @@ export function analyzeRoutes(
     const out: Summary = new Map();
 
     if (b.type === "end") {
+      // Scored like a run without decisions; routes with decisions replace it with their points.
       const raw = rawDecisionPoints(st.kpis, 0, b.data.outcome ?? "partial");
       out.set(b.id, {
         routes: 1,
-        max: raw,
-        min: raw,
-        best: st.kpis,
-        worst: st.kpis,
+        byCount: new Map([
+          [0, { max: raw, min: raw, best: st.kpis, worst: st.kpis }],
+        ]),
         low: st.kpis,
         high: st.kpis,
         dmin: 0,
@@ -303,7 +357,7 @@ export function analyzeRoutes(
           },
           next,
         );
-        merge(out, sub, effectWeight(o.effects) * perWeight, true);
+        merge(out, sub, pointsFor(b.id, o));
       }
     } else if (b.type === "condition") {
       reachLow.set(b.id, kpiMin(reachLow.get(b.id) ?? st.kpis, st.kpis));
