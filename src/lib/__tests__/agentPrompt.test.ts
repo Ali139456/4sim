@@ -4,6 +4,7 @@ import {
   agentUserPrompt,
   INTENT_QUESTION_RULE,
   SECRET_INSTRUCTION,
+  SECRET_RETRY_INSTRUCTION,
   type AgentReplyInput,
 } from "../ai/agentPrompt";
 import { gateSecret } from "../ai/secrets";
@@ -56,14 +57,26 @@ describe("secret reveals are paraphrased (round 5 task 6)", () => {
       secret: gate.secret,
     });
     expect(prompt).toContain(
-      "Say this in your own words, in character, in at most 2 sentences.",
+      "in your own words, in character, at most 2 sentences",
     );
     // "Don't copy the wording" invited the model to break numbers up ("2>**0**19", round 6 task 2).
     expect(prompt).not.toContain("don't copy the wording");
     expect(prompt).toContain("no ** or > marks");
     expect(prompt).toContain(SECRET_INSTRUCTION);
-    expect(prompt).toContain("Background facts you may now share");
-    expect(prompt).toContain(castMember.hidden!.trim());
+    expect(prompt).not.toContain(SECRET_RETRY_INSTRUCTION);
+    // Bullet facts, not the author's sentence (round 6 task 3).
+    expect(prompt).toContain("Facts you may now share:\n- ");
+    expect(prompt).toContain("- She regrets it\n");
+    expect(prompt).not.toContain(castMember.hidden!.trim());
+  });
+
+  it("adds the stronger instruction on the one retry", () => {
+    const prompt = agentSystemPrompt(input(), {
+      passages: [],
+      secret: castMember.hidden,
+      secretRetry: true,
+    });
+    expect(prompt).toContain(SECRET_RETRY_INSTRUCTION);
   });
 
   it("keeps the secret and the instruction out of the prompt without a reveal", async () => {

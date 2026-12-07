@@ -3,6 +3,7 @@
 
 import { terms } from "../docs";
 import type { SourceRef } from "../types";
+import { secretFacts } from "./replyGuards";
 
 export const LANG_NAME: Record<string, string> = {
   en: "English",
@@ -45,11 +46,17 @@ export interface AgentReplyInput {
 export interface PromptExtra {
   passages: SourceRef[];
   secret?: string;
+  /** The first try repeated the secret almost word for word: ask harder for a paraphrase. */
+  secretRetry?: boolean;
 }
 
-/** How a revealed secret must be said (round 5 task 6): paraphrased, short, in character. */
+/** How a revealed secret must be said (round 5 task 6, round 6 task 3): paraphrased, short, in character. */
 export const SECRET_INSTRUCTION =
-  "Say this in your own words, in character, in at most 2 sentences. Keep numbers, years and names exactly as they are.";
+  "Tell the learner in your own words, in character, at most 2 sentences. These are notes about you, not lines to read out: speak as yourself and keep numbers, years and names exactly as they are.";
+
+/** Added on the one retry when the first reveal copied the notes (round 6 task 3). */
+export const SECRET_RETRY_INSTRUCTION =
+  "Your first try repeated these notes almost word for word. Say it the way you would tell a colleague on the floor: same facts, completely different words and sentence structure.";
 
 /** The ID a linked document is retrieved under (documents without one get a stable stand-in). */
 export const docIdOf = (k: { id?: string }, n: number) => k.id ?? `doc-${n}`;
@@ -102,11 +109,16 @@ export function agentSystemPrompt(i: AgentReplyInput, extra: PromptExtra) {
   const relevant = passages.length
     ? passages.map((p) => `From "${p.title}":\n${p.excerpt}`).join("\n\n")
     : "(nothing in your documents matches this exactly)";
-  // The secret goes in as background facts, never as a line to read out.
+  // The secret goes in as short bullet facts, never as the author's sentence (round 6 task 3).
+  const facts = extra.secret
+    ? secretFacts(extra.secret)
+        .map((f) => `- ${f}`)
+        .join("\n")
+    : "";
   const secretLine = extra.secret
-    ? `The learner has earned some information you had kept to yourself. Background facts you may now share:
-${extra.secret}
-${SECRET_INSTRUCTION}`
+    ? `The learner has earned some information you had kept to yourself. Facts you may now share:
+${facts}
+${SECRET_INSTRUCTION}${extra.secretRetry ? `\n${SECRET_RETRY_INSTRUCTION}` : ""}`
     : "Nothing extra to share right now. If asked about things you'd rather keep to yourself, stay vague in character.";
   return `You are voicing one character in a workplace training simulation for manufacturing. A learner is practising decisions. Stay in character and keep every reply short.
 

@@ -22,7 +22,7 @@ import {
   vertexUrl,
 } from "./vertex";
 import { checkReply, MAX_WORDS } from "./safety";
-import { cleanReplyMarkup } from "./replyGuards";
+import { cleanReplyMarkup, guardSecretOverlap } from "./replyGuards";
 import { redact } from "../pii";
 import type { AiTrace, SourceRef } from "../types";
 
@@ -69,7 +69,7 @@ export function aiRegion(): string {
 }
 
 /** Bumped whenever the character prompt changes, so traces say which prompt produced a reply (PRD 8.3). */
-export const PROMPT_VERSION = "agent-2026-12-07a";
+export const PROMPT_VERSION = "agent-2026-12-07b";
 
 /** Estimated cost in US cents, only when prices are configured (AI_PRICE_IN_PER_M / AI_PRICE_OUT_PER_M, USD per million tokens). */
 export function costCents(
@@ -496,17 +496,34 @@ export async function agentReplyFull(
     : undefined;
 
   const extra: PromptExtra = { passages, secret: gate.secret };
-  const generated = await agentReply(input, extra, meta, onPiece);
-  // Quote or bold marks inside a word or number ("2>**0**19") are removed (round 6 task 2).
+  // A reveal is not streamed, so a first try that copies the secret is replaced before the
+  // learner sees it (round 6 task 3).
+  const streamPiece = gate.secret ? undefined : onPiece;
   const fixes: string[] = [];
-  const markup = cleanReplyMarkup(generated);
-  if (markup.fixed) {
-    fixes.push("markup");
+  const guarded = await guardSecretOverlap(gate.secret, async (retry) => {
+    const generated = await agentReply(
+      input,
+      retry ? { ...extra, secretRetry: true } : extra,
+      meta,
+      streamPiece,
+    );
+    // Quote or bold marks inside a word or number ("2>**0**19") are removed (round 6 task 2).
+    const markup = cleanReplyMarkup(generated);
+    if (markup.fixed) {
+      if (!fixes.includes("markup")) fixes.push("markup");
+      console.warn(
+        `[ai] removed stray markup from a reply: ${JSON.stringify(generated.slice(0, 200))}`,
+      );
+    }
+    return markup.text;
+  });
+  if (guarded.retried) {
+    fixes.push("secret-retry");
     console.warn(
-      `[ai] removed stray markup from a reply: ${JSON.stringify(generated.slice(0, 200))}`,
+      `[ai] a revealed secret was repeated almost word for word; regenerated once (overlap now ${Math.round((guarded.overlap ?? 0) * 100)}%)`,
     );
   }
-  const raw = markup.text;
+  const raw = guarded.text;
   const check = checkReply(raw, {
     redLines: i.agent.redLines,
     known: names,
@@ -533,7 +550,7 @@ export async function agentReplyFull(
     safety: check.verdict,
     checks: check.checks,
     revealed: gate.reveal || undefined,
-    streamed: Boolean(opts.onText) || undefined,
+    streamed: Boolean(streamPiece) || undefined,
     fixes: fixes.length ? fixes : undefined,
   };
   if (check.verdict === "blocked")

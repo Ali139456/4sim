@@ -469,7 +469,7 @@ export interface AiTrace {
   checks?: { name: string; ok: boolean; detail?: string }[];
   revealed?: boolean;
   streamed?: boolean;
-  /** Automatic repairs made to the generated line, e.g. "markup" (round 6). */
+  /** Automatic repairs made to the generated line: "markup", "secret-retry" (round 6). */
   fixes?: string[];
 }
 

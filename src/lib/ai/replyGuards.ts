@@ -20,3 +20,62 @@ export function cleanReplyMarkup(text: string): {
   if ((out.match(/\*\*/g)?.length ?? 0) % 2) out = out.replace(/\*\*/g, "");
   return { text: out, fixed: out !== text };
 }
+
+/**
+ * A character's secret as short facts for the prompt (round 6 task 3), not the author's
+ * sentence: split into sentences and at ";" and ", but", quote marks removed. Apostrophes inside
+ * words ("hasn't") stay.
+ */
+export function secretFacts(hidden: string): string[] {
+  const unquoted = hidden
+    .replace(/["“”„«»]/g, "")
+    .replace(/(^|[^\p{L}\p{N}])['‘’]|['‘’](?=[^\p{L}\p{N}]|$)/gu, "$1");
+  return unquoted
+    .split(/(?<=[.!?])\s+(?=[\p{Lu}\p{N}])/u)
+    .flatMap((s) => s.split(/;\s+|,\s+but\s+/))
+    .map((f) => f.trim().replace(/[.;,]+$/, ""))
+    .filter(Boolean)
+    .map((f) => f[0].toUpperCase() + f.slice(1));
+}
+
+const words = (s: string) =>
+  s.toLowerCase().match(/[\p{L}\p{N}]+(?:['’]\p{L}+)?/gu) ?? [];
+const trigrams = (w: string[]) =>
+  w.slice(2).map((_, n) => `${w[n]} ${w[n + 1]} ${w[n + 2]}`);
+
+/**
+ * How much of a reply is copied from the hidden text: the share of the reply's 3-word sequences
+ * (lower-case word tokens) that also occur in the hidden text, 0–1. Shared single words such as
+ * numbers and names are expected in a good paraphrase; runs of three copied words are not.
+ * Replies under three words count as 0.
+ */
+export function secretOverlap(reply: string, hidden: string): number {
+  const mine = trigrams(words(reply));
+  if (!mine.length) return 0;
+  const theirs = new Set(trigrams(words(hidden)));
+  return mine.filter((g) => theirs.has(g)).length / mine.length;
+}
+
+/** Above this overlap a revealed secret is regenerated once (round 6 task 3). */
+export const OVERLAP_LIMIT = 0.6;
+
+/**
+ * Generate a line that reveals a secret; when it repeats the hidden text too closely (overlap
+ * above 60%), generate once more with a stronger paraphrase instruction and use that line.
+ * Without a secret the line is generated once and not checked.
+ */
+export async function guardSecretOverlap(
+  secret: string | undefined,
+  generate: (retry: boolean) => Promise<string>,
+): Promise<{ text: string; retried: boolean; overlap?: number }> {
+  const first = await generate(false);
+  if (!secret) return { text: first, retried: false };
+  const overlap = secretOverlap(first, secret);
+  if (overlap <= OVERLAP_LIMIT) return { text: first, retried: false, overlap };
+  const second = await generate(true);
+  return {
+    text: second,
+    retried: true,
+    overlap: secretOverlap(second, secret),
+  };
+}
