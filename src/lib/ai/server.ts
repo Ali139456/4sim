@@ -500,7 +500,14 @@ export async function agentReplyFull(
   // learner sees it (round 6 task 3).
   const streamPiece = gate.secret ? undefined : onPiece;
   const fixes: string[] = [];
+  // Tokens of every call, so a regenerated reveal counts both tries in the trace and cost.
+  let usedIn: number | undefined;
+  let usedOut: number | undefined;
   const guarded = await guardSecretOverlap(gate.secret, async (retry) => {
+    if (retry) {
+      usedIn = meta.tokensIn;
+      usedOut = meta.tokensOut;
+    }
     const generated = await agentReply(
       input,
       retry ? { ...extra, secretRetry: true } : extra,
@@ -522,6 +529,12 @@ export async function agentReplyFull(
     console.warn(
       `[ai] a revealed secret was repeated almost word for word; regenerated once (overlap now ${Math.round((guarded.overlap ?? 0) * 100)}%)`,
     );
+  }
+  if (guarded.retried) {
+    const add = (a?: number, b?: number) =>
+      a == null && b == null ? undefined : (a ?? 0) + (b ?? 0);
+    meta.tokensIn = add(usedIn, meta.tokensIn);
+    meta.tokensOut = add(usedOut, meta.tokensOut);
   }
   const raw = guarded.text;
   const check = checkReply(raw, {

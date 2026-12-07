@@ -371,6 +371,18 @@ export function rawDecisionPoints(
   return avgEnd * 0.7 + 15 + delta * 0.4 + outcomeBonus;
 }
 
+/**
+ * The score to show for a run. A trainer's score change wins; a run the trainer already approved keeps
+ * the score it was approved with (so the list, export, debrief and certificate agree, even after the
+ * scoring rules change); anything else is scored now.
+ */
+export function shownScore(s: Scenario, run: Run): number {
+  if (run.scoreChange) return run.scoreChange.to;
+  if (run.review === "approved" && typeof run.score === "number")
+    return run.score;
+  return scoreRun(s, run).score;
+}
+
 export function scoreRun(
   s: Scenario,
   run: Run,

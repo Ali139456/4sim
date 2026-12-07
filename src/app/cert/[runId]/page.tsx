@@ -4,7 +4,7 @@ import { use, useEffect, useState } from "react";
 import { Award, Printer } from "lucide-react";
 import { useHydrated, useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
-import { passed, scoreRun, verdictFor } from "@/lib/engine";
+import { passed, scoreRun, shownScore, verdictFor } from "@/lib/engine";
 import { authHeader } from "@/lib/ai/client";
 import { certCode, type CertPayload } from "@/lib/cert";
 
@@ -36,9 +36,7 @@ export default function CertificatePage({
   const mine = run && session && run.learner === session.name;
   const score =
     run && scenario
-      ? run.scoreChange
-        ? run.scoreChange.to
-        : scoreRun(scenario, run).score
+      ? shownScore(scenario, run)
       : 0;
   const gate =
     run && scenario

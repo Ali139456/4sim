@@ -15,10 +15,10 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
-import { scoreRun, verdictFor } from "@/lib/engine";
+import { scoreRun, shownScore, verdictFor } from "@/lib/engine";
 import { approvePatch, canBulkApprove, unmarkedAnswers } from "@/lib/review";
 import { fmtDateTime } from "@/lib/format";
-import { KPI_KEYS } from "@/lib/types";
+import { KPI_KEYS, type Run } from "@/lib/types";
 import {
   Badge,
   Button,
@@ -54,6 +54,11 @@ export default function ResultsPage() {
   const runs = useStore((s) => s.runs);
   const consents = useStore((s) => s.consents);
   const scenarios = useStore((s) => s.scenarios);
+  /** The same score the debrief shows (approved runs keep theirs; others follow the current rules). */
+  const scoreOf = (r: Run) => {
+    const sc = scenarios.find((x) => x.id === r.scenarioId);
+    return sc && r.status === "completed" ? shownScore(sc, r) : r.score;
+  };
   const competencies = useStore((s) => s.competencies);
   const agents = useStore((s) => s.agents);
   const t = useT();
@@ -211,7 +216,7 @@ export default function ResultsPage() {
         r.startedAt,
         r.finishedAt ?? "",
         r.outcome ?? "",
-        r.score ?? "",
+        scoreOf(r) ?? "",
         r.safetyGate ? 1 : 0,
         r.review,
         ...KPI_KEYS.map((k) => r.kpis[k]),
@@ -237,7 +242,7 @@ export default function ResultsPage() {
   const avg = learner
     ? learnerStats.average
     : list.length
-      ? Math.round(list.reduce((a, r) => a + (r.score ?? 0), 0) / list.length)
+      ? Math.round(list.reduce((a, r) => a + (scoreOf(r) ?? 0), 0) / list.length)
       : null;
   const gated = list.filter((r) => r.safetyGate).length;
 
@@ -441,7 +446,7 @@ export default function ResultsPage() {
                 const s = scenarios.find((x) => x.id === r.scenarioId);
                 const v = s
                   ? verdictFor(
-                      r.score ?? 0,
+                      scoreOf(r) ?? 0,
                       scoreRun(s, r).safetyGate && !r.scoreChange,
                     )
                   : null;
@@ -482,7 +487,7 @@ export default function ResultsPage() {
                       </Badge>
                     </td>
                     <td className="px-3 py-3 text-right">
-                      <span className="font-mono font-semibold">{r.score}</span>
+                      <span className="font-mono font-semibold">{scoreOf(r)}</span>
                       <span className="block text-[11px] text-muted">
                         {t(r.assessment?.grade ?? v ?? "")}
                         {r.scoreChange ? ` · ${t("adjusted")}` : ""}

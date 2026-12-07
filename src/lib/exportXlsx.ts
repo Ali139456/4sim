@@ -1,6 +1,6 @@
 import type { Agent, Run, Scenario } from "./types";
 import { KPI_KEYS } from "./types";
-import { blockById } from "./engine";
+import { blockById, scoreRun, shownScore } from "./engine";
 import { researchId } from "./roles";
 import { surveyColumns } from "./surveys";
 
@@ -31,7 +31,9 @@ export async function downloadRunsXlsx(
     [idHead, research ? "Participant" : "Learner", "Simulation", "Category", "Started", "Finished", "Outcome", "Calculated score", "Final score", "Grade", "Score changed because", "Safety gate", "Status", "Approved by", "Approved on", ...KPI_KEYS.map((k) => `End ${k}`), "Trainer feedback"].map(head),
     ...runs.map((r) => {
       const s = scen(r.scenarioId);
-      const rule = r.scoreChange?.from ?? r.score ?? 0;
+      // Same numbers as the debrief: approved runs keep their score, others follow the current rules.
+      const live = s && r.status === "completed";
+      const rule = r.scoreChange?.from ?? (live ? (r.review === "approved" ? r.score ?? 0 : scoreRun(s, r).score) : r.score ?? 0);
       return [
         rid(r),
         who(r.learner),
@@ -41,7 +43,7 @@ export async function downloadRunsXlsx(
         { value: date(r.finishedAt), type: Date, format: "yyyy-mm-dd hh:mm" },
         r.outcome ?? "",
         rule,
-        r.score ?? rule,
+        live ? shownScore(s, r) : r.score ?? rule,
         r.assessment?.grade ?? "",
         r.scoreChange?.reason ?? "",
         r.safetyGate ? "Yes" : "No",

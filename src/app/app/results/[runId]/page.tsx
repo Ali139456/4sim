@@ -26,6 +26,7 @@ import {
   openAnswers,
   passed,
   scoreRun,
+  shownScore,
   verdictFor,
 } from "@/lib/engine";
 import {
@@ -160,7 +161,7 @@ export default function DebriefPage({
 
   const { score, safetyGate, ungraded } = scoreRun(scenario, run);
   const drops = kpiDrops(scenario, run);
-  const finalScore = run.scoreChange ? run.scoreChange.to : score;
+  const finalScore = shownScore(scenario, run);
   const verdict =
     run.assessment?.grade ??
     verdictFor(finalScore, safetyGate && !run.scoreChange);
