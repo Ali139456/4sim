@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   cleanReplyMarkup,
   guardSecretOverlap,
+  longestCopiedRun,
+  COPIED_RUN_LIMIT,
   OVERLAP_LIMIT,
   secretFacts,
   secretOverlap,
@@ -127,5 +129,30 @@ describe("stray markup in AI replies (round 6 task 2)", () => {
     expect(cleanReplyMarkup("Bought in 2**019** for cell 2.").text).toBe(
       "Bought in 2019 for cell 2.",
     );
+  });
+
+  it("retries a reply that reads out a whole sentence and pads it (Outi, 7 Dec)", async () => {
+    const OUTI =
+      "For housings, the first-article check of the critical bore could be done with a calibrated air gauge at the machine in 3 minutes, with the full CMM report following within the shift. She has proposed it but nobody asked.";
+    const padded =
+      "For pump housings, the first-article check of the critical bore could be done with a calibrated air gauge at the machine in three minutes, with the full CMM report following within the shift. LP-01 allows quality checks to be changed with our agreement and a documented risk check, but first-article inspection can never be skipped.";
+    const spoken =
+      "Honestly? On housings I'd gauge the critical bore right at the machine with a calibrated air gauge: 3 minutes, and the CMM report still comes before the shift ends. I suggested it once; nobody picked it up.";
+    expect(secretOverlap(padded, OUTI)).toBeLessThanOrEqual(OVERLAP_LIMIT);
+    expect(longestCopiedRun(padded, OUTI)).toBeGreaterThanOrEqual(COPIED_RUN_LIMIT);
+    expect(longestCopiedRun(spoken, OUTI)).toBeLessThan(COPIED_RUN_LIMIT);
+    const generate = vi.fn(async (retry: boolean) => (retry ? spoken : padded));
+    const r = await guardSecretOverlap(OUTI, generate);
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(r).toMatchObject({ text: spoken, retried: true });
+  });
+
+  it("lets technical names through (Tapio's 10-word item name, 7 Dec)", () => {
+    const TAPIO =
+      "There are two quick-change zero-point clamping plates in the tool store, bought in 2019 for cell 2 and never installed. They would cut fixture mounting and alignment from 15 minutes to about 3.";
+    const ok =
+      "I actually found two quick-change zero-point clamping plates in the tool store back from 2019 that were never set up. If we put them in, mounting and alignment could drop from 15 minutes to about 3 minutes.";
+    expect(longestCopiedRun(ok, TAPIO)).toBeLessThan(COPIED_RUN_LIMIT);
+    expect(secretOverlap(ok, TAPIO)).toBeLessThanOrEqual(OVERLAP_LIMIT);
   });
 });

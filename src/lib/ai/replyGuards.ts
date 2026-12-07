@@ -57,6 +57,36 @@ export function secretOverlap(reply: string, hidden: string): number {
 }
 
 /**
+ * The longest run of words the reply copies in a row from the hidden text. Catches a reply that
+ * repeats a whole sentence and pads it with one of its own (live check, 7 Dec: Outi at 48%).
+ */
+export function longestCopiedRun(reply: string, hidden: string): number {
+  const a = words(reply);
+  const b = words(hidden);
+  let best = 0;
+  // Longest common substring over word tokens; both texts are a few dozen words.
+  let prev = new Array<number>(b.length + 1).fill(0);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = new Array<number>(b.length + 1).fill(0);
+    for (let j = 1; j <= b.length; j++)
+      if (a[i - 1] === b[j - 1]) {
+        cur[j] = prev[j - 1] + 1;
+        if (cur[j] > best) best = cur[j];
+      }
+    prev = cur;
+  }
+  return best;
+}
+
+/** A copied run this long counts as reading the notes out, whatever the overall overlap. */
+export const COPIED_RUN_LIMIT = 12;
+
+/** How badly a line copies the secret: copied-run breaches first, then the overlap. */
+const copyScore = (reply: string, secret: string) =>
+  (longestCopiedRun(reply, secret) >= COPIED_RUN_LIMIT ? 1 : 0) +
+  secretOverlap(reply, secret);
+
+/**
  * Above this overlap a revealed secret is regenerated once (round 6 task 3). The spec asks for
  * 60%; the live check on 7 Dec still let a 60% line through, so the bar is a little stricter.
  */
@@ -74,11 +104,14 @@ export async function guardSecretOverlap(
   const first = await generate(false);
   if (!secret) return { text: first, retried: false };
   const overlap = secretOverlap(first, secret);
-  if (overlap <= OVERLAP_LIMIT) return { text: first, retried: false, overlap };
+  if (
+    overlap <= OVERLAP_LIMIT &&
+    longestCopiedRun(first, secret) < COPIED_RUN_LIMIT
+  )
+    return { text: first, retried: false, overlap };
   // The retry sees its own copied draft, and the line that copies less is kept.
   const second = await generate(true, first);
-  const again = secretOverlap(second, secret);
-  return again < overlap
-    ? { text: second, retried: true, overlap: again }
+  return copyScore(second, secret) < copyScore(first, secret)
+    ? { text: second, retried: true, overlap: secretOverlap(second, secret) }
     : { text: first, retried: true, overlap };
 }
