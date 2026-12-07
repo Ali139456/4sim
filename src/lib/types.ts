@@ -469,6 +469,8 @@ export interface AiTrace {
   checks?: { name: string; ok: boolean; detail?: string }[];
   revealed?: boolean;
   streamed?: boolean;
+  /** Automatic repairs made to the generated line: "markup", "secret-retry", "question" (round 6). */
+  fixes?: string[];
 }
 
 export type RunEvent =

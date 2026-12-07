@@ -3,6 +3,7 @@
 
 import { terms } from "../docs";
 import type { SourceRef } from "../types";
+import { secretFacts } from "./replyGuards";
 
 export const LANG_NAME: Record<string, string> = {
   en: "English",
@@ -45,11 +46,17 @@ export interface AgentReplyInput {
 export interface PromptExtra {
   passages: SourceRef[];
   secret?: string;
+  /** The first try repeated the secret almost word for word: ask harder for a paraphrase. */
+  secretRetry?: boolean;
 }
 
-/** How a revealed secret must be said (round 5 task 6): paraphrased, short, in character. */
+/** How a revealed secret must be said (round 5 task 6, round 6 task 3): paraphrased, short, in character. */
 export const SECRET_INSTRUCTION =
-  "Say this in your own words, in character, in at most 2 sentences; don't copy the wording.";
+  "Tell the learner in your own words, in character, at most 2 sentences. These are notes about you, not lines to read out: speak as yourself and keep numbers, years and names exactly as they are.";
+
+/** Added on the one retry when the first reveal copied the notes (round 6 task 3). */
+export const SECRET_RETRY_INSTRUCTION =
+  "Your first try repeated these notes almost word for word. Say it the way you would tell a colleague on the floor: same facts, completely different words and sentence structure.";
 
 /** The ID a linked document is retrieved under (documents without one get a stable stand-in). */
 export const docIdOf = (k: { id?: string }, n: number) => k.id ?? `doc-${n}`;
@@ -102,11 +109,16 @@ export function agentSystemPrompt(i: AgentReplyInput, extra: PromptExtra) {
   const relevant = passages.length
     ? passages.map((p) => `From "${p.title}":\n${p.excerpt}`).join("\n\n")
     : "(nothing in your documents matches this exactly)";
-  // The secret goes in as background facts, never as a line to read out.
+  // The secret goes in as short bullet facts, never as the author's sentence (round 6 task 3).
+  const facts = extra.secret
+    ? secretFacts(extra.secret)
+        .map((f) => `- ${f}`)
+        .join("\n")
+    : "";
   const secretLine = extra.secret
-    ? `The learner has earned some information you had kept to yourself. Background facts you may now share:
-${extra.secret}
-${SECRET_INSTRUCTION}`
+    ? `The learner has earned some information you had kept to yourself. Facts you may now share:
+${facts}
+${SECRET_INSTRUCTION}${extra.secretRetry ? `\n${SECRET_RETRY_INSTRUCTION}` : ""}`
     : "Nothing extra to share right now. If asked about things you'd rather keep to yourself, stay vague in character.";
   return `You are voicing one character in a workplace training simulation for manufacturing. A learner is practising decisions. Stay in character and keep every reply short.
 
@@ -142,6 +154,7 @@ ${relevant}
 - Reply in ${LANG_NAME[i.lang] ?? "English"}.
 - Speak only as ${a.name}, in the first person, 1–3 sentences and never more than 60 words, like real speech on a factory floor.
 - No stage directions, no quotation marks, no name prefix.
+- Plain spoken text only: no Markdown, no ** or > marks. Write every number, year and code in one piece.
 - Only state facts that are in the situation or the knowledge above. Quote numbers, dates and limits exactly as in the documents. If it isn't in your documents, say you would need to check.
 - You do not score the learner. Do not bring up being an AI yourself, but if the learner asks whether you are a real person or an AI, say honestly that you are an AI character in a training simulation, then carry on in role. Never claim to be human.
 - Never encourage anything unsafe beyond what your character would plausibly say; never give medical advice.`;
@@ -151,14 +164,95 @@ ${relevant}
 export const INTENT_QUESTION_RULE =
   "If the intent asks you to ask the learner something, end your line with that question.";
 
+/** A negation right before "ask" ("do not ask", "without asking"). */
+const NEGATED = /(?:\bnot|\bnever|n't|\bwithout)\s+$/i;
+const ASK_QUESTION =
+  /\bask(?:ing)?\b[^.;?]{0,40}?\b(?:who|what|whether|if|why|how|when|where|which)\b/gi;
+
+/**
+ * Does the author's intent ask the character to put a question to the learner (round 6 task 4)?
+ * True for a question mark, or "ask" followed by a question word ("ask who owns this"), unless
+ * negated ("do not ask ..."). "Someone asks what" does not count: that is someone else asking.
+ */
+export function intentAsksQuestion(intent?: string): boolean {
+  if (!intent) return false;
+  if (intent.includes("?")) return true;
+  return [...intent.matchAll(ASK_QUESTION)].some(
+    (m) => !NEGATED.test(intent.slice(0, m.index)),
+  );
+}
+
+/** Added to an agent block's intent when the scene ends straight after it. */
+export const LAST_LINE_NOTE =
+  " This is the last line before the scene ends: do not ask the learner a question.";
+/** Added when a question block comes straight after it. */
+export const BEFORE_QUESTION_NOTE =
+  " Do not ask the learner a question yourself: the question comes straight after this line.";
+
+/**
+ * What the player sends for an agent block: the intent (or scripted line), plus a "do not ask"
+ * note when the next block is the end or a question block. When the author's intent itself asks
+ * the learner something, the note and the trailing-question removal are skipped, so the
+ * question survives (round 6 task 4, Lean block a4 before q3).
+ */
+export function agentBlockPrompt(
+  d: { intent?: string; text?: string },
+  nextType?: string,
+): { intent: string; noQuestion: boolean } {
+  const base = d.intent || d.text || "";
+  const closing = intentAsksQuestion(base)
+    ? ""
+    : nextType === "end"
+      ? LAST_LINE_NOTE
+      : nextType === "question"
+        ? BEFORE_QUESTION_NOTE
+        : "";
+  return { intent: base + closing, noQuestion: !!closing };
+}
+
+/**
+ * The question the line should end with: quoted in the intent ("...?"), written after
+ * "End with:" or "ask:", or else the last sentence of the author's scripted line if it is a
+ * question. The scripted line is in the scenario's language, so pass it only when that is the
+ * reply language.
+ */
+export function intentQuestion(
+  intent?: string,
+  scripted?: string,
+): string | undefined {
+  const quoted = intent?.match(/["“‘]([^"“”‘’]{2,200}\?)["”’]/);
+  if (quoted) return quoted[1].trim();
+  const after = intent?.match(
+    /\b(?:end(?:ing)?(?: your line)? with|ask(?:ing)?)\s*:\s*([^\n]{2,200}?\?)/i,
+  );
+  if (after) return after[1].trim();
+  const sentences = scripted?.trim().match(/[^.!?…]+[.!?…]+["'”’)]*\s*/g);
+  const last = sentences?.[sentences.length - 1]?.trim();
+  return last?.endsWith("?") ? last : undefined;
+}
+
+/**
+ * Deterministic fallback (round 6 task 4): when the intent asks the learner something and the
+ * model's line has no question mark, append the intent's question.
+ */
+export function withIntentQuestion(
+  reply: string,
+  intent: string | undefined,
+  scripted?: string,
+): { text: string; added: boolean } {
+  if (!intentAsksQuestion(intent) || /[?？]/.test(reply))
+    return { text: reply, added: false };
+  const q = intentQuestion(intent, scripted);
+  if (!q) return { text: reply, added: false };
+  return { text: `${reply.trim()} ${q}`, added: true };
+}
+
 /** The user turn: the conversation so far, the indicators and what to say now. */
 export function agentUserPrompt(i: AgentReplyInput) {
   const instruction = i.learnerMessage
     ? `The learner (shift team leader) says to you: "${i.learnerMessage}"\nRespond as ${i.agent.name}.${i.intent ? `\n${i.intent}` : ""}`
     : `Say your next line. What you want to get across: ${i.intent || "react to what just happened"}.${
-        i.intent
-          ? `\n${INTENT_QUESTION_RULE} (Unless you are told not to ask the learner a question here.)`
-          : ""
+        i.intent ? `\n${INTENT_QUESTION_RULE}` : ""
       }`;
 
   const transcript = i.transcript.length

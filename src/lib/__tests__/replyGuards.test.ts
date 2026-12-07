@@ -1,0 +1,117 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  cleanReplyMarkup,
+  guardSecretOverlap,
+  OVERLAP_LIMIT,
+  secretFacts,
+  secretOverlap,
+} from "../ai/replyGuards";
+import { DEMO_PACKS } from "../demoPacks";
+
+const hiddenOf = (agentId: string) =>
+  DEMO_PACKS.flatMap((p) => p.scenario.cast).find((c) => c.agentId === agentId)!
+    .hidden!;
+const TAPIO = hiddenOf("ag-tapio");
+const PETTERI = hiddenOf("ag-petteri");
+
+describe("secrets go to the model as facts (round 6 task 3)", () => {
+  it("splits the hidden text into short facts without quote marks", () => {
+    expect(secretFacts(TAPIO)).toEqual([
+      "There are two quick-change zero-point clamping plates in the tool store, bought in 2019 for cell 2 and never installed",
+      "They would cut fixture mounting and alignment from 15 minutes to about 3",
+    ]);
+    const raimo = secretFacts(hiddenOf("ag-raimo"));
+    expect(raimo.join(" ")).toContain("because he listens to the machine to");
+    expect(raimo.join(" ")).not.toMatch(/'/);
+    expect(secretFacts(hiddenOf("ag-tiina"))[2]).toMatch(
+      /^She strongly recommends acting on the planer first/,
+    );
+    expect(secretFacts("He hasn't told anyone; it hurts.")).toEqual([
+      "He hasn't told anyone",
+      "It hurts",
+    ]);
+  });
+});
+
+describe("overlap guard on revealed secrets (round 6 task 3)", () => {
+  const verbatim =
+    "I timed my own changeovers last spring and wrote down that almost a third of the time is searching for tools and waiting for the forklift.";
+  const paraphrase =
+    "Honestly, I clocked myself last spring: about a third of every changeover goes on hunting for tools and standing around for the forklift.";
+
+  it("measures copied 3-word runs, not shared single words", () => {
+    expect(secretOverlap(verbatim, PETTERI)).toBeGreaterThan(OVERLAP_LIMIT);
+    expect(secretOverlap(paraphrase, PETTERI)).toBeLessThanOrEqual(
+      OVERLAP_LIMIT,
+    );
+    expect(secretOverlap("Ok.", PETTERI)).toBe(0);
+  });
+
+  it("regenerates exactly once when the first try is near word for word", async () => {
+    // Mocked model: copies the secret first, paraphrases when told to.
+    const generate = vi.fn(async (retry: boolean) =>
+      retry ? paraphrase : verbatim,
+    );
+    const r = await guardSecretOverlap(PETTERI, generate);
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(generate.mock.calls.map((c) => c[0])).toEqual([false, true]);
+    expect(r).toMatchObject({ text: paraphrase, retried: true });
+  });
+
+  it("never retries more than once, even when the retry copies too", async () => {
+    const generate = vi.fn(async () => verbatim);
+    const r = await guardSecretOverlap(PETTERI, generate);
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(r.retried).toBe(true);
+  });
+
+  it("keeps a good paraphrase and lines without a secret as they are", async () => {
+    const good = vi.fn(async () => paraphrase);
+    expect(await guardSecretOverlap(PETTERI, good)).toMatchObject({
+      text: paraphrase,
+      retried: false,
+    });
+    expect(good).toHaveBeenCalledTimes(1);
+    const noSecret = vi.fn(async () => verbatim);
+    expect((await guardSecretOverlap(undefined, noSecret)).retried).toBe(false);
+    expect(noSecret).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("stray markup in AI replies (round 6 task 2)", () => {
+  it("repairs the stored Tapio reply", () => {
+    const r = cleanReplyMarkup(
+      "There are two zero-point plates, bought back in 2>**0**19 for cell 2.",
+    );
+    expect(r.text).toBe(
+      "There are two zero-point plates, bought back in 2019 for cell 2.",
+    );
+    expect(r.fixed).toBe(true);
+    expect(r.text).not.toMatch(/\d>\*\*/);
+  });
+
+  it("removes a bare > or ** inside a word", () => {
+    expect(cleanReplyMarkup("The fix>ture takes 1**5** minutes.").text).toBe(
+      "The fixture takes 15 minutes.",
+    );
+    expect(cleanReplyMarkup("> We bought them in 2019.").text).toBe(
+      "We bought them in 2019.",
+    );
+  });
+
+  it("keeps normal bold, comparisons and clean replies as they are", () => {
+    for (const s of [
+      "The **air gauge** must be checked daily.",
+      "Pressure > 5 bar means we stop.",
+      "Plain line, nothing to fix.",
+    ]) {
+      expect(cleanReplyMarkup(s)).toEqual({ text: s, fixed: false });
+    }
+  });
+
+  it("drops an unpaired ** left behind", () => {
+    expect(cleanReplyMarkup("Bought in 2**019** for cell 2.").text).toBe(
+      "Bought in 2019 for cell 2.",
+    );
+  });
+});

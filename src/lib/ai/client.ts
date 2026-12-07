@@ -23,6 +23,9 @@ import { autoLayout, openAnswers } from "../engine";
 import { doubleMarked } from "../calibration";
 import type { AgentReplyInput, AssessResult, CoBuilderDraft } from "./server";
 import { noteAiCall, setAiConfigured } from "./health";
+import { withIntentQuestion } from "./agentPrompt";
+
+export { agentBlockPrompt } from "./agentPrompt";
 
 export type AiMode = "live" | "offline";
 
@@ -222,13 +225,33 @@ export async function getAgentLine(args: {
       json = (await res.json()) as Done;
     }
     noteAiCall(true);
+    let text = args.noQuestion ? dropTrailingQuestions(json.text) : json.text;
+    let trace = json.trace;
+    // The intent asked the learner something but the line has no question: add it (round 6
+    // task 4). The scripted line is used only when it is in the reply language.
+    if (
+      !args.noQuestion &&
+      !args.learnerMessage &&
+      trace?.safety !== "blocked"
+    ) {
+      const asked = withIntentQuestion(
+        text,
+        args.intent,
+        (scenario.lang ?? "en") === args.lang ? args.fallback : undefined,
+      );
+      if (asked.added) {
+        text = asked.text;
+        if (trace)
+          trace = { ...trace, fixes: [...(trace.fixes ?? []), "question"] };
+      }
+    }
     return {
-      text: args.noQuestion ? dropTrailingQuestions(json.text) : json.text,
+      text,
       ai: true,
       // A secret comes from no document, so a reveal never carries source chips (round 5 task 7).
       sources: json.revealed ? [] : (json.sources ?? []),
       revealed: !!json.revealed,
-      trace: json.trace,
+      trace,
     };
   } catch {
     return fail();
