@@ -17,12 +17,15 @@ import {
   ArrowRight,
   Bot,
   CheckCircle2,
+  ChevronDown,
   CircleHelp,
   GitBranch,
   Lightbulb,
   Lock,
   Mic,
   MicOff,
+  PanelRightClose,
+  PanelRightOpen,
   PenLine,
   RotateCcw,
   Send,
@@ -132,6 +135,7 @@ import { eventLine, eventMessage } from "@/lib/storyEvents";
 import { levelSupportLines } from "@/lib/levelText";
 import { playFeedback } from "@/lib/decisionFeedback";
 import { optionOrders, orderedOptions, shuffleOn } from "@/lib/optionOrder";
+import { TEXT_SIZES, useTextSize } from "@/lib/textSize";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
@@ -244,6 +248,15 @@ function Room({ scenario }: { scenario: Scenario }) {
   const continueRef = useRef<(() => void) | null>(null);
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  // One scroll area: the story feed. Follow new messages unless the learner scrolled up.
+  const feedRef = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  const [unseen, setUnseen] = useState(false);
+  /** "Type my own answer" opened on the decision card. */
+  const [ownOpen, setOwnOpen] = useState(false);
+  /** Plant status + In the room; folded to a KPI strip by default below 1440 px. */
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [textStep, setTextStep] = useTextSize(session.email);
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
   const speech = useSpeechInput(lang, (txt) =>
@@ -255,8 +268,35 @@ function Room({ scenario }: { scenario: Scenario }) {
     return () => stopSpeaking();
   }, []);
   useEffect(() => {
+    setPanelOpen(window.innerWidth >= 1440);
+  }, []);
+  const followKey = `${run?.events.length}|${typing}|${!!stream}|${run?.currentBlockId}|${busy}|${canContinue}`;
+  useEffect(() => {
+    if (atBottom.current)
+      endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    else setUnseen(true);
+  }, [followKey]);
+  useEffect(() => setOwnOpen(false), [run?.currentBlockId]);
+  // Only the learner's own scrolling stops the feed from following (not our smooth auto-scroll).
+  const onFeedScroll = () => {
+    const el = feedRef.current;
+    if (!el) return;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) {
+      atBottom.current = true;
+      setUnseen(false);
+    }
+  };
+  const learnerScrolled = () => {
+    requestAnimationFrame(() => {
+      const el = feedRef.current;
+      if (el) atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    });
+  };
+  const toLatest = () => {
+    atBottom.current = true;
+    setUnseen(false);
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [run?.events.length, typing]);
+  };
   useEffect(() => {
     if (!delta) return;
     const tm = setTimeout(() => setDelta(null), 3500);
@@ -1667,6 +1707,30 @@ function Room({ scenario }: { scenario: Scenario }) {
             <CircleHelp size={16} />{" "}
             <span className="hidden sm:inline">{t("Help")}</span>
           </button>
+          <div
+            role="group"
+            aria-label={t("Text size")}
+            className="flex h-8 items-center rounded-lg border border-line"
+          >
+            <button
+              onClick={() => setTextStep(textStep - 1)}
+              disabled={textStep === 0}
+              aria-label={t("Smaller text")}
+              title={t("Smaller text")}
+              className="h-full rounded-l-lg px-2 text-[12px] font-semibold text-ink-2 hover:bg-subtle disabled:opacity-40"
+            >
+              A−
+            </button>
+            <button
+              onClick={() => setTextStep(textStep + 1)}
+              disabled={textStep === TEXT_SIZES.length - 1}
+              aria-label={t("Larger text")}
+              title={t("Larger text")}
+              className="h-full rounded-r-lg border-l border-line px-2 text-[15px] font-semibold text-ink-2 hover:bg-subtle disabled:opacity-40"
+            >
+              A+
+            </button>
+          </div>
           {!done && (
             <CaseDocsButton
               docs={docs}
@@ -1674,21 +1738,37 @@ function Room({ scenario }: { scenario: Scenario }) {
               onOpen={openDocument}
             />
           )}
-          <span className="hidden shrink-0 text-[12px] text-muted sm:inline">
+          <span className="hidden shrink-0 text-[12px] text-muted xl:inline">
             {t.n(
               run.events.filter((e) => e.kind === "decision").length,
               "{n} decision made",
               "{n} decisions made",
             )}
           </span>
+          {panelOpen && (
+            <button
+              onClick={() => setPanelOpen(false)}
+              aria-label={t("Hide plant status")}
+              title={t("Hide plant status")}
+              className="hidden h-8 w-8 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle lg:flex"
+            >
+              <PanelRightClose size={17} />
+            </button>
+          )}
         </div>
 
-        {/* Phones and tablets: the KPI side panel is hidden, so show a compact strip. */}
-        <div className="grid shrink-0 grid-cols-4 gap-3 border-b border-line bg-surface px-3 py-2 lg:hidden">
+        {/* Phones, tablets and a folded side panel: a slim KPI strip at the top. */}
+        <div
+          className={cn(
+            "flex shrink-0 items-center gap-3 border-b border-line bg-surface px-3 py-2",
+            panelOpen && "lg:hidden",
+          )}
+        >
+        <div className="mx-auto grid w-full max-w-3xl flex-1 grid-cols-4 gap-3">
           {KPI_KEYS.map((k) => (
             <div key={k} className="min-w-0">
               <div className="flex items-baseline justify-between gap-1 text-[11px]">
-                <span className="truncate text-muted">{t(k)}</span>
+                <span className="truncate text-ink-2">{t(k)}</span>
                 <span className="font-mono font-semibold">
                   {run.kpis[k]}
                   {delta?.[k] ? (
@@ -1708,11 +1788,27 @@ function Room({ scenario }: { scenario: Scenario }) {
             </div>
           ))}
         </div>
+          <button
+            onClick={() => setPanelOpen(true)}
+            aria-label={t("Show plant status")}
+            title={t("Show plant status")}
+            className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle lg:flex"
+          >
+            <PanelRightOpen size={17} />
+          </button>
+        </div>
         <div
-          className="relative flex-1 overflow-y-auto"
+          ref={feedRef}
+          onScroll={onFeedScroll}
+          onWheel={learnerScrolled}
+          onTouchMove={learnerScrolled}
+          onKeyDown={learnerScrolled}
+          className="relative min-h-0 flex-1 overflow-y-auto"
           tabIndex={0}
           role="region"
           aria-label={t("Scene")}
+          data-feed
+          style={{ fontSize: TEXT_SIZES[textStep] }}
         >
           {voice && speaking && agentOf(speaking.agentId) && (
             <div className="pointer-events-none sticky top-3 z-20 mx-auto max-w-2xl px-4 sm:px-6 2xl:max-w-3xl">
@@ -1723,7 +1819,7 @@ function Room({ scenario }: { scenario: Scenario }) {
               />
             </div>
           )}
-          <div className="mx-auto max-w-2xl space-y-4 px-4 py-5 sm:px-6 sm:py-8 2xl:max-w-3xl">
+          <div className="mx-auto max-w-[calc(min(72ch,680px)+3rem)] space-y-5 px-4 py-5 sm:px-6 sm:py-8">
             {run.events.map((e, i) => (
               <EventView
                 key={i}
@@ -1749,10 +1845,13 @@ function Room({ scenario }: { scenario: Scenario }) {
               <div className="flex items-start gap-3" aria-live="polite">
                 <Avatar agent={agentOf(stream.agentId)} size={40} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[12.5px] font-semibold">
+                  <div className="text-[0.8125em] font-semibold text-ink">
                     {agentOf(stream.agentId)?.name}
                   </div>
-                  <div className="mt-1 inline-block rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-2.5 text-[14.5px] leading-relaxed">
+                  <div
+                    className="mt-1 inline-block rounded-2xl rounded-tl-md border border-l-4 border-line bg-surface px-4 py-2.5 leading-[1.6] text-ink"
+                    style={{ borderLeftColor: agentOf(stream.agentId)?.color }}
+                  >
                     {stream.text}
                     <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-ai/60" />
                   </div>
@@ -1765,6 +1864,216 @@ function Room({ scenario }: { scenario: Scenario }) {
                 <div className="rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-3 text-muted">
                   <Typing />
                 </div>
+              </div>
+            )}
+            {!done && waiting?.type === "decision" && (
+              <section
+                aria-label={t("Your decision")}
+                className="animate-rise rounded-2xl border border-line-strong/70 bg-surface p-4 shadow-sm sm:p-5"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[0.75em] font-semibold tracking-wide text-brand-strong uppercase">
+                    {t("Your decision")}
+                  </span>
+                  <span className="ml-auto" />
+                  {scenario.hintsAllowed !== false && (
+                    <CoachBar
+                      used={hintsUsed(run, waiting.id)}
+                      max={Math.min(
+                        hintsFor(scenario, waiting, agents, docs, t).length,
+                        hintCap(supportOf(run)),
+                      )}
+                      onHint={() => coach(waiting)}
+                    />
+                  )}
+                </div>
+                {teamTurn(run) && (
+                  <div className="mt-1.5 flex items-center gap-1.5 text-[0.8125em] font-medium text-brand-strong">
+                    <Users size={14} />{" "}
+                    {t("{name} makes this call. Talk it over first.", {
+                      name: teamTurn(run)!,
+                    })}
+                  </div>
+                )}
+                <Markdown
+                  text={
+                    waiting.data.text ||
+                    waiting.data.title ||
+                    t("What do you do?")
+                  }
+                  className="mt-1.5 leading-[1.5] font-semibold text-ink"
+                />
+                <div className="mt-3 space-y-2">
+                  {isHotspot(waiting.data.image, waiting.data.options) ? (
+                    <HotspotPicker
+                      image={waiting.data.image!}
+                      options={waiting.data.options!}
+                      onChoose={(o) => choose(waiting, o)}
+                      disabled={busy}
+                    />
+                  ) : (
+                    orderedOptions(waiting, run).map((o, i) => (
+                      <button
+                        key={o.id}
+                        onClick={() => choose(waiting, o)}
+                        className="group flex w-full items-start gap-3 rounded-xl border border-line bg-surface p-3.5 text-left transition hover:border-brand hover:shadow-sm"
+                      >
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-subtle text-[12px] font-semibold text-ink group-hover:bg-brand group-hover:text-white">
+                          {String.fromCharCode(65 + i)}
+                        </span>
+                        <span className="text-[0.9375em] leading-[1.5] text-ink">
+                          {o.label}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+                {!isHotspot(waiting.data.image, waiting.data.options) &&
+                  (waiting.data.options ?? []).length > 1 && (
+                    <div className="mt-3">
+                      {pendingIntent?.blockId === waiting.id ? (
+                        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-line-strong/70 p-2.5 text-[0.875em]">
+                          <span className="text-ink">
+                            {t("Did you mean: “{label}”?", {
+                              label: pendingIntent.option.label,
+                            })}
+                          </span>
+                          <span className="ml-auto flex gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              onClick={() => confirmIntent(waiting, true)}
+                            >
+                              {t("Yes, do that")}
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => confirmIntent(waiting, false)}
+                            >
+                              {t("No")}
+                            </Button>
+                          </span>
+                        </div>
+                      ) : ownOpen ? (
+                        <div className="rounded-xl border border-dashed border-line-strong/70 p-2.5">
+                          <label
+                            htmlFor="free-text"
+                            className="text-[0.8125em] text-ink-2"
+                          >
+                            {t("Or say in your own words what you would do:")}
+                          </label>
+                          <div className="mt-1 flex gap-2">
+                            <input
+                              id="free-text"
+                              autoFocus
+                              value={freeText}
+                              onChange={(e) => setFreeText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") sayWhatYouDo(waiting);
+                              }}
+                              placeholder={t(
+                                "e.g. stop the line and call the supplier",
+                              )}
+                              className="min-w-0 flex-1 rounded-lg border border-line-strong/70 px-2.5 py-1.5 text-[0.9375em] focus:border-brand focus:outline-none"
+                            />
+                            <Button
+                              size="sm"
+                              disabled={!freeText.trim() || freeBusy}
+                              onClick={() => sayWhatYouDo(waiting)}
+                              aria-label={t("Send my decision")}
+                            >
+                              {freeBusy ? <Typing /> : <ArrowRight size={14} />}
+                            </Button>
+                          </div>
+                          <PiiWarning text={freeText} names={[session.name]} />
+                          {freeMsg && (
+                            <p className="mt-1.5 text-[12px] text-warn">
+                              {freeMsg}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setOwnOpen(true)}
+                          className="inline-flex items-center gap-1.5 text-[0.875em] font-medium text-brand-strong underline-offset-2 hover:underline"
+                        >
+                          <PenLine size={14} /> {t("Type my own answer")}
+                        </button>
+                      )}
+                    </div>
+                  )}
+              </section>
+            )}
+
+            {!done && waiting?.type === "question" && (
+              <section className="animate-rise rounded-2xl border border-line-strong/70 bg-surface p-4 shadow-sm sm:p-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label
+                    htmlFor="answer-box"
+                    className="font-semibold text-ink"
+                  >
+                    {agentOf(waiting.data.agentId)
+                      ? t("Your answer to {name}", {
+                          name: agentOf(waiting.data.agentId)!.name,
+                        })
+                      : t("Your answer")}
+                  </label>
+                  <span className="ml-auto" />
+                  {scenario.hintsAllowed !== false && (
+                    <CoachBar
+                      used={hintsUsed(run, waiting.id)}
+                      max={Math.min(
+                        hintsFor(scenario, waiting, agents, docs, t).length,
+                        hintCap(supportOf(run)),
+                      )}
+                      onHint={() => coach(waiting)}
+                    />
+                  )}
+                </div>
+                <p className="mt-0.5 text-[0.8125em] text-ink-2">
+                  {t(
+                    "Only what you submit here is marked. Your draft is saved as you type.",
+                  )}
+                </p>
+                <textarea
+                  id="answer-box"
+                  value={draft}
+                  onChange={(e) => editDraft(waiting.id, e.target.value)}
+                  rows={3}
+                  placeholder={t("Write your answer in your own words…")}
+                  className="mt-2 w-full resize-y rounded-xl border border-line-strong/70 px-3 py-2.5 text-[1em] leading-[1.6] focus:border-brand focus:outline-none"
+                />
+                <PiiWarning text={draft} names={[session.name]} />
+                <div className="mt-2 flex items-center gap-2">
+                  <Button
+                    variant="primary"
+                    disabled={!draft.trim()}
+                    onClick={() => setConfirmAnswer(true)}
+                  >
+                    <CheckCircle2 size={15} /> {t("Submit answer")}
+                  </Button>
+                  <span className="text-[12px] text-ink-2">
+                    {t.n(wordCount(draft), "{n} word", "{n} words")}
+                  </span>
+                </div>
+              </section>
+            )}
+
+            {!done && !waiting && canContinue && (
+              <div className="flex justify-center py-1">
+                <Button
+                  variant="primary"
+                  onClick={() => continueRef.current?.()}
+                  autoFocus
+                >
+                  {t("continue")} <ArrowRight size={15} />
+                </Button>
+              </div>
+            )}
+
+            {!done && !waiting && !canContinue && !stream && !typing && (
+              <div className="flex items-center justify-center gap-2 py-2 text-[13px] text-ink-2">
+                <Typing /> {t("The scene is playing…")}
               </div>
             )}
             {reflectionDue && (
@@ -1848,237 +2157,39 @@ function Room({ scenario }: { scenario: Scenario }) {
             )}
             <div ref={endRef} />
           </div>
+          {unseen && (
+            <div className="pointer-events-none sticky bottom-3 z-20 flex justify-center">
+              <button
+                onClick={toLatest}
+                className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-brand px-3.5 py-1.5 text-[13px] font-medium text-white shadow-lg"
+              >
+                {t("New message")} <ChevronDown size={15} />
+              </button>
+            </div>
+          )}
         </div>
 
-        {!done && (
-          <div className="border-t border-line bg-surface">
-            <div className="mx-auto max-h-[46dvh] max-w-2xl overflow-y-auto px-3 py-3 sm:px-6 sm:py-4 lg:max-h-none">
-              {(waiting?.type === "decision" || waiting?.type === "question") &&
-                scenario.hintsAllowed !== false && (
-                  <CoachBar
-                    used={hintsUsed(run, waiting.id)}
-                    max={Math.min(
-                      hintsFor(scenario, waiting, agents, docs, t).length,
-                      hintCap(supportOf(run)),
-                    )}
-                    onHint={() => coach(waiting)}
-                  />
-                )}
-              {waiting?.type === "decision" && (
-                <div className="animate-rise space-y-2.5">
-                  {teamTurn(run) && (
-                    <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-brand">
-                      <Users size={14} />{" "}
-                      {t("{name} makes this call. Talk it over first.", {
-                        name: teamTurn(run)!,
-                      })}
-                    </div>
-                  )}
-                  <Markdown
-                    text={
-                      waiting.data.text ||
-                      waiting.data.title ||
-                      t("What do you do?")
-                    }
-                    className="text-[13px] font-semibold text-ink-2"
-                  />
-                  {isHotspot(waiting.data.image, waiting.data.options) ? (
-                    <HotspotPicker
-                      image={waiting.data.image!}
-                      options={waiting.data.options!}
-                      onChoose={(o) => choose(waiting, o)}
-                      disabled={busy}
-                    />
-                  ) : (
-                    orderedOptions(waiting, run).map((o, i) => (
-                      <button
-                        key={o.id}
-                        onClick={() => choose(waiting, o)}
-                        className="group flex w-full items-start gap-3 rounded-xl border border-line bg-surface p-3.5 text-left transition hover:border-brand hover:shadow-sm"
-                      >
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-subtle text-[12px] font-semibold group-hover:bg-brand group-hover:text-white">
-                          {String.fromCharCode(65 + i)}
-                        </span>
-                        <span className="text-[14px] leading-snug">
-                          {o.label}
-                        </span>
-                      </button>
-                    ))
-                  )}
-                  {!isHotspot(waiting.data.image, waiting.data.options) &&
-                    (waiting.data.options ?? []).length > 1 && (
-                      <div className="rounded-xl border border-dashed border-line-strong/70 p-2.5">
-                        {pendingIntent?.blockId === waiting.id ? (
-                          <div className="flex flex-wrap items-center gap-2 text-[13px]">
-                            <span className="text-ink-2">
-                              {t("Did you mean: “{label}”?", {
-                                label: pendingIntent.option.label,
-                              })}
-                            </span>
-                            <span className="ml-auto flex gap-1.5">
-                              <Button
-                                size="sm"
-                                variant="primary"
-                                onClick={() => confirmIntent(waiting, true)}
-                              >
-                                {t("Yes, do that")}
-                              </Button>
-                              <Button
-                                size="sm"
-                                onClick={() => confirmIntent(waiting, false)}
-                              >
-                                {t("No")}
-                              </Button>
-                            </span>
-                          </div>
-                        ) : (
-                          <>
-                            <label
-                              htmlFor="free-text"
-                              className="text-[12px] text-muted"
-                            >
-                              {t("Or say in your own words what you would do:")}
-                            </label>
-                            <div className="mt-1 flex gap-2">
-                              <input
-                                id="free-text"
-                                value={freeText}
-                                onChange={(e) => setFreeText(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") sayWhatYouDo(waiting);
-                                }}
-                                placeholder={t(
-                                  "e.g. stop the line and call the supplier",
-                                )}
-                                className="min-w-0 flex-1 rounded-lg border border-line-strong/70 px-2.5 py-1.5 text-[13.5px] focus:border-brand focus:outline-none"
-                              />
-                              <Button
-                                size="sm"
-                                disabled={!freeText.trim() || freeBusy}
-                                onClick={() => sayWhatYouDo(waiting)}
-                                aria-label={t("Send my decision")}
-                              >
-                                {freeBusy ? (
-                                  <Typing />
-                                ) : (
-                                  <ArrowRight size={14} />
-                                )}
-                              </Button>
-                            </div>
-                            <PiiWarning
-                              text={freeText}
-                              names={[session.name]}
-                            />
-                            {freeMsg && (
-                              <p className="mt-1.5 text-[12px] text-warn">
-                                {freeMsg}
-                              </p>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    )}
-                </div>
-              )}
-
-              {waiting?.type === "question" && (
-                <div className="animate-rise space-y-3">
-                  <div>
-                    <label
-                      htmlFor="answer-box"
-                      className="text-[13px] font-semibold text-ink-2"
-                    >
-                      {agentOf(waiting.data.agentId)
-                        ? t("Your answer to {name}", {
-                            name: agentOf(waiting.data.agentId)!.name,
-                          })
-                        : t("Your answer")}
-                    </label>
-                    <p className="text-[12px] text-muted">
-                      {t(
-                        "Only what you submit here is marked. Your draft is saved as you type.",
-                      )}
-                    </p>
-                    <textarea
-                      id="answer-box"
-                      value={draft}
-                      onChange={(e) => editDraft(waiting.id, e.target.value)}
-                      rows={3}
-                      placeholder={t("Write your answer in your own words…")}
-                      className="mt-1.5 w-full resize-y rounded-xl border border-line-strong/70 px-3 py-2.5 text-[14px] focus:border-brand focus:outline-none"
-                    />
-                    <PiiWarning text={draft} names={[session.name]} />
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <Button
-                        variant="primary"
-                        disabled={!draft.trim()}
-                        onClick={() => setConfirmAnswer(true)}
-                      >
-                        <CheckCircle2 size={15} /> {t("Submit answer")}
-                      </Button>
-                      <span className="text-[12px] text-muted">
-                        {t.n(wordCount(draft), "{n} word", "{n} words")}
-                      </span>
-                    </div>
-                  </div>
-                  <ChatBox
-                    label={t("Need more information first? Ask someone:")}
-                    cast={scenario.cast.map((c) => ({
-                      id: c.agentId,
-                      name: agentOf(c.agentId)?.name ?? c.agentId,
-                    }))}
-                    talkTo={talkTo}
-                    setTalkTo={setTalkTo}
-                    input={input}
-                    setInput={setInput}
-                    onSend={ask}
-                    speech={speech}
-                    placeholder={t("typeMessage")}
-                    names={[session.name]}
-                  />
-                </div>
-              )}
-
-              {waiting?.type === "decision" && (
-                <div className="mt-4 border-t border-line pt-3">
-                  <ChatBox
-                    label={t("Before you decide, ask someone:")}
-                    cast={scenario.cast.map((c) => ({
-                      id: c.agentId,
-                      name: agentOf(c.agentId)?.name ?? c.agentId,
-                    }))}
-                    talkTo={talkTo}
-                    setTalkTo={setTalkTo}
-                    input={input}
-                    setInput={setInput}
-                    onSend={ask}
-                    speech={speech}
-                    placeholder={t("typeMessage")}
-                    names={[session.name]}
-                  />
-                </div>
-              )}
-
-              {!waiting && canContinue && (
-                <div className="flex justify-center py-1">
-                  <Button
-                    variant="primary"
-                    onClick={() => continueRef.current?.()}
-                    autoFocus
-                  >
-                    {t("continue")} <ArrowRight size={15} />
-                  </Button>
-                </div>
-              )}
-
-              {!waiting && !canContinue && (
-                <div className="flex items-center justify-center gap-2 py-2 text-[13px] text-muted">
-                  <Typing /> {t("The scene is playing…")}
-                </div>
-              )}
+        {!done &&
+          (waiting?.type === "decision" || waiting?.type === "question") && (
+            <div className="shrink-0 border-t border-line bg-surface">
+              <div className="mx-auto max-w-[calc(min(72ch,680px)+3rem)] px-3 py-3 sm:px-6">
+                <ChatBox
+                  cast={scenario.cast.map((c) => ({
+                    id: c.agentId,
+                    name: agentOf(c.agentId)?.name ?? c.agentId,
+                  }))}
+                  talkTo={talkTo}
+                  setTalkTo={setTalkTo}
+                  input={input}
+                  setInput={setInput}
+                  onSend={ask}
+                  speech={speech}
+                  placeholder={t("typeMessage")}
+                  names={[session.name]}
+                />
+              </div>
             </div>
-          </div>
-        )}
+          )}
       </div>
 
       <DocViewer doc={openDoc} onClose={() => setOpenDoc(null)} />
@@ -2109,7 +2220,12 @@ function Room({ scenario }: { scenario: Scenario }) {
         </blockquote>
       </Modal>
 
-      <aside className="hidden w-[300px] shrink-0 flex-col gap-6 overflow-y-auto border-l border-line bg-surface p-5 lg:flex">
+      <aside
+        className={cn(
+          "hidden w-[300px] shrink-0 flex-col gap-6 overflow-y-auto border-l border-line bg-surface p-5",
+          panelOpen && "lg:flex",
+        )}
+      >
         <section>
           <h3 className="text-[12px] font-semibold uppercase tracking-wide text-muted">
             {t("Plant status")}
@@ -2218,7 +2334,6 @@ function Room({ scenario }: { scenario: Scenario }) {
 }
 
 function ChatBox({
-  label,
   cast,
   talkTo,
   setTalkTo,
@@ -2229,7 +2344,6 @@ function ChatBox({
   placeholder,
   names,
 }: {
-  label: string;
   cast: { id: string; name: string }[];
   talkTo: string;
   setTalkTo: (id: string) => void;
@@ -2241,25 +2355,39 @@ function ChatBox({
   names: string[];
 }) {
   const t = useT();
+  const box = useRef<HTMLTextAreaElement>(null);
+  // One row; grows only while the learner types a longer message.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "";
+    el.style.overflowY = "hidden";
+    if (!input) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+    if (el.scrollHeight > 160) el.style.overflowY = "auto";
+  }, [input]);
   return (
     <div>
-      <div className="mb-2 flex items-center gap-2 text-[12px] text-muted">
-        <label htmlFor="talk-to">{label}</label>
-        <select
-          id="talk-to"
-          value={talkTo}
-          onChange={(e) => setTalkTo(e.target.value)}
-          className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-[12px] text-ink"
-        >
-          {cast.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </div>
       <div className="flex items-end gap-2">
+        <label className="flex h-11 shrink-0 items-center gap-1 rounded-xl border border-line bg-surface pl-2.5 text-[13px] text-ink-2">
+          <span aria-hidden>{t("To:")}</span>
+          <select
+            id="talk-to"
+            aria-label={t("Talk to")}
+            value={talkTo}
+            onChange={(e) => setTalkTo(e.target.value)}
+            className="h-full max-w-[9rem] rounded-r-xl bg-transparent pr-1.5 font-medium text-ink focus:outline-none"
+          >
+            {cast.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <textarea
+          ref={box}
           aria-label={t("Message to {name}", {
             name: cast.find((c) => c.id === talkTo)?.name ?? t("character"),
           })}
@@ -2273,14 +2401,14 @@ function ChatBox({
           }}
           rows={1}
           placeholder={speech.listening ? t("Listening…") : placeholder}
-          className="flex-1 resize-none rounded-xl border border-line-strong/70 px-3 py-2.5 text-[14px] focus:border-brand focus:outline-none"
+          className="block h-11 min-w-0 flex-1 resize-none overflow-hidden rounded-xl border border-line-strong/70 px-3 py-2.5 text-[15px] leading-[1.4] focus:border-brand focus:outline-none"
         />
         {speech.supported && (
           <button
             onClick={speech.listening ? speech.stop : speech.start}
             aria-label={speech.listening ? t("Stop listening") : t("Speak")}
             className={cn(
-              "flex h-11 w-11 items-center justify-center rounded-xl border",
+              "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border",
               speech.listening
                 ? "border-danger bg-danger-soft text-danger"
                 : "border-line text-ink-2 hover:bg-subtle",
@@ -2291,7 +2419,7 @@ function ChatBox({
         )}
         <Button
           variant="primary"
-          className="h-11"
+          className="h-11 shrink-0"
           disabled={!input.trim()}
           onClick={onSend}
           aria-label={t("Send message")}
@@ -2334,7 +2462,7 @@ function CoachBar({
   const t = useT();
   if (!max) return null;
   return (
-    <div className="mb-2.5 flex items-center justify-end gap-2 text-[12px] text-muted">
+    <div className="flex items-center justify-end gap-2 text-[12px] text-ink-2">
       {used > 0 && (
         <span>{t("Hints used: {n} of {max}", { n: used, max })}</span>
       )}
@@ -2382,10 +2510,10 @@ function EventView({
           <div className="text-[11.5px] font-semibold tracking-wide text-ai uppercase">
             {advisor ?? t("AI Advisor")}
           </div>
-          <div className="mt-0.5 text-[14px] text-ink-2">
+          <div className="mt-0.5 leading-[1.6] text-ink">
             {t("My recommendation: “{label}”", { label: e.label })}
           </div>
-          <div className="mt-0.5 text-[11.5px] text-muted">
+          <div className="mt-0.5 text-[0.75em] text-ink-2">
             {t("The Advisor is an AI system in the story. It can be wrong.")}
           </div>
         </div>
@@ -2405,8 +2533,8 @@ function EventView({
     if (!e.confirmed) return null;
     return (
       <div className="animate-rise flex flex-col items-end">
-        <div className="text-[12px] text-muted">{t("You said")}</div>
-        <div className="mt-1 max-w-[85%] rounded-2xl rounded-tr-md border border-brand/40 bg-brand-soft px-4 py-2 text-[14px] text-ink italic">
+        <div className="text-[0.8125em] text-ink-2">{t("You said")}</div>
+        <div className="mt-1 max-w-[85%] rounded-2xl rounded-tr-md border border-brand/40 bg-brand-soft px-4 py-2 leading-[1.6] text-ink italic">
           “{e.text}”
         </div>
       </div>
@@ -2420,9 +2548,7 @@ function EventView({
           <div className="text-[11.5px] font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300">
             {t("Coach · hint {n}", { n: e.level })}
           </div>
-          <div className="mt-0.5 text-[14px] leading-relaxed text-ink-2">
-            {e.text}
-          </div>
+          <div className="mt-0.5 leading-[1.6] text-ink">{e.text}</div>
         </div>
       </div>
     );
@@ -2431,17 +2557,14 @@ function EventView({
       <div className="animate-rise overflow-hidden rounded-2xl border border-line bg-surface">
         <div className="flex items-center gap-2 border-b border-line bg-subtle/60 px-4 py-2">
           <Zap size={14} className="text-warn" />
-          <span className="text-[13px] font-semibold">{e.title}</span>
+          <span className="text-[0.875em] font-semibold text-ink">{e.title}</span>
         </div>
         {(e.text ||
           e.audio ||
           (e.effects && KPI_KEYS.some((k) => e.effects?.[k]))) && (
           <div className="px-4 py-3">
             {e.text && (
-              <Markdown
-                text={e.text}
-                className="text-[14px] leading-relaxed text-ink-2"
-              />
+              <Markdown text={e.text} className="leading-[1.6] text-ink" />
             )}
             {e.audio && <AudioClip src={e.audio} caption={e.caption} t={t} />}
             {e.effects && (
@@ -2493,14 +2616,11 @@ function EventView({
           <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-brand">
             {t("Scene")}
           </div>
-          <div className="mt-0.5 text-[17px] font-semibold tracking-tight">
+          <div className="mt-0.5 text-[1.125em] font-semibold tracking-tight text-ink">
             {e.scene}
           </div>
           {e.text && (
-            <Markdown
-              text={e.text}
-              className="mt-1 text-[14px] leading-relaxed text-ink-2"
-            />
+            <Markdown text={e.text} className="mt-1 leading-[1.6] text-ink" />
           )}
           {e.audio && <AudioClip src={e.audio} caption={e.caption} t={t} />}
           {e.video && <VideoEmbed url={e.video} className="mt-3" />}
@@ -2509,7 +2629,7 @@ function EventView({
     );
   if (e.kind === "narration")
     return (
-      <div className="animate-rise rounded-2xl border border-dashed border-line-strong bg-surface/60 px-5 py-4 text-[14.5px] leading-relaxed text-ink-2">
+      <div className="animate-rise px-1 leading-[1.6] text-ink">
         <Markdown text={e.text} />
         {e.audio && <AudioClip src={e.audio} caption={e.caption} t={t} />}
         {e.video && <VideoEmbed url={e.video} className="mt-3" />}
@@ -2521,9 +2641,9 @@ function EventView({
       <div className="animate-rise flex items-start gap-3">
         <Avatar agent={a} size={40} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-[12.5px]">
-            <span className="font-semibold">{a?.name ?? t("Unknown")}</span>
-            <span className="text-muted">{a?.title}</span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.8125em]">
+            <span className="font-bold text-ink">{a?.name ?? t("Unknown")}</span>
+            <span className="text-ink-2">{a?.title}</span>
             {e.ai ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-ai-soft px-1.5 py-0.5 text-[10.5px] font-medium text-ai">
                 {t("aiCharacter")}
@@ -2543,7 +2663,10 @@ function EventView({
               </span>
             )}
           </div>
-          <div className="mt-1 inline-block rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-2.5 text-[14.5px] leading-relaxed">
+          <div
+            className="mt-1 inline-block max-w-full rounded-2xl rounded-tl-md border border-l-4 border-line bg-surface px-4 py-2.5 leading-[1.6] text-ink"
+            style={{ borderLeftColor: a?.color }}
+          >
             <Markdown text={e.text} />
           </div>
           {e.sources?.length ? (
@@ -2567,7 +2690,7 @@ function EventView({
     const to = agentOf(e.to);
     return (
       <div className="animate-rise flex flex-col items-end">
-        <div className="text-[12px] text-muted">
+        <div className="text-[0.8125em] text-ink-2">
           {e.blockId
             ? to
               ? t("Your answer to {name}", { name: to.name })
@@ -2578,8 +2701,10 @@ function EventView({
         </div>
         <div
           className={cn(
-            "mt-1 max-w-[85%] rounded-2xl rounded-tr-md px-4 py-2.5 text-[14.5px] leading-relaxed text-white whitespace-pre-wrap",
-            e.blockId ? "bg-brand-strong" : "bg-brand",
+            "mt-1 max-w-[85%] rounded-2xl rounded-tr-md border px-4 py-2.5 leading-[1.6] whitespace-pre-wrap text-ink",
+            e.blockId
+              ? "border-brand/50 bg-brand-soft"
+              : "border-brand/30 bg-brand-soft/70",
           )}
         >
           {e.text}
@@ -2592,36 +2717,23 @@ function EventView({
       <div className="animate-rise ml-auto flex max-w-[85%] items-start gap-2.5 rounded-2xl border border-brand/25 bg-brand-soft/50 px-4 py-3">
         <Lightbulb size={16} className="mt-0.5 shrink-0 text-brand" />
         <div className="min-w-0">
-          <div className="text-[11.5px] font-semibold tracking-wide text-brand uppercase">
+          <div className="text-[0.75em] font-semibold tracking-wide text-brand-strong uppercase">
             {t("Feedback on your decision")}
           </div>
-          <Markdown
-            text={e.text}
-            className="mt-0.5 text-[14px] leading-relaxed text-ink-2"
-          />
+          <Markdown text={e.text} className="mt-0.5 leading-[1.6] text-ink" />
         </div>
       </div>
     );
   if (e.kind === "decision")
     return (
       <div className="animate-rise flex flex-col items-end">
-        <div className="text-[12px] text-muted">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 text-[0.8125em] text-ink-2">
           {e.by ? t("{name} decided", { name: e.by }) : t("You decided")}
-        </div>
-        <div
-          className={cn(
-            "mt-1 max-w-[85%] rounded-2xl rounded-tr-md px-4 py-2.5 text-[14.5px] text-white",
-            e.safetyCritical ? "bg-danger" : "bg-brand",
-          )}
-        >
-          {e.label}
-        </div>
-        <div className="mt-1.5 flex gap-1">
           {KPI_KEYS.filter((k) => e.effects[k]).map((k) => (
             <span
               key={k}
               className={cn(
-                "rounded-md px-1.5 py-0.5 font-mono text-[11px]",
+                "rounded-md px-1.5 py-0.5 font-mono text-[12px] font-medium",
                 (e.effects[k] ?? 0) > 0
                   ? "bg-ok-soft text-ok"
                   : "bg-danger-soft text-danger",
@@ -2631,6 +2743,16 @@ function EventView({
               {e.effects[k]}
             </span>
           ))}
+        </div>
+        <div
+          className={cn(
+            "mt-1 max-w-[85%] rounded-2xl rounded-tr-md border px-4 py-2.5 leading-[1.6] text-ink",
+            e.safetyCritical
+              ? "border-danger/50 bg-danger-soft"
+              : "border-brand/50 bg-brand-soft",
+          )}
+        >
+          {e.label}
         </div>
       </div>
     );

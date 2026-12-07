@@ -125,6 +125,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
   const [q, setQ] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  // Focus mode: during a simulation the app navigation hides behind the menu button (round 6 task 0).
+  const focus = path.startsWith("/app/play/");
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -286,7 +288,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div
         onClick={() => setMenuOpen(false)}
         className={cn(
-          "fixed inset-0 z-40 bg-black/40 transition-opacity lg:hidden",
+          "fixed inset-0 z-40 bg-black/40 transition-opacity",
+          !focus && "lg:hidden",
           menuOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
         aria-hidden
@@ -297,20 +300,27 @@ export function AppShell({ children }: { children: ReactNode }) {
         }}
         className={cn(
           "fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[85vw] flex-col border-r border-line bg-rail shadow-xl transition-transform duration-200",
-          "lg:static lg:z-auto lg:w-[244px] lg:max-w-none lg:translate-x-0 lg:shadow-none",
+          !focus &&
+            "lg:static lg:z-auto lg:w-[244px] lg:max-w-none lg:translate-x-0 lg:shadow-none",
           menuOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
         <button
           onClick={() => setMenuOpen(false)}
           aria-label={t("Close menu")}
-          className="absolute top-3.5 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-rail-2 hover:text-ink lg:hidden"
+          className={cn(
+            "absolute top-3.5 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-rail-2 hover:text-ink",
+            !focus && "lg:hidden",
+          )}
         >
           <X size={17} />
         </button>
         <Link
           href="/app"
-          className="m-2 mr-11 flex items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-rail-2 lg:mr-2"
+          className={cn(
+            "m-2 mr-11 flex items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-rail-2",
+            !focus && "lg:mr-2",
+          )}
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-[12px] font-bold text-white">
             4S
@@ -325,7 +335,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               {t(meta.view)}
             </span>
           </span>
-          <ChevronsUpDown size={14} className="hidden text-muted lg:block" />
+          <ChevronsUpDown
+            size={14}
+            className={cn("hidden text-muted", !focus && "lg:block")}
+          />
         </Link>
 
         <nav className="mt-2 space-y-0.5 px-2">
@@ -462,7 +475,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             onClick={() => setMenuOpen(true)}
             aria-label={t("Open menu")}
-            className="-ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle hover:text-ink lg:hidden"
+            className={cn(
+              "-ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle hover:text-ink",
+              !focus && "lg:hidden",
+            )}
           >
             <Menu size={18} />
           </button>
