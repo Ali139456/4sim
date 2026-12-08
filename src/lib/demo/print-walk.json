@@ -71,6 +71,7 @@
     "events": [
       {
         "id": "ev-pw-roll",
+        "factoryTarget": { "assetId": "ap-rollsA" },
         "title": "A paper roll falls",
         "trigger": { "kind": "var", "varKey": "run_unchecked", "op": "==", "value": 1 },
         "text": "During the run the forklift brushes stack A in the roll store. The top roll, four high and with no chocks, rolls off and crashes to the floor a metre from Satu. Nobody is hurt, but the run stops for half an hour.",
