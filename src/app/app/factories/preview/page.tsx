@@ -1,14 +1,16 @@
 "use client";
 
-// Plant-view preview (virtual factory F3): walk a factory as a learner would, with the plan or the
-// list. For authors; the factory editor (F9) and the player (F6) will use the same viewer.
+// Factory preview (virtual factory F3–F5): walk a factory as a learner would, with the plan or the
+// list, try story changes (variables and factory.set) and see the location context a character gets
+// in chat. For authors; the factory editor (F9) and the player (F6) use the same viewer.
 
 import { useMemo, useState } from "react";
 import { PageHeader, Select } from "@/components/ui";
 import { FactoryViewer, type PlantTarget } from "@/components/factory/FactoryViewer";
 import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
-import { SAMPLE_CAST, sampleFactory } from "@/lib/factory/sample";
+import { SAMPLE_CAST, SAMPLE_STORY, sampleFactory } from "@/lib/factory/sample";
+import { assetStates, currentPeople, locationContext, withStates } from "@/lib/factory/runtime";
 import { DocViewer } from "@/components/play/CaseDocs";
 import type { KnowledgeDoc } from "@/lib/types";
 
@@ -20,7 +22,18 @@ export default function FactoryPreviewPage() {
   const [doc, setDoc] = useState<KnowledgeDoc | null>(null);
   const all = useMemo(() => [sampleFactory, ...stored.filter((f) => f.id !== sampleFactory.id)], [stored]);
   const [id, setId] = useState(sampleFactory.id);
-  const factory = all.find((f) => f.id === id) ?? sampleFactory;
+  const [story, setStory] = useState<string[]>([]);
+  const [context, setContext] = useState("");
+  const base = all.find((f) => f.id === id) ?? sampleFactory;
+  // Apply the story changes the author ticked: story variables and factory.set.
+  const { factory, people } = useMemo(() => {
+    const steps = base.id === sampleFactory.id ? SAMPLE_STORY.filter((x) => story.includes(x.id)) : [];
+    const states = assetStates(base);
+    for (const st of steps) for (const set of st.set ?? []) if (states[set.assetId]) states[set.assetId] = { ...states[set.assetId], ...set.state };
+    const vars = Object.assign({}, ...steps.map((x) => x.vars ?? {}));
+    const f = withStates(base, states);
+    return { factory: f, people: currentPeople(f, { state: (aid) => states[aid], vars }) };
+  }, [base, story]);
   const [zoneId, setZoneId] = useState(factory.zones[0]?.id ?? "");
   const [log, setLog] = useState<string[]>([]);
   const [picked, setPicked] = useState<string>("");
@@ -50,6 +63,8 @@ export default function FactoryPreviewPage() {
                 setZoneId(f.zones[0]?.id ?? "");
                 setLog([]);
                 setPicked("");
+                setContext("");
+                setStory([]);
               }}
             >
               {all.map((f) => (
@@ -66,6 +81,7 @@ export default function FactoryPreviewPage() {
           <FactoryViewer
             key={factory.id}
             factory={factory}
+            people={people}
             cast={cast}
             zoneId={zoneId}
             onMove={(z, s) => {
@@ -73,7 +89,10 @@ export default function FactoryPreviewPage() {
               setLog((l) => [t("Walked to {zone} ({s} s)", { zone: z.name, s }), ...l].slice(0, 8));
             }}
             onInspect={(target) => setPicked(describe(target))}
-            onAsk={(agentId) => setPicked(t("Talk to {name}", { name: describe({ kind: "person", agentId }) }))}
+            onAsk={(agentId) => {
+              setPicked(t("Talk to {name}", { name: describe({ kind: "person", agentId }) }));
+              setContext(locationContext(factory, zoneId, agentId, people));
+            }}
             knowledge={knowledge}
             onOpenDoc={setDoc}
           />
@@ -85,6 +104,33 @@ export default function FactoryPreviewPage() {
               {picked || "—"}
             </p>
           </div>
+          {context && (
+            <div className="rounded-xl border border-line bg-surface p-3">
+              <h2 className="text-[13px] font-semibold text-muted">{t("What the character is told")}</h2>
+              <p className="mt-1 text-[13px] leading-relaxed text-ink-2" data-location-context>
+                {context}
+              </p>
+            </div>
+          )}
+          {base.id === sampleFactory.id && (
+            <fieldset className="rounded-xl border border-line bg-surface p-3">
+              <legend className="px-1 text-[13px] font-semibold text-muted">{t("Try the story")}</legend>
+              {SAMPLE_STORY.map((st) => (
+                <label key={st.id} className="mt-1 flex min-h-11 cursor-pointer items-center gap-2 text-ink-2">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    checked={story.includes(st.id)}
+                    onChange={(e) => {
+                      setStory((s) => (e.target.checked ? [...s, st.id] : s.filter((x) => x !== st.id)));
+                      setContext("");
+                    }}
+                  />
+                  {t(st.label)}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="rounded-xl border border-line bg-surface p-3">
             <h2 className="text-[13px] font-semibold text-muted">{t("Walking log")}</h2>
             <ul className="mt-1 space-y-1 text-ink-2" data-walk-log>

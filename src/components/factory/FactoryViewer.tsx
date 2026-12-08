@@ -79,8 +79,10 @@ export function FactoryViewer({
   function close() {
     setInspected(null);
     const el = returnFocus.current;
-    // Give focus back to the machine (or list button) the panel was opened from.
-    setTimeout(() => (el && el.isConnected ? el.focus() : document.querySelector<HTMLElement>('svg[role="application"]')?.focus()), 0);
+    // Give focus back to the machine (or list button) the panel was opened from, straight away, so a
+    // later timer can never take focus from wherever the learner moves next.
+    if (el && el.isConnected && !el.closest("[data-inspect]")) el.focus();
+    else document.querySelector<HTMLElement>('svg[role="application"]')?.focus();
   }
 
   return (

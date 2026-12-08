@@ -79,6 +79,25 @@ export interface PersonSlot {
   /** e.g. "feeding the planer". */
   activity?: string;
   visibleWhen?: Condition;
+  /**
+   * PPE and activity that change with the story (spec §3.4): every layer whose condition holds (and
+   * whose levels include the run's level) is applied in order, replacing `ppe` and/or `activity`.
+   */
+  layers?: PersonLayer[];
+}
+
+export interface PersonLayer {
+  when: Condition;
+  ppe?: Ppe[];
+  activity?: string;
+  /** Only at these levels (default all). */
+  levels?: Level[];
+}
+
+/** A change to an asset's state made by a decision option or a story event (`factory.set`). */
+export interface FactorySet {
+  assetId: string;
+  state: Record<string, StateValue>;
 }
 
 export interface Hotspot {

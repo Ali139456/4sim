@@ -8,6 +8,7 @@ import {
   agentSystemPrompt,
   agentUserPrompt,
   docIdOf,
+  factoryLocation,
   replySources,
   LANG_NAME,
   type AgentReplyInput,
@@ -437,6 +438,8 @@ export async function agentReplyFull(
     ...i,
     learnerMessage: i.learnerMessage ? clean(i.learnerMessage) : undefined,
     transcript: i.transcript.map(clean),
+    // The location context is capped at 600 characters whatever the client sends (spec §3.4).
+    factory: i.factory ? { location: clean(factoryLocation(i.factory.location)) } : undefined,
   };
 
   const recent = input.transcript.slice(-6).join("\n");

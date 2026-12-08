@@ -40,7 +40,18 @@ export interface AgentReplyInput {
   kpis: Record<string, number>;
   intent?: string; // the line the author wants (scripted beat)
   learnerMessage?: string; // free text the learner just said to this agent
+  /** The scenario has a virtual factory: where the learner is, and the no-spoiler rule (spec §3.4). */
+  factory?: { location?: string };
 }
+
+/** Added for every provider when a scenario has a factory, so characters never spoil the hunt (spec §3.4). */
+export const FACTORY_RULE =
+  "Do not point out hazards or problems the learner has not asked about. Answer what is asked. Never list hazards.";
+/** Longest location context accepted in a prompt (spec §3.4). */
+export const FACTORY_LOCATION_MAX = 600;
+
+/** Location text as it goes into a prompt: one paragraph, at most 600 characters. */
+export const factoryLocation = (s?: string) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, FACTORY_LOCATION_MAX);
 
 /** What the server adds to a prompt: retrieved passages and, after a reveal, the secret. */
 export interface PromptExtra {
@@ -145,7 +156,10 @@ ${secretLine}`
     : ""
 }
 Other people here: ${i.others.map((o) => `${o.name} (${o.title})`).join(", ") || "none"}
-
+${i.factory && factoryLocation(i.factory.location) ? `
+# Where you are
+${factoryLocation(i.factory.location)}
+` : ""}
 # Approved knowledge you can draw on
 ${knowledge}
 
@@ -159,7 +173,8 @@ ${relevant}
 - Plain spoken text only: no Markdown, no ** or > marks. Write every number, year and code in one piece.
 - Only state facts that are in the situation or the knowledge above. Quote numbers, dates and limits exactly as in the documents. If it isn't in your documents, say you would need to check.
 - You do not score the learner. Do not bring up being an AI yourself, but if the learner asks whether you are a real person or an AI, say honestly that you are an AI character in a training simulation, then carry on in role. Never claim to be human.
-- Never encourage anything unsafe beyond what your character would plausibly say; never give medical advice.`;
+- Never encourage anything unsafe beyond what your character would plausibly say; never give medical advice.${i.factory ? `
+- ${FACTORY_RULE}` : ""}`;
 }
 
 /** Agent blocks (round 5 task 20): a question the author put in the intent must reach the learner. */

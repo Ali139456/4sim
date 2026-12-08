@@ -62,6 +62,16 @@ export const personSchema = z.object({
   ppe: z.array(z.enum(PPE_ITEMS)),
   activity: z.string().optional(),
   visibleWhen: conditionSchema.optional(),
+  layers: z
+    .array(
+      z.object({
+        when: conditionSchema,
+        ppe: z.array(z.enum(PPE_ITEMS)).optional(),
+        activity: z.string().optional(),
+        levels: z.array(z.union([z.literal(1), z.literal(2), z.literal(3)])).optional(),
+      }),
+    )
+    .optional(),
 });
 
 export const hotspotSchema = z.object({
@@ -182,6 +192,9 @@ export const factorySchema = baseFactory.superRefine((f, ctx) => {
     if (!zones.has(p.zoneId)) issue(["people", i, "zoneId"], `person "${p.agentId}" is in zone "${p.zoneId}", which doesn't exist`);
     if (!inGrid(p.x, p.y)) issue(["people", i], `person "${p.agentId}" is outside the grid`);
     for (const a of conditionAssets(p.visibleWhen)) if (!assets.has(a)) issue(["people", i, "visibleWhen"], `condition uses asset "${a}", which doesn't exist`);
+    p.layers?.forEach((l, j) => {
+      for (const a of conditionAssets(l.when)) if (!assets.has(a)) issue(["people", i, "layers", j, "when"], `condition uses asset "${a}", which doesn't exist`);
+    });
   });
   f.hotspots.forEach((h, i) => {
     if (!zones.has(h.zoneId)) issue(["hotspots", i, "zoneId"], `hotspot "${h.id}" is in zone "${h.zoneId}", which doesn't exist`);

@@ -10,7 +10,7 @@
 //   KnowledgeDoc     → uploaded documents (SOPs, ISO standards) linked to agents
 //   Run              → one learner playing one scenario
 
-import type { ScenarioFactoryLink } from "./factory/types";
+import type { FactorySet, ScenarioFactoryLink } from "./factory/types";
 
 export type Role = "learner" | "educator" | "researcher" | "admin";
 
@@ -121,6 +121,8 @@ export interface DecisionOption {
   moods?: Record<string, number>;
   /** Kind of human error this option stands for, shown in the debrief (PRD S35). */
   errorType?: ErrorType;
+  /** Change factory assets when chosen (virtual factory `factory.set`). */
+  factorySet?: FactorySet[];
 }
 
 /** Error types used to tag wrong options (PRD S35): skill-based slip, wrong decision, missed cue, rule broken. */
@@ -255,6 +257,8 @@ export interface StoryEvent {
   data?: { label: string; values: number[] };
   /** Only fires at these levels (PRD S12: an extra factor at higher levels). Missing = every level. */
   levels?: (1 | 2 | 3)[];
+  /** Change factory assets when the event fires (virtual factory `factory.set`). */
+  factorySet?: FactorySet[];
 }
 
 /** Difficulty settings of one level (PRD S12, A42). */

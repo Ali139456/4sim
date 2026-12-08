@@ -2,7 +2,7 @@
 // factories arrive in F10. Neutral texts only; the one hotspot exists so tests can check that hazard
 // data never reaches the rendered page.
 
-import type { Factory } from "./types";
+import type { Factory, FactorySet } from "./types";
 
 export const SAMPLE_CAST = [
   { id: "sample-anna", name: "Anna Virtanen", title: "Machine operator", color: "#0F766E" },
@@ -37,7 +37,18 @@ export const sampleFactory: Factory = {
     { id: "a-table", type: "break_table", label: "Break table", zoneId: "z-break", x: 13, y: 7, state: {}, observation: "A table with four chairs." },
   ],
   people: [
-    { agentId: "sample-anna", zoneId: "z-machine", x: 3, y: 3.3, ppe: ["glasses"], activity: "feeding the planer" },
+    {
+      agentId: "sample-anna",
+      zoneId: "z-machine",
+      x: 3,
+      y: 3.3,
+      ppe: ["glasses"],
+      activity: "feeding the planer",
+      layers: [
+        { when: { kind: "flag", name: "hearing_talk", op: "==", value: 1 }, ppe: ["glasses", "ear_muffs"] },
+        { when: { kind: "assetState", assetId: "a-planer", key: "running", op: "==", value: false }, activity: "sharpening the planer knives" },
+      ],
+    },
     { agentId: "sample-mikko", zoneId: "z-compressor", x: 14.5, y: 3.5, ppe: ["ear_muffs", "gloves"], activity: "checking the compressor" },
   ],
   hotspots: [
@@ -46,3 +57,9 @@ export const sampleFactory: Factory = {
   createdAt: "2026-12-08T00:00:00.000Z",
   updatedAt: "2026-12-08T00:00:00.000Z",
 };
+
+/** Story changes an author can try in the preview: a story variable or a `factory.set`. */
+export const SAMPLE_STORY: { id: string; label: string; vars?: Record<string, number>; set?: FactorySet[] }[] = [
+  { id: "talk", label: "After the talk about hearing protection", vars: { hearing_talk: 1 } },
+  { id: "stop", label: "Planer P1 stopped for maintenance", set: [{ assetId: "a-planer", state: { running: false } }] },
+];

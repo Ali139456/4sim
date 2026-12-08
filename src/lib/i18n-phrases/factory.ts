@@ -3,6 +3,10 @@ import type { PhraseGroup } from "./types";
 
 export const factory: PhraseGroup = {
   fi: {
+    "What the character is told": "Mitä hahmolle kerrotaan",
+    "Try the story": "Kokeile tarinaa",
+    "After the talk about hearing protection": "Kuulonsuojelukeskustelun jälkeen",
+    "Planer P1 stopped for maintenance": "Höylä P1 pysäytetty huoltoa varten",
     "Talk to {name}": "Puhu: {name}",
     "What you can see": "Mitä näet",
     "Documents": "Asiakirjat",
@@ -33,6 +37,10 @@ export const factory: PhraseGroup = {
     "The factory in this file is damaged: {error}.": "Tiedoston tehdas on vioittunut: {error}.",
   },
   el: {
+    "What the character is told": "Τι λέγεται στον χαρακτήρα",
+    "Try the story": "Δοκιμάστε την ιστορία",
+    "After the talk about hearing protection": "Μετά τη συζήτηση για την προστασία της ακοής",
+    "Planer P1 stopped for maintenance": "Η πλάνη P1 σταμάτησε για συντήρηση",
     "Talk to {name}": "Συζήτηση με {name}",
     "What you can see": "Τι βλέπετε",
     "Documents": "Έγγραφα",
@@ -63,6 +71,10 @@ export const factory: PhraseGroup = {
     "The factory in this file is damaged: {error}.": "Το εργοστάσιο σε αυτό το αρχείο είναι κατεστραμμένο: {error}.",
   },
   it: {
+    "What the character is told": "Cosa viene detto al personaggio",
+    "Try the story": "Prova la storia",
+    "After the talk about hearing protection": "Dopo il colloquio sulla protezione dell'udito",
+    "Planer P1 stopped for maintenance": "Pialla P1 ferma per manutenzione",
     "Talk to {name}": "Parla con {name}",
     "What you can see": "Cosa vedi",
     "Documents": "Documenti",
@@ -93,6 +105,10 @@ export const factory: PhraseGroup = {
     "The factory in this file is damaged: {error}.": "La fabbrica in questo file è danneggiata: {error}.",
   },
   sr: {
+    "What the character is told": "Šta se govori liku",
+    "Try the story": "Isprobajte priču",
+    "After the talk about hearing protection": "Posle razgovora o zaštiti sluha",
+    "Planer P1 stopped for maintenance": "Rendisaljka P1 zaustavljena radi održavanja",
     "Talk to {name}": "Razgovor sa: {name}",
     "What you can see": "Šta vidite",
     "Documents": "Dokumenti",
@@ -123,6 +139,10 @@ export const factory: PhraseGroup = {
     "The factory in this file is damaged: {error}.": "Fabrika u ovoj datoteci je oštećena: {error}.",
   },
   pt: {
+    "What the character is told": "O que é dito à personagem",
+    "Try the story": "Experimente a história",
+    "After the talk about hearing protection": "Depois da conversa sobre a proteção auditiva",
+    "Planer P1 stopped for maintenance": "Plaina P1 parada para manutenção",
     "Talk to {name}": "Falar com {name}",
     "What you can see": "O que vê",
     "Documents": "Documentos",

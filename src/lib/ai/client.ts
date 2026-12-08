@@ -88,52 +88,14 @@ export function dropTrailingQuestions(text: string): string {
   return parts.join("").trim();
 }
 
-/** Ask an agent for its next line. Falls back to the scripted line when AI is off or fails. */
-export async function getAgentLine(args: {
-  lang: Lang;
-  agent: Agent;
-  scenario: Scenario;
-  agents: Agent[];
-  knowledge: KnowledgeDoc[];
-  run: Run;
-  kpis: Kpis;
-  intent?: string;
-  fallback?: string;
-  learnerMessage?: string;
-  /** The scene moves on straight after this line, so it must not end on a question. */
-  noQuestion?: boolean;
-  /** Show the reply as it is written (PRD A26): called with the text released so far. */
-  onText?: (soFar: string) => void;
-  /** Names to remove before anything goes to the AI (the learner's own name) (PRD G05). */
-  redactNames?: string[];
-}): Promise<AgentLine> {
+/** The request body for one character reply (pure, so tests can check what is sent). */
+export function agentPayload(
+  args: Pick<Parameters<typeof getAgentLine>[0], "lang" | "agent" | "scenario" | "agents" | "run" | "kpis" | "intent" | "learnerMessage" | "factoryLocation">,
+  cast: Scenario["cast"][number] | null,
+  knowledge: KnowledgeDoc[],
+): AgentReplyInput {
   const { agent, scenario } = args;
-  const cast = scenario.cast.find((c) => c.agentId === agent.id) ?? null;
-  const docIds = new Set([
-    ...agent.knowledgeIds,
-    ...(cast?.knowledgeIds ?? []),
-  ]);
-  const knowledge = args.knowledge.filter(
-    (d) => docIds.has(d.id) && d.approved,
-  );
-  const fallbackText =
-    args.fallback || offlineReply(agent, args.learnerMessage);
-
-  const status = await aiStatus();
-  if (!status.configured) return { text: fallbackText, ai: false };
-  // AI is on but this call failed: the scripted line is used and marked as a fallback (T7).
-  const failedLine: AgentLine = {
-    text: fallbackText,
-    ai: false,
-    fallback: true,
-  };
-  // Every real call outcome feeds the "AI is offline" banner (round 5, task 17).
-  const fail = () => {
-    noteAiCall(false);
-    return failedLine;
-  };
-
-  const payload: AgentReplyInput = {
+  return {
     lang: args.lang,
     agent: {
       name: agent.name,
@@ -171,7 +133,59 @@ export async function getAgentLine(args: {
     kpis: args.kpis,
     intent: args.intent,
     learnerMessage: args.learnerMessage,
+    // Scenarios with a factory: where the learner is, and the no-spoiler rule (virtual factory §3.4).
+    factory: args.scenario.factory?.enabled ? { location: args.factoryLocation } : undefined,
   };
+}
+
+/** Ask an agent for its next line. Falls back to the scripted line when AI is off or fails. */
+export async function getAgentLine(args: {
+  lang: Lang;
+  agent: Agent;
+  scenario: Scenario;
+  agents: Agent[];
+  knowledge: KnowledgeDoc[];
+  run: Run;
+  kpis: Kpis;
+  intent?: string;
+  fallback?: string;
+  learnerMessage?: string;
+  /** The scene moves on straight after this line, so it must not end on a question. */
+  noQuestion?: boolean;
+  /** Show the reply as it is written (PRD A26): called with the text released so far. */
+  onText?: (soFar: string) => void;
+  /** Names to remove before anything goes to the AI (the learner's own name) (PRD G05). */
+  redactNames?: string[];
+  /** Where the learner is in the factory (at most 600 characters), when the scenario has one. */
+  factoryLocation?: string;
+}): Promise<AgentLine> {
+  const { agent, scenario } = args;
+  const cast = scenario.cast.find((c) => c.agentId === agent.id) ?? null;
+  const docIds = new Set([
+    ...agent.knowledgeIds,
+    ...(cast?.knowledgeIds ?? []),
+  ]);
+  const knowledge = args.knowledge.filter(
+    (d) => docIds.has(d.id) && d.approved,
+  );
+  const fallbackText =
+    args.fallback || offlineReply(agent, args.learnerMessage);
+
+  const status = await aiStatus();
+  if (!status.configured) return { text: fallbackText, ai: false };
+  // AI is on but this call failed: the scripted line is used and marked as a fallback (T7).
+  const failedLine: AgentLine = {
+    text: fallbackText,
+    ai: false,
+    fallback: true,
+  };
+  // Every real call outcome feeds the "AI is offline" banner (round 5, task 17).
+  const fail = () => {
+    noteAiCall(false);
+    return failedLine;
+  };
+
+  const payload = agentPayload(args, cast, knowledge);
   try {
     const res = await fetch("/api/ai/agent", {
       method: "POST",
