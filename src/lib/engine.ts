@@ -2,6 +2,7 @@
 // how a run is scored. Open answers are scored from the trainer's mark, or the AI
 // assessor's suggestion until the trainer marks them.
 
+import { runFactoryFields } from "./factory/versions";
 import { nanoid } from "nanoid";
 import type {
   Block,
@@ -96,6 +97,7 @@ export function newRun(s: Scenario, learner: string): Run {
     id: `run-${nanoid(8)}`,
     scenarioId: s.id,
     scenarioVersion: s.version ?? 1,
+    ...runFactoryFields(s),
     learner,
     startedAt: new Date().toISOString(),
     kpis: { ...s.kpis },

@@ -8,10 +8,16 @@ import type { Agent, BlockType, Competency, KnowledgeDoc, MediaItem, Scenario } 
 import { KPI_KEYS } from "./types";
 import { scenarioDocIds } from "./docs";
 import { migrateScenario } from "./migrations";
+import type { Factory, FactoryVersions } from "./factory/types";
+import { validateFactory } from "./factory/schema";
+import { pinnedFactory } from "./factory/versions";
 
 export const BUNDLE_FORMAT = "4sim-scenario";
-/** Current file format. 1: scenario, agents, knowledge, competencies. 2: + media, live version exported. */
-export const BUNDLE_VERSION = 2;
+/**
+ * Current file format. 1: scenario, agents, knowledge, competencies. 2: + media, live version exported.
+ * 3: + the factory version the scenario pins (virtual factory §2.5).
+ */
+export const BUNDLE_VERSION = 3;
 
 export interface ScenarioBundle {
   format?: string;
@@ -23,6 +29,8 @@ export interface ScenarioBundle {
   competencies?: Competency[];
   /** Media library items the scenario uses (pictures, video, audio), by URL. */
   media?: MediaItem[];
+  /** The published factory version(s) the scenario pins. */
+  factories?: Factory[];
 }
 
 /**
@@ -46,6 +54,7 @@ export function exportBundle(
   knowledge: KnowledgeDoc[],
   competencies: Competency[],
   media: MediaItem[] = [],
+  factoryVersions: FactoryVersions = {},
 ): ScenarioBundle {
   const { live, ...draft } = s;
   const scenario: Scenario = live ? { ...live, id: s.id } : draft;
@@ -62,6 +71,7 @@ export function exportBundle(
     knowledge: knowledge.filter((d) => docIds.has(d.id)),
     competencies: competencies.filter((c) => compIds.has(c.id)),
     media: media.filter((m) => m.url && text.includes(m.url)),
+    factories: [pinnedFactory(scenario.factory, factoryVersions)].filter((f): f is Factory => !!f),
   };
 }
 
@@ -113,7 +123,19 @@ export function parseBundle(text: string): ScenarioBundle {
     knowledge: list<KnowledgeDoc>(data.knowledge, (d) => isStr(d.id) && isStr(d.title) && typeof d.content === "string", "The documents in this file are damaged."),
     competencies: list<Competency>(data.competencies, (c) => isStr(c.id) && Array.isArray(c.levels), "The competencies in this file are damaged."),
     media: list<MediaItem>(data.media, (m) => isStr(m.id) && isStr(m.url), "The media items in this file are damaged."),
+    factories: factoriesOf(data.factories),
   };
+}
+
+/** Factories in a file, checked against the schema (versions 1 and 2 had none). */
+function factoriesOf(x: unknown): Factory[] {
+  if (x === undefined) return [];
+  if (!Array.isArray(x)) throw new BundleError("The factories in this file are damaged.");
+  return x.map((f) => {
+    const r = validateFactory(f);
+    if (!r.ok) throw new BundleError("The factory in this file is damaged: {error}.", { error: r.errors[0] });
+    return r.factory;
+  });
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -126,6 +148,8 @@ export interface ImportPlan {
   knowledge: KnowledgeDoc[];
   competencies: Competency[];
   media: MediaItem[];
+  /** Published factory versions to add (frozen copies); the scenario's link points at them. */
+  factories: Factory[];
   notes: string[];
 }
 
@@ -139,7 +163,15 @@ const rekey = <V>(r: Record<string, V> | undefined, f: (k: string) => string): R
  */
 export function planImport(
   b: ScenarioBundle,
-  have: { scenarios: Scenario[]; agents: Agent[]; knowledge: KnowledgeDoc[]; competencies: Competency[]; media?: MediaItem[] },
+  have: {
+    scenarios: Scenario[];
+    agents: Agent[];
+    knowledge: KnowledgeDoc[];
+    competencies: Competency[];
+    media?: MediaItem[];
+    factories?: Factory[];
+    factoryVersions?: FactoryVersions;
+  },
 ): ImportPlan {
   const notes: string[] = [];
   const docMap = new Map<string, string>();
@@ -189,6 +221,31 @@ export function planImport(
     media.push({ ...m, id });
   }
 
+  // Factories: the pinned version, with characters and documents remapped. The same version with the
+  // same content is reused; a clashing ID becomes a copy (version 1) and the scenario is re-pinned.
+  const factories: Factory[] = [];
+  const facMap = new Map<string, { id: string; version: number }>();
+  for (const f0 of b.factories ?? []) {
+    const f: Factory = {
+      ...structuredClone(f0),
+      people: f0.people.map((p) => ({ ...p, agentId: agentKey(p.agentId) })),
+      assets: f0.assets.map((a) => (a.docIds ? { ...a, docIds: a.docIds.map(doc) } : a)),
+    };
+    const key = `${f0.id}@${f0.version}`;
+    const old = have.factoryVersions?.[f.id]?.[f.version];
+    if (old && same(strip(old), strip(f))) {
+      facMap.set(key, { id: f.id, version: f.version });
+      continue;
+    }
+    const clash = !!old || (have.factories ?? []).some((x) => x.id === f.id) || !!have.factoryVersions?.[f.id];
+    const copy: Factory = clash
+      ? { ...f, id: `fac-${nanoid(8)}`, name: `${f.name} (imported)`, version: 1, demoRev: undefined }
+      : f;
+    facMap.set(key, { id: copy.id, version: copy.version });
+    factories.push(copy);
+    if (clash) notes.push(`Factory "${f.name}" already existed with different content, so it was added as a new copy.`);
+  }
+
   const src = b.scenario;
   const taken = have.scenarios.some((s) => s.id === src.id);
   const at = new Date().toISOString();
@@ -216,6 +273,12 @@ export function planImport(
     documents: src.documents?.map(doc),
     ...(src.docRelease ? { docRelease: rekey(src.docRelease, doc) } : {}),
     ...(src.agentVersions ? { agentVersions: rekey(src.agentVersions, agentKey) } : {}),
+    ...(src.factory
+      ? (() => {
+          const to = facMap.get(`${src.factory.factoryId}@${src.factory.factoryVersion}`);
+          return { factory: to ? { ...src.factory, factoryId: to.id, factoryVersion: to.version } : src.factory };
+        })()
+      : {}),
     events: src.events?.map((e) => ({
       ...e,
       ...(e.agentId ? { agentId: agent(e.agentId) } : {}),
@@ -233,7 +296,9 @@ export function planImport(
     updatedAt: at,
   });
   if (taken) notes.push(`A simulation with ID ${src.id} already exists, so this one got a new ID.`);
-  return { scenario, agents, knowledge, competencies, media, notes };
+  if (src.factory && !facMap.has(`${src.factory.factoryId}@${src.factory.factoryVersion}`) && !have.factoryVersions?.[src.factory.factoryId]?.[src.factory.factoryVersion])
+    notes.push(`The factory this simulation uses (${src.factory.factoryId}, version ${src.factory.factoryVersion}) is not in the file.`);
+  return { scenario, agents, knowledge, competencies, media, factories, notes };
 }
 
 /** File name for an export: a slug of the title and the version. */

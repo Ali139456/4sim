@@ -39,6 +39,9 @@ import { mergeDemoPacks } from "./demoPacks";
 import { applyVersioning, type ImportPlan } from "./scenarioIo";
 import { setGradingConfig } from "./engine";
 import { setFormatLang } from "./format";
+import type { Factory, FactoryVersions } from "./factory/types";
+import { publishFactory as publishVersion, pruneVersions, scenariosUsing } from "./factory/versions";
+import { mergeSeedFactories, seedFactoryState } from "./factory/seed";
 
 const applyContentFixes = (xs: Scenario[]) =>
   baseFixes(xs).map(migrateScenario);
@@ -105,6 +108,18 @@ interface State {
   duplicateScenario: (id: string) => Scenario | null;
   /** Throw away the edits to a published scenario and go back to the published version. */
   discardDraft: (id: string) => void;
+
+  /** Virtual factories: working copies (virtual factory §2.4). */
+  factories: Factory[];
+  /** Frozen published copies: factoryVersions[id][version]. */
+  factoryVersions: FactoryVersions;
+  createFactory: (partial?: Partial<Factory>) => Factory;
+  updateFactory: (id: string, patch: Partial<Factory> | ((f: Factory) => Factory)) => void;
+  /** False (nothing deleted) while a published scenario uses the factory. */
+  deleteFactory: (id: string) => boolean;
+  duplicateFactory: (id: string) => Factory | null;
+  /** Freeze the working copy as a new version; returns the version number. */
+  publishFactory: (id: string) => number;
   /** Add an imported scenario with its agents, documents and competencies. */
   importScenario: (p: ImportPlan) => Scenario;
 
@@ -169,6 +184,7 @@ export const useStore = create<State>()(
       scenarios: applyContentFixes(seedScenarios),
       agents: seedAgents,
       knowledge: seedKnowledge,
+      ...seedFactoryState(),
       runs: [],
       consents: [],
       classes: [],
@@ -340,8 +356,69 @@ export const useStore = create<State>()(
               : s,
           ),
         }),
-      importScenario: (p) => {
+      createFactory: (partial) => {
+        const f: Factory = {
+          id: `fac-${nanoid(8)}`,
+          version: 0,
+          name: "New factory",
+          grid: { w: 30, h: 20 },
+          zones: [],
+          assets: [],
+          people: [],
+          hotspots: [],
+          ...partial,
+          createdAt: now(),
+          updatedAt: now(),
+        };
+        set({ factories: [f, ...get().factories] });
+        return f;
+      },
+      updateFactory: (id, patch) =>
         set({
+          factories: get().factories.map((f) =>
+            f.id === id ? { ...(typeof patch === "function" ? patch(f) : { ...f, ...patch }), id, updatedAt: now() } : f,
+          ),
+        }),
+      deleteFactory: (id) => {
+        if (scenariosUsing(id, get().scenarios).length) return false;
+        const { [id]: _gone, ...factoryVersions } = get().factoryVersions;
+        void _gone;
+        set({ factories: get().factories.filter((f) => f.id !== id), factoryVersions });
+        return true;
+      },
+      duplicateFactory: (id) => {
+        const src = get().factories.find((f) => f.id === id);
+        if (!src) return null;
+        const copy: Factory = {
+          ...structuredClone(src),
+          id: `fac-${nanoid(8)}`,
+          name: `${src.name} (copy)`,
+          version: 0,
+          demoRev: undefined,
+          createdAt: now(),
+          updatedAt: now(),
+        };
+        set({ factories: [copy, ...get().factories] });
+        return copy;
+      },
+      publishFactory: (id) => {
+        const f = get().factories.find((x) => x.id === id);
+        if (!f) return 0;
+        const r = publishVersion(f, get().factoryVersions);
+        set({
+          factories: get().factories.map((x) => (x.id === id ? r.factory : x)),
+          factoryVersions: pruneVersions(r.versions, get().scenarios, get().runs),
+        });
+        return r.factory.version;
+      },
+
+      importScenario: (p) => {
+        const fv = { ...get().factoryVersions };
+        for (const f of p.factories ?? []) fv[f.id] = { ...(fv[f.id] ?? {}), [f.version]: f };
+        const fresh = (p.factories ?? []).filter((f) => !get().factories.some((x) => x.id === f.id));
+        set({
+          factories: [...fresh, ...get().factories],
+          factoryVersions: fv,
           scenarios: [p.scenario, ...get().scenarios],
           agents: [...get().agents, ...p.agents],
           knowledge: [...get().knowledge, ...p.knowledge],
@@ -521,13 +598,14 @@ export const useStore = create<State>()(
           knowledge: seedKnowledge,
           factors: seedFactors,
           competencies: seedCompetencies,
+          ...seedFactoryState(),
           runs: [],
         }),
     }),
     {
       name: "4sim-store-v1",
       storage: createJSONStorage(() => localStorage),
-      version: 9,
+      version: 10,
       onRehydrateStorage: () => (state) => {
         setGradingConfig(state?.grading);
         if (state?.lang) setFormatLang(state.lang);
@@ -562,6 +640,13 @@ export const useStore = create<State>()(
           // v9: the four demo simulations were rebuilt (fairer pass marks, safety wiring); stored
           // copies of them, with their characters and documents, are replaced by the shipped ones.
           s = mergeDemoPacks(s as State);
+        }
+        if (from < 10 || !Array.isArray(s.factories) || !s.factoryVersions) {
+          // v10: virtual factories. Empty collections plus the shipped seed factories.
+          Object.assign(s, mergeSeedFactories({
+            factories: Array.isArray(s.factories) ? s.factories : [],
+            factoryVersions: s.factoryVersions ?? {},
+          }));
         }
         return s as State;
       },

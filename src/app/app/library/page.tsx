@@ -83,7 +83,7 @@ function Library() {
 
   const exportOne = (s: Scenario) => {
     const body = JSON.stringify(
-      exportBundle(s, agents, knowledge, competencies, media),
+      exportBundle(s, agents, knowledge, competencies, media, useStore.getState().factoryVersions),
       null,
       2,
     );
@@ -108,6 +108,8 @@ function Library() {
           knowledge: st.knowledge,
           competencies: st.competencies,
           media: st.media,
+          factories: st.factories,
+          factoryVersions: st.factoryVersions,
         }),
       );
     } catch (e) {

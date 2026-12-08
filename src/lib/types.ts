@@ -10,6 +10,8 @@
 //   KnowledgeDoc     → uploaded documents (SOPs, ISO standards) linked to agents
 //   Run              → one learner playing one scenario
 
+import type { ScenarioFactoryLink } from "./factory/types";
+
 export type Role = "learner" | "educator" | "researcher" | "admin";
 
 export type KpiKey = "production" | "quality" | "safety" | "morale";
@@ -368,6 +370,8 @@ export interface Scenario {
   dataPanel?: DataPanel;
   /** In-world AI Advisor (PRD A44). */
   advisor?: AdvisorSetting;
+  /** Virtual factory this simulation uses (spec: virtual factory §2.2). Missing = no factory. */
+  factory?: ScenarioFactoryLink;
   /** Content version: raised when a published scenario is edited; runs keep the version they played. */
   version?: number;
   /** While a new version of a published scenario is edited: the published copy learners still play. */
@@ -600,6 +604,9 @@ export interface Run {
   agentVersions?: Record<string, number>;
   /** The scenario version this run played. */
   scenarioVersion?: number;
+  /** The factory and its published version this run played (virtual factory §2.4). */
+  factoryId?: string;
+  factoryVersion?: number;
   /** Language the learner played in. */
   lang?: Lang;
   /** Level played (PRD S12). */
