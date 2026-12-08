@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { answerAll, signIn } from "./helpers";
+import { answerAll, doFactoryStep, signIn } from "./helpers";
 
 // The four permanent demo simulations (Health, Safety, Quality, Lean).
 const DEMOS = [
@@ -37,15 +37,15 @@ test("a new browser sees the four demo simulations, with a Health filter", async
     await expect(page.getByText(d.title).first()).toBeVisible();
 
   await page.goto("/app/library");
-  // Six per page: the seventh published simulation (Lean) is on page 2.
+  // Six per page: the seventh and eighth published simulations (Lean, the print walk) are on page 2.
   const main0 = page.getByRole("main");
-  await expect(main0.getByText("Showing 1–6 of 7")).toBeVisible();
+  await expect(main0.getByText("Showing 1–6 of 8")).toBeVisible();
   for (const d of DEMOS.slice(0, 3))
     await expect(main0.getByText(d.title)).toBeVisible();
   await expect(main0.getByText(DEMOS[3].title)).toBeHidden();
   await page.getByRole("button", { name: "Page 2" }).click();
   await expect(main0.getByText(DEMOS[3].title)).toBeVisible();
-  await expect(main0.getByText("Showing 7–7 of 7")).toBeVisible();
+  await expect(main0.getByText("Showing 7–8 of 8")).toBeVisible();
   await page.getByRole("button", { name: "Health", exact: true }).click();
   // A filter goes back to page 1.
   await expect(page.getByRole("button", { name: "Page 2" })).toBeHidden();
@@ -165,7 +165,10 @@ for (const d of DEMOS)
       const answerBox = page.locator("#answer-box");
       const cont = page.getByRole("button", { name: /^Continue/ });
       const option = page.locator("button.group").first();
-      if (await startSim.isVisible().catch(() => false)) {
+      // Health has a factory walk and a hazard hunt (virtual factory F10).
+      if (await page.locator("[data-factory-step]").isVisible().catch(() => false)) {
+        await doFactoryStep(page);
+      } else if (await startSim.isVisible().catch(() => false)) {
         await answerAll(page);
         await startSim.click();
       } else if (await answerBox.isVisible().catch(() => false)) {

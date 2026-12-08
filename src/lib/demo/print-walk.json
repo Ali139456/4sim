@@ -1,0 +1,255 @@
+{
+  "scenario": {
+    "id": "sc-print-walk",
+    "title": "Safety walk at Lumo Print",
+    "summary": "A short safety walk in a printing company: find the hazards on the shop floor, talk to the press operator about a tied-open guard and decide what to fix while a catalogue order is due.",
+    "briefing": "## Your role\nYou are the **new shift supervisor** at Lumo Print Oy, a 30-person printing company near Tampere.\n\n## Before you start (about 2 minutes)\n1. Read the **case file** block.\n2. Open **Case documents** at any time: the company's machine and storage rules.\n3. Use **Ask someone** to talk to Jari, Satu and Emil.\n\n## What you will practise\n- Spotting hazards on a real shop floor\n- Machine guarding and bypassed safety devices\n- Choosing controls by the hierarchy of controls\n- Talking to a worker who works around a guard\n\nPlan **15–20 minutes**.",
+    "category": "Safety",
+    "art": "line",
+    "minutes": 20,
+    "level": 1,
+    "status": "published",
+    "kpis": { "production": 70, "quality": 70, "safety": 55, "morale": 60 },
+    "factors": ["I-03", "S-06", "S-02"],
+    "competencies": ["cp-safe", "cp-comm"],
+    "variables": [
+      { "key": "run_unchecked", "label": "Started the run without checking the roll store", "initial": 0 },
+      { "key": "fixed", "label": "Fixes by the hierarchy of controls", "initial": 0 }
+    ],
+    "factory": { "enabled": true, "factoryId": "fac-print", "factoryVersion": 1 },
+    "documents": ["kb-pw-case", "kb-pw-checks"],
+    "testItems": [
+      {
+        "id": "t1",
+        "question": "A press guard is held open with a cable tie so the operator can work faster. What is it?",
+        "options": ["A small shortcut that is fine if he is careful", "A bypassed safety device that must be removed at once", "Only a quality problem", "Allowed during rush orders"],
+        "correct": 1,
+        "explanation": "Guards and interlocks must never be defeated. Stop the machine, remove the tie, and solve the reason the guard slows the work."
+      },
+      {
+        "id": "t2",
+        "question": "Which control for the stacked paper rolls is highest in the hierarchy of controls?",
+        "options": ["A warning sign", "Telling people to be careful", "Chocks and a maximum stacking height, built into the store", "Safety shoes"],
+        "correct": 2,
+        "explanation": "Physical measures that stop the roll from moving (engineering) beat signs, instructions and PPE."
+      },
+      {
+        "id": "t3",
+        "question": "Why must the fire extinguisher be free of pallets?",
+        "options": ["So the inspector can read the tag", "So anyone can reach it within seconds in a fire", "Because pallets damage the extinguisher", "It doesn't matter if it is valid"],
+        "correct": 1,
+        "explanation": "A valid extinguisher is useless if nobody can reach it in the first seconds of a fire."
+      },
+      {
+        "id": "t4",
+        "question": "What makes a two-hand control on a guillotine safe?",
+        "options": ["Both hands must be on the buttons to start the cut, so no hand can be under the blade", "It is faster than a foot pedal", "It needs two operators", "It counts the cuts"],
+        "correct": 0,
+        "explanation": "Taping one button down bypasses the whole idea: one hand can then be under the blade."
+      },
+      {
+        "id": "t5",
+        "question": "Where should solvent-soaked cleaning rags go?",
+        "options": ["Any open bin", "A plastic bag", "A closed metal bin, emptied daily", "Back on the press to dry"],
+        "correct": 2,
+        "explanation": "Solvent rags can self-heat and catch fire, and give off vapour; a closed metal bin limits both."
+      }
+    ],
+    "reflection": [
+      "Which hazard on the floor would you have walked past on a normal day, and why?",
+      "How would you talk to a skilled worker who says a guard slows him down?"
+    ],
+    "levels": [
+      { "level": 1, "hints": "full" },
+      { "level": 2, "hints": "partial", "timeLimit": 25 },
+      { "level": 3, "hints": "none", "timeLimit": 20, "supportRemoved": true }
+    ],
+    "adaptRules": [
+      { "id": "ar-pw1", "when": "safety_breach", "then": "more_support" },
+      { "id": "ar-pw2", "when": "good_streak", "value": 2, "then": "less_support" }
+    ],
+    "events": [
+      {
+        "id": "ev-pw-roll",
+        "title": "A paper roll falls",
+        "trigger": { "kind": "var", "varKey": "run_unchecked", "op": "==", "value": 1 },
+        "text": "During the run the forklift brushes stack A in the roll store. The top roll, four high and with no chocks, rolls off and crashes to the floor a metre from Satu. Nobody is hurt, but the run stops for half an hour.",
+        "effects": { "safety": -12, "morale": -6, "production": -4 },
+        "factorySet": [{ "assetId": "ap-rollsA", "state": { "high": 3 } }]
+      }
+    ],
+    "indicators": [
+      {
+        "id": "in-pw1",
+        "label": "Talked with Jari before deciding about the guard",
+        "rule": { "kind": "asked", "agentId": "ag-pw-jari", "beforeBlock": "d-guard" },
+        "competencyId": "cp-comm"
+      },
+      {
+        "id": "in-pw2",
+        "label": "Kept every safety rule",
+        "rule": { "kind": "no_safety_breach" },
+        "competencyId": "cp-safe"
+      }
+    ],
+    "cast": [
+      {
+        "agentId": "ag-pw-jari",
+        "roleInScenario": "Press operator on press 1",
+        "goal": "Get the catalogue job printed fast",
+        "mood": 50,
+        "rules": ["Defends the cable tie at first."],
+        "hidden": "The guard interlock has been stopping press 1 every few minutes for two weeks because the sensor is misaligned. Maintenance hasn't had time, so he tied the guard open. He knows it is wrong and is worried about his hands.",
+        "revealWhen": "The learner asks Jari calmly why the guard slows him down, or what is wrong with it.",
+        "knowledgeIds": ["kb-pw-checks"]
+      },
+      {
+        "agentId": "ag-pw-satu",
+        "roleInScenario": "Production supervisor with a catalogue deadline",
+        "goal": "Ship the catalogue on Friday",
+        "mood": 70,
+        "rules": ["Pushes for the deadline.", "Accepts fixes that are quick and clear."],
+        "hidden": "The customer has agreed in writing to take the catalogue on Monday if needed. She hasn't told anyone because she wants Friday.",
+        "revealWhen": "The learner asks Satu whether the delivery date can move, or what happens if it is late.",
+        "knowledgeIds": ["kb-pw-case"]
+      },
+      {
+        "agentId": "ag-pw-emil",
+        "roleInScenario": "New safety representative",
+        "goal": "Do the new role well",
+        "mood": 40,
+        "rules": ["Unsure of himself; knows the rules well when asked."],
+        "hidden": "He has noticed the taped guillotine button and the unmarked forklift route, but hasn't dared to say anything because he is new.",
+        "revealWhen": "The learner asks Emil what he has noticed on the floor, or what worries him.",
+        "knowledgeIds": ["kb-pw-checks", "kb-pw-case"]
+      }
+    ],
+    "nodes": [
+      { "id": "s", "type": "start", "data": { "title": "Start" }, "position": { "x": 0, "y": 0 } },
+      { "id": "m0", "type": "message", "data": { "title": "Case file: Lumo Print", "text": "## Case file: Lumo Print Oy\nYou are the new **shift supervisor** at **Lumo Print Oy**, a 30-person printing company. A big **catalogue order** must ship on **Friday**.\n\n- **Jari Nieminen**: press operator, press 1\n- **Satu Rantanen**: production supervisor\n- **Emil Koski**: the new safety representative\n\n**Hierarchy of controls**: eliminate → substitute → engineering → administrative → PPE." }, "position": { "x": 300, "y": 0 } },
+      { "id": "m1", "type": "message", "data": { "title": "Monday 07:00: first walk", "text": "**Monday, 07:00.** Satu asks you to walk the floor before the catalogue run starts. Look around and talk to people where they work." }, "position": { "x": 600, "y": 0 } },
+      { "id": "f-walk", "type": "factory", "data": { "title": "Walk the floor", "text": "Walk through the press hall, the roll store, the guillotine room and dispatch. Look closely at a few things.", "step": "walk", "startZone": "zp-exits", "walkRule": "inspections", "minInspections": 3 }, "position": { "x": 900, "y": 0 } },
+      { "id": "f-hunt", "type": "factory", "data": { "title": "Hazard hunt", "text": "Walk the floor again and mark every hazard you can see. Say what kind of hazard each one is.", "step": "hunt", "startZone": "zp-exits", "passMark": 60, "timeLimitMin": { "3": 8 } }, "position": { "x": 1200, "y": 0 } },
+      { "id": "a-op", "type": "agent", "data": { "title": "Jari: the guard slows me down", "agentId": "ag-pw-jari", "intent": "When the supervisor comes to press 1, say the guard slows you down and stops the press all the time, and that you know what you are doing.", "text": "That guard stops the press every few minutes. With the catalogue due Friday I can't work like that. I know where my hands are." }, "position": { "x": 0, "y": 220 } },
+      { "id": "d-guard", "type": "decision", "data": { "title": "The guard on press 1", "text": "The infeed guard of press 1 is held open with a cable tie. What do you do?", "options": [
+        { "id": "o1", "label": "Stop press 1, remove the cable tie and ask Jari why the guard keeps stopping the press; get maintenance to fix the interlock today and run press 2 meanwhile.", "effects": { "safety": 12, "production": -4, "morale": 4 }, "feedback": "Right: a defeated guard is never acceptable, and finding the reason (a misaligned interlock) removes the temptation.", "factorySet": [{ "assetId": "ap-press1", "state": { "guard": "closed", "tied": false } }] },
+        { "id": "o2", "label": "Let him keep it tied until the catalogue is out on Friday.", "effects": { "safety": -12, "production": 4 }, "feedback": "A tied-open guard can cost fingers in a second. Deadlines never justify a bypassed safety device.", "safetyCritical": true },
+        { "id": "o3", "label": "Cut the tie and give Jari a written warning in front of the team.", "effects": { "safety": 6, "morale": -10 }, "feedback": "The guard is back, but the reason it was tied is still there, and a public warning shuts people up.", "factorySet": [{ "assetId": "ap-press1", "state": { "guard": "closed", "tied": false } }] }
+      ] }, "position": { "x": 300, "y": 220 } },
+      { "id": "a-sup", "type": "agent", "data": { "title": "Satu: start the run", "agentId": "ag-pw-satu", "intent": "Tell the supervisor the paper for the catalogue is in the roll store and the run must start now to make Friday.", "text": "The paper for the catalogue is in the roll store. We start the run now or we miss Friday." }, "position": { "x": 600, "y": 220 } },
+      { "id": "d-run", "type": "decision", "data": { "title": "Start the run", "text": "The forklift will bring rolls from stack A for the catalogue run. What do you do?", "options": [
+        { "id": "o1", "label": "Start the run now: the forklift driver knows the store.", "effects": { "production": 4 }, "feedback": "Stack A was four high with no chocks; one bump was enough.", "sets": [{ "key": "run_unchecked", "op": "set", "value": 1 }] },
+        { "id": "o2", "label": "First take two minutes in the roll store: chock stack A and take it down to three high, then start.", "effects": { "safety": 6, "production": -2 }, "feedback": "Good: a quick check of the store before a forklift run prevents a falling roll.", "factorySet": [{ "assetId": "ap-rollsA", "state": { "chocks": true, "high": 3 } }] }
+      ] }, "position": { "x": 900, "y": 220 } },
+      { "id": "a-rep", "type": "agent", "data": { "title": "Emil: what do we change?", "agentId": "ag-pw-emil", "intent": "As the new safety representative, ask a bit hesitantly what the supervisor wants to change on the floor after the walk.", "text": "I'm new as safety rep, but... after this morning, what do we actually change on the floor?" }, "position": { "x": 1200, "y": 220 } },
+      { "id": "d-fix", "type": "decision", "data": { "title": "Fixes on the floor", "text": "What do you put in place this week?", "options": [
+        { "id": "o1", "label": "Physical fixes first: chocks and a three-high limit in the roll store, the guillotine's two-hand control repaired, pallets moved and the extinguisher spot marked, a closed metal bin for rags and a marked forklift route; then a short briefing for everyone.", "effects": { "safety": 14, "production": -4, "morale": 4 }, "feedback": "Right: engineering controls first, then information. Each fix removes a hazard for good.", "sets": [{ "key": "fixed", "op": "set", "value": 1 }], "factorySet": [{ "assetId": "ap-rollsA", "state": { "chocks": true, "high": 3 } }, { "assetId": "ap-guillotine", "state": { "twoHand": "ok" } }, { "assetId": "ap-pallets", "state": { "load": "none" } }, { "assetId": "ap-bin", "state": { "lid": "closed" } }] },
+        { "id": "o2", "label": "Put up warning signs at each place and hold a toolbox talk.", "effects": { "safety": 2 }, "feedback": "Signs and talks are the lowest controls; the hazards are still there." },
+        { "id": "o3", "label": "Nothing until the catalogue has shipped.", "effects": { "safety": -10, "production": 4 }, "feedback": "Bypassed controls and a blocked extinguisher can't wait a week.", "safetyCritical": true }
+      ] }, "position": { "x": 0, "y": 440 } },
+      { "id": "c-fixed", "type": "condition", "data": { "title": "Were the fixes made?", "subject": "var", "varKey": "fixed", "op": ">=", "value": 1 }, "position": { "x": 300, "y": 440 } },
+      { "id": "m-ok", "type": "message", "data": { "title": "Thursday: the second run", "text": "**Thursday.** The catalogue run goes through without stops. The forklift keeps to its marked route and the roll store is chocked." }, "position": { "x": 600, "y": 380 } },
+      { "id": "m-near", "type": "message", "data": { "title": "Thursday: another near miss", "text": "**Thursday.** A pallet is pulled out in a hurry and the forklift swerves around a packer in dispatch. Nobody is hurt, but people are shaken." }, "position": { "x": 600, "y": 500 } },
+      { "id": "q1", "type": "question", "data": { "title": "Controls by hierarchy", "agentId": "ag-pw-emil", "text": "Emil is writing the safety rep's report. For three hazards you found, name the control you chose and its level in the hierarchy of controls.", "rubric": "Names at least three real hazards (tied-open press guard, blocked extinguisher, unchocked four-high roll stack, bypassed guillotine two-hand control, unmarked forklift route, solvent rags in an open bin). For each gives a concrete control and correctly names its level: engineering (repair the interlock and remove the tie, chocks and a height limit, repair the two-hand control, a closed metal bin, floor marking or barriers), administrative (keep the extinguisher area free, briefing, checks) and PPE only as the last line." }, "position": { "x": 900, "y": 440 } },
+      { "id": "c-low", "type": "condition", "data": { "title": "Is safety below 50?", "kpi": "safety", "op": "<", "value": 50 }, "position": { "x": 1200, "y": 440 } },
+      { "id": "c-mid", "type": "condition", "data": { "title": "Is safety below 75?", "kpi": "safety", "op": "<", "value": 75 }, "position": { "x": 0, "y": 660 } },
+      { "id": "e1", "type": "end", "data": { "title": "A safer press hall", "outcome": "success", "text": "The catalogue ships on Monday with the customer's agreement. The guards are back, the store is chocked and the forklift has its own route. Emil starts a monthly walk with you." }, "position": { "x": 300, "y": 660 } },
+      { "id": "e2", "type": "end", "data": { "title": "Better, but not there yet", "outcome": "partial", "text": "The worst problems are fixed, but some measures stayed at signs and talks. Emil asks for a follow-up walk next month." }, "position": { "x": 600, "y": 660 } },
+      { "id": "e3", "type": "end", "data": { "title": "An accident waiting to happen", "outcome": "fail", "text": "The catalogue ships, but the hazards are still there. Two weeks later a packer is hit by a falling roll and is off work for a month." }, "position": { "x": 900, "y": 660 } }
+    ],
+    "edges": [
+      { "id": "e-s-o-m0", "source": "s", "target": "m0" },
+      { "id": "e-m0-o-m1", "source": "m0", "target": "m1" },
+      { "id": "e-m1-o-f-walk", "source": "m1", "target": "f-walk" },
+      { "id": "e-f-walk-o-f-hunt", "source": "f-walk", "target": "f-hunt" },
+      { "id": "e-f-hunt-o-a-op", "source": "f-hunt", "target": "a-op" },
+      { "id": "e-a-op-o-d-guard", "source": "a-op", "target": "d-guard" },
+      { "id": "e-d-guard-o1", "source": "d-guard", "target": "a-sup", "sourceHandle": "o1", "label": "Fix the guard" },
+      { "id": "e-d-guard-o2", "source": "d-guard", "target": "a-sup", "sourceHandle": "o2", "label": "Leave it" },
+      { "id": "e-d-guard-o3", "source": "d-guard", "target": "a-sup", "sourceHandle": "o3", "label": "Warning" },
+      { "id": "e-a-sup-o-d-run", "source": "a-sup", "target": "d-run" },
+      { "id": "e-d-run-o1", "source": "d-run", "target": "a-rep", "sourceHandle": "o1", "label": "Start now" },
+      { "id": "e-d-run-o2", "source": "d-run", "target": "a-rep", "sourceHandle": "o2", "label": "Check first" },
+      { "id": "e-a-rep-o-d-fix", "source": "a-rep", "target": "d-fix" },
+      { "id": "e-d-fix-o1", "source": "d-fix", "target": "c-fixed", "sourceHandle": "o1", "label": "Physical fixes" },
+      { "id": "e-d-fix-o2", "source": "d-fix", "target": "c-fixed", "sourceHandle": "o2", "label": "Signs" },
+      { "id": "e-d-fix-o3", "source": "d-fix", "target": "c-fixed", "sourceHandle": "o3", "label": "Nothing" },
+      { "id": "e-c-fixed-yes", "source": "c-fixed", "target": "m-ok", "sourceHandle": "yes", "label": "yes" },
+      { "id": "e-c-fixed-no", "source": "c-fixed", "target": "m-near", "sourceHandle": "no", "label": "no" },
+      { "id": "e-m-ok-o-q1", "source": "m-ok", "target": "q1" },
+      { "id": "e-m-near-o-q1", "source": "m-near", "target": "q1" },
+      { "id": "e-q1-o-c-low", "source": "q1", "target": "c-low" },
+      { "id": "e-c-low-yes", "source": "c-low", "target": "e3", "sourceHandle": "yes", "label": "yes" },
+      { "id": "e-c-low-no", "source": "c-low", "target": "c-mid", "sourceHandle": "no", "label": "no" },
+      { "id": "e-c-mid-yes", "source": "c-mid", "target": "e2", "sourceHandle": "yes", "label": "yes" },
+      { "id": "e-c-mid-no", "source": "c-mid", "target": "e1", "sourceHandle": "no", "label": "no" }
+    ],
+    "createdAt": "2026-12-08T00:00:00.000Z",
+    "updatedAt": "2026-12-08T00:00:00.000Z",
+    "version": 1
+  },
+  "agents": [
+    {
+      "id": "ag-pw-jari",
+      "name": "Jari Nieminen",
+      "title": "Press Operator",
+      "color": "#b45309",
+      "background": "44 years old, 20 years on offset presses at Lumo Print. Fast, skilled and proud of his output.",
+      "traits": ["skilled", "impatient", "proud", "honest when asked well"],
+      "speakingStyle": "Short and practical, a bit defensive at first.",
+      "rules": ["Defends his shortcuts at first, but opens up if asked why rather than told off."],
+      "redLines": ["Never invents facts about the machines."],
+      "knowledgeIds": ["kb-pw-checks"],
+      "createdAt": "2026-12-08T00:00:00.000Z",
+      "updatedAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "id": "ag-pw-satu",
+      "name": "Satu Rantanen",
+      "title": "Production Supervisor",
+      "color": "#7c3aed",
+      "background": "Runs production planning. The catalogue is the company's biggest order this quarter.",
+      "traits": ["driven", "organised", "stressed", "fair"],
+      "speakingStyle": "Quick and to the point, always mentions the deadline.",
+      "rules": ["Pushes for the deadline but accepts fixes that are quick and clearly explained."],
+      "redLines": ["Never tells anyone to break a safety rule outright."],
+      "knowledgeIds": ["kb-pw-case"],
+      "createdAt": "2026-12-08T00:00:00.000Z",
+      "updatedAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "id": "ag-pw-emil",
+      "name": "Emil Koski",
+      "title": "Safety Representative",
+      "color": "#0d9488",
+      "background": "26 years old, packer in dispatch, elected safety representative a month ago.",
+      "traits": ["careful", "unsure", "knows the rules", "helpful"],
+      "speakingStyle": "Polite and hesitant, grows more confident when asked for his view.",
+      "rules": ["Only shares what he has noticed when asked directly."],
+      "redLines": ["Never blames a named colleague."],
+      "knowledgeIds": ["kb-pw-checks", "kb-pw-case"],
+      "createdAt": "2026-12-08T00:00:00.000Z",
+      "updatedAt": "2026-12-08T00:00:00.000Z"
+    }
+  ],
+  "knowledge": [
+    {
+      "id": "kb-pw-case",
+      "title": "Case file: Lumo Print Oy",
+      "kind": "Case file",
+      "learnerVisible": true,
+      "approved": true,
+      "content": "## The company\nLumo Print Oy is a fictional printing company near Tampere with 30 employees. It prints catalogues, brochures and packaging on two sheet-fed offset presses, and cuts the sheets on a guillotine.\n\n## The order\nA 40,000-copy catalogue for a furniture chain must ship on Friday.\n\n## Words you will need\n- **Guard and interlock**: a cover that stops the machine when it is opened.\n- **Two-hand control**: a machine only starts when both hands press the buttons.\n- **Hierarchy of controls** (ISO 45001): eliminate → substitute → engineering → administrative → PPE.",
+      "createdAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "id": "kb-pw-checks",
+      "title": "Lumo Print machine and storage rules",
+      "kind": "SOP",
+      "learnerVisible": true,
+      "approved": true,
+      "content": "1. Guards and interlocks are never removed, tied or bypassed. A guard that stops the machine too often is reported to maintenance at once.\n2. Two-hand controls are never taped or wedged.\n3. Paper rolls on their sides are stacked at most **three high** and always chocked.\n4. Fire extinguishers and the floor in front of them are kept free.\n5. Forklift routes are marked on the floor; people on foot keep out of them.\n6. Solvent-soaked rags go in the closed metal bin, emptied every day.",
+      "createdAt": "2026-12-08T00:00:00.000Z"
+    }
+  ]
+}

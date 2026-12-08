@@ -605,7 +605,7 @@ export const useStore = create<State>()(
     {
       name: "4sim-store-v1",
       storage: createJSONStorage(() => localStorage),
-      version: 10,
+      version: 11,
       onRehydrateStorage: () => (state) => {
         setGradingConfig(state?.grading);
         if (state?.lang) setFormatLang(state.lang);
@@ -647,6 +647,12 @@ export const useStore = create<State>()(
             factories: Array.isArray(s.factories) ? s.factories : [],
             factoryVersions: s.factoryVersions ?? {},
           }));
+        }
+        if (from < 11 && s.scenarios && s.agents && s.knowledge) {
+          // v11: the seed factories fac-joinery and fac-print, the factory steps in the Health
+          // simulation and the new printing-company walk (virtual factory F10).
+          Object.assign(s, mergeSeedFactories({ factories: s.factories ?? [], factoryVersions: s.factoryVersions ?? {} }));
+          s = mergeDemoPacks(s as State);
         }
         return s as State;
       },

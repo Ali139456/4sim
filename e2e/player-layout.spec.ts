@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { answerAll, signIn } from "./helpers";
+import { answerAll, doFactoryStep, signIn } from "./helpers";
 
 // Round 6 task 0: the simulation room is readable. One scroll area (the story feed), the
 // decision inline at the end of the feed, a thin chat bar, 16 px text with A+ to 18 / 20 px.
@@ -72,7 +72,10 @@ async function until(page: Page, what: "decision" | "question") {
     const startSim = page.getByRole("button", { name: "Start the simulation" });
     const cont = page.getByRole("button", { name: /^Continue/ });
     const options = page.locator("button.group");
-    if (await startSim.isVisible().catch(() => false)) {
+    // Health has a factory walk and a hazard hunt (virtual factory F10).
+    if (await page.locator("[data-factory-step]").isVisible().catch(() => false)) {
+      await doFactoryStep(page);
+    } else if (await startSim.isVisible().catch(() => false)) {
       await answerAll(page);
       await startSim.click();
     } else if (

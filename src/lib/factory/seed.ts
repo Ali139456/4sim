@@ -2,9 +2,11 @@
 // published as version 1, so scenarios can pin it.
 
 import type { Factory, FactoryVersions } from "./types";
+import { joineryFactory } from "./seeds/joinery";
+import { printFactory } from "./seeds/print";
 import { hasUnpublishedChanges, publishFactory } from "./versions";
 
-export const seedFactories: Factory[] = [];
+export const seedFactories: Factory[] = [joineryFactory, printFactory];
 
 /** Working copies and frozen version 1 of the seeds. */
 export function seedFactoryState(list: Factory[] = seedFactories): { factories: Factory[]; factoryVersions: FactoryVersions } {
