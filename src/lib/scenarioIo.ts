@@ -75,7 +75,7 @@ export function exportBundle(
   };
 }
 
-const BLOCK_TYPES: BlockType[] = ["start", "message", "agent", "decision", "question", "condition", "scene", "end"];
+const BLOCK_TYPES: BlockType[] = ["start", "message", "agent", "decision", "question", "condition", "scene", "end", "factory"];
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const isStr = (x: unknown): x is string => typeof x === "string" && x.length > 0;
 

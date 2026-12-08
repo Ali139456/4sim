@@ -1,7 +1,7 @@
 "use client";
 
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
-import { CircleDot, Clapperboard, Flag, GitBranch, HelpCircle, MessageSquare, Split, UserRound, AlertTriangle } from "lucide-react";
+import { CircleDot, Clapperboard, Flag, GitBranch, HelpCircle, MessageSquare, Split, UserRound, AlertTriangle, Factory } from "lucide-react";
 import type { Block, BlockType, Scenario } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { describeCondition } from "@/lib/engine";
@@ -16,6 +16,7 @@ export const BLOCK_META: Record<BlockType, { label: string; color: string; icon:
   condition: { label: "Check", color: "#d97706", icon: Split, hint: "Branches on a KPI, a story variable, a character's stress or an earlier choice" },
   scene: { label: "Scene", color: "#0891b2", icon: Clapperboard, hint: "A new place or moment: title, short description and an optional picture" },
   end: { label: "End", color: "#dc2626", icon: Flag, hint: "Outcome and debrief" },
+  factory: { label: "Factory step", color: "#b45309", icon: Factory, hint: "The learner walks the virtual factory, then returns to the story" },
 };
 
 export type BlockNode = Node<{ block: Block; issue?: boolean; scenario?: Scenario }, "block">;

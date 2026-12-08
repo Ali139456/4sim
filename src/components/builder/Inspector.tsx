@@ -28,6 +28,7 @@ import { HotspotEditor, parseVideo } from "../Media";
 import { EMOTIONS, ERROR_TYPES } from "@/lib/adapt";
 import { Button, Field, IconButton, Input, Textarea, cn } from "../ui";
 import { MdTextarea } from "../MdTextarea";
+import { pinnedFactory } from "@/lib/factory/versions";
 import { BLOCK_META } from "./nodes";
 
 export function Inspector({
@@ -294,7 +295,9 @@ export function Inspector({
                       ? "Ending text"
                       : block.type === "scene"
                         ? "What the learner sees"
-                        : "Narration"
+                        : block.type === "factory"
+                          ? "Task for the learner"
+                          : "Narration"
             }
             hint={
               block.type === "agent"
@@ -433,6 +436,10 @@ export function Inspector({
             block={block}
             setData={setData}
           />
+        )}
+
+        {block.type === "factory" && (
+          <FactoryStepFields scenario={scenario} data={d} setData={setData} />
         )}
 
         {block.type === "scene" && (
@@ -1145,5 +1152,62 @@ function Group({
       {children}
       {hint && <span className="block text-[12px] text-muted">{hint}</span>}
     </div>
+  );
+}
+
+const FACTORY_STEPS: { id: NonNullable<BlockData["step"]>; label: string; ready: boolean }[] = [
+  { id: "walk", label: "Walk around", ready: true },
+  { id: "hunt", label: "Hazard hunt", ready: false },
+  { id: "measure", label: "Measure", ready: false },
+  { id: "run", label: "Run the line", ready: false },
+  { id: "vsm", label: "Value stream map", ready: false },
+];
+
+/** Factory step (virtual factory §5): which step and where the learner starts. */
+function FactoryStepFields({
+  scenario,
+  data,
+  setData,
+}: {
+  scenario: Scenario;
+  data: BlockData;
+  setData: (patch: Partial<BlockData>) => void;
+}) {
+  const versions = useStore((s) => s.factoryVersions);
+  const factory = pinnedFactory(scenario.factory, versions);
+  return (
+    <>
+      <Field label="Step">
+        <select
+          value={data.step ?? "walk"}
+          onChange={(e) => setData({ step: e.target.value as BlockData["step"] })}
+          className="h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-3 text-sm"
+        >
+          {FACTORY_STEPS.map((x) => (
+            <option key={x.id} value={x.id} disabled={!x.ready}>
+              {x.ready ? x.label : `${x.label} (coming later)`}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field
+        label="Start in zone"
+        hint={factory ? undefined : "Pick and publish a factory in the Details tab first."}
+      >
+        <select
+          value={data.startZone ?? ""}
+          onChange={(e) => setData({ startZone: e.target.value || undefined })}
+          disabled={!factory}
+          className="h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-3 text-sm"
+        >
+          <option value="">Where the learner last was</option>
+          {factory?.zones.map((z) => (
+            <option key={z.id} value={z.id}>
+              {z.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+    </>
   );
 }

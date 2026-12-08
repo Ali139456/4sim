@@ -463,6 +463,12 @@ export function validateScenario(s: Scenario): Issue[] {
         text: `"${n.data.title ?? n.type}" leads nowhere.`,
         blockId: n.id,
       });
+    if (n.type === "factory" && !s.factory?.enabled)
+      issues.push({
+        level: "error",
+        text: `"${n.data.title ?? n.type}" is a factory step, but this scenario has no factory turned on.`,
+        blockId: n.id,
+      });
     if ((n.type === "agent" || n.type === "question") && !n.data.agentId)
       issues.push({
         level: "error",

@@ -141,6 +141,19 @@ import { levelSupportLines } from "@/lib/levelText";
 import { playFeedback } from "@/lib/decisionFeedback";
 import { optionOrders, orderedOptions, shuffleOn } from "@/lib/optionOrder";
 import { TEXT_SIZES, useTextSize } from "@/lib/textSize";
+import { runFactory } from "@/lib/factory/versions";
+import { currentZone, locationContext, runFactoryView, stepSummary } from "@/lib/factory/runtime";
+import { playDocAccess } from "@/lib/factory/inspect";
+import { FactoryViewer } from "@/components/factory/FactoryViewer";
+import {
+  FactoryStepBar,
+  FactorySummaryCard,
+  FactoryWaitingCard,
+  PlayTabs,
+  StoryRail,
+  lastStoryEvent,
+  type PlayView,
+} from "@/components/factory/PlayFactory";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
@@ -261,6 +274,12 @@ function Room({ scenario }: { scenario: Scenario }) {
   const [ownOpen, setOwnOpen] = useState(false);
   /** Plant status + In the room; folded to a KPI strip by default below 1440 px. */
   const [panelOpen, setPanelOpen] = useState(true);
+  /** Story feed or the virtual factory (virtual factory §3.1). */
+  // Kept per run, so a new or resumed run starts on the story unless it is inside a factory step.
+  const [viewOf, setViewOf] = useState<{ runId?: string; view: PlayView }>({ view: "story" });
+  const view: PlayView = viewOf.runId === run?.id ? viewOf.view : "story";
+  const setView = (v: PlayView) => setViewOf({ runId: runRef.current?.id, view: v });
+  const factoryVersions = useStore((s) => s.factoryVersions);
   const [textStep, setTextStep] = useTextSize(session.email);
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
@@ -366,6 +385,24 @@ function Room({ scenario }: { scenario: Scenario }) {
     commit({ ...r, flags: [...(r.flags ?? []), f] });
   }
 
+  /** Where the learner stands, for the character's chat context (virtual factory §3.4). */
+  function factoryLocationFor(agentId: string, r: Run): string | undefined {
+    const f = runFactory(r, scenario, useStore.getState().factoryVersions);
+    if (!f) return undefined;
+    const v = runFactoryView(f, scenario, r);
+    return locationContext(v.factory, currentZone(f, r), agentId, v.people) || undefined;
+  }
+
+  /** The learner finished a factory step: post the summary card and carry on with the story. */
+  function finishFactoryStep(b: Block) {
+    const r = runRef.current!;
+    const f = runFactory(r, scenario, useStore.getState().factoryVersions);
+    const sum = f ? stepSummary(f, r.events, b.id) : { zones: [], inspected: [], seconds: 0 };
+    push({ kind: "factory_step_done", blockId: b.id, step: b.data.step ?? "walk", ...sum, at: now() });
+    setView("story");
+    advanceFrom(nextId(scenario, b.id));
+  }
+
   async function voiceLine(
     agentId: string,
     {
@@ -397,6 +434,7 @@ function Room({ scenario }: { scenario: Scenario }) {
           ...opts,
           // The learner's own name never reaches the AI (PRD G05).
           redactNames: [session.name],
+          factoryLocation: factoryLocationFor(agentId, r),
           onText: (soFar) => {
             setTyping(null);
             setStream({ agentId, text: soFar });
@@ -794,6 +832,26 @@ function Room({ scenario }: { scenario: Scenario }) {
         setBusy(false);
         return;
       }
+      if (b.type === "factory") {
+        const r = runRef.current!;
+        const f = runFactory(r, scenario, useStore.getState().factoryVersions);
+        // No playable factory (not published, or turned off): the story carries on.
+        if (!f) {
+          cur = nextId(scenario, b.id);
+          continue;
+        }
+        const zoneId =
+          b.data.startZone && f.zones.some((z) => z.id === b.data.startZone)
+            ? b.data.startZone
+            : currentZone(f, r);
+        push(
+          { kind: "factory_enter", zoneId, blockId: b.id, at: now() },
+          { currentBlockId: b.id, factoryZone: zoneId },
+        );
+        setView("factory");
+        setBusy(false);
+        return;
+      }
       if (b.type === "end") {
         await sleep(400);
         finish(b);
@@ -830,6 +888,13 @@ function Room({ scenario }: { scenario: Scenario }) {
     if (!cur) return advanceFrom(r.currentBlockId);
     if (cur.type === "question")
       setDraft(r.draft?.blockId === cur.id ? r.draft.text : "");
+    if (cur.type === "factory") {
+      // Already in the factory step: open it again; otherwise start it.
+      if (r.events.some((e) => e.kind === "factory_enter" && e.blockId === cur.id))
+        setView("factory");
+      else advanceFrom(cur.id);
+      return;
+    }
     if (
       cur.type === "decision" ||
       cur.type === "question" ||
@@ -1662,6 +1727,38 @@ function Room({ scenario }: { scenario: Scenario }) {
     setRun(runRef.current);
   };
 
+  // The virtual factory (virtual factory §3.1): a tab next to the feed, and full width during a factory step.
+  const plant =
+    !done && scenario.factory?.enabled
+      ? runFactory(run, scenario, factoryVersions)
+      : undefined;
+  const plantNow = plant ? runFactoryView(plant, scenario, run) : undefined;
+  const zoneHere = plant ? currentZone(plant, run) : "";
+  const factoryStep =
+    plant && current?.type === "factory" ? current : undefined;
+  const stepNow = factoryStep && plant ? stepSummary(plant, run.events, factoryStep.id) : null;
+  const showFactory = !!plantNow && view === "factory";
+  const plantCast = scenario.cast.map((c) => {
+    const a = agentOf(c.agentId);
+    return {
+      id: c.agentId,
+      name: a?.name ?? c.agentId,
+      title: a?.title,
+      color: a?.color ?? "#64748b",
+    };
+  });
+  const openView = (v: PlayView) => {
+    if (v === "factory" && view !== "factory" && plant)
+      push({ kind: "factory_enter", zoneId: zoneHere, at: now() });
+    setView(v);
+  };
+  const railLast = lastStoryEvent(run.events);
+  const railSpeaker = stream
+    ? agentOf(stream.agentId)?.name
+    : railLast?.kind === "agent"
+      ? agentOf(railLast.agentId)?.name
+      : undefined;
+
   return (
     <div className="flex h-full">
       <div className="flex min-w-0 flex-1 flex-col bg-bg">
@@ -1798,13 +1895,121 @@ function Room({ scenario }: { scenario: Scenario }) {
             <PanelRightOpen size={17} />
           </button>
         </div>
+        {plant && (
+          <PlayTabs
+            view={showFactory ? "factory" : "story"}
+            onChange={openView}
+            stepOpen={!!factoryStep}
+            t={t}
+          />
+        )}
+        {showFactory && plantNow && (
+          <div
+            id="play-panel-factory"
+            role="tabpanel"
+            aria-labelledby="play-tab-factory"
+            className="flex min-h-0 flex-1"
+          >
+            {factoryStep && (
+              <StoryRail
+                last={railLast}
+                speaker={railSpeaker}
+                live={stream?.text}
+                onBack={() => setView("story")}
+                t={t}
+              />
+            )}
+            <div className="flex min-w-0 flex-1 flex-col">
+              {factoryStep && stepNow && (
+                <FactoryStepBar
+                  step={factoryStep.data.step ?? "walk"}
+                  title={factoryStep.data.title}
+                  task={factoryStep.data.text}
+                  zones={stepNow.zones.length}
+                  inspected={stepNow.inspected.length}
+                  busy={busy}
+                  onDone={() => finishFactoryStep(factoryStep)}
+                  t={t}
+                />
+              )}
+              <FactoryViewer
+                factory={plantNow.factory}
+                people={plantNow.people}
+                cast={plantCast}
+                zoneId={zoneHere}
+                onMove={(z, seconds) =>
+                  push(
+                    {
+                      kind: "factory_move",
+                      from: zoneHere,
+                      to: z.id,
+                      seconds,
+                      at: now(),
+                    },
+                    { factoryZone: z.id },
+                  )
+                }
+                onInspect={(tg) => {
+                  if (tg.kind === "asset")
+                    push({
+                      kind: "factory_inspect",
+                      assetId: tg.id,
+                      zoneId: zoneHere,
+                      at: now(),
+                    });
+                }}
+                onAsk={(agentId) => {
+                  setTalkTo(agentId);
+                  setTimeout(
+                    () =>
+                      document
+                        .querySelector<HTMLElement>(
+                          "[data-factory-chat] textarea, [data-factory-chat] input[type=text]",
+                        )
+                        ?.focus(),
+                    0,
+                  );
+                }}
+                knowledge={allDocs}
+                docAccess={playDocAccess(scenario, run)}
+                onOpenDoc={openDocument}
+                className="min-h-0 flex-1 p-3"
+              />
+              <div
+                data-factory-chat
+                className="shrink-0 border-t border-line bg-surface px-3 py-3"
+              >
+                <ChatBox
+                  cast={scenario.cast.map((c) => ({
+                    id: c.agentId,
+                    name: agentOf(c.agentId)?.name ?? c.agentId,
+                  }))}
+                  talkTo={talkTo}
+                  setTalkTo={setTalkTo}
+                  input={input}
+                  setInput={setInput}
+                  onSend={() => {
+                    if (!busy) ask();
+                  }}
+                  speech={speech}
+                  placeholder={t("typeMessage")}
+                  names={[session.name]}
+                />
+              </div>
+            </div>
+          </div>
+        )}
         <div
+          id="play-panel-story"
           ref={feedRef}
           onScroll={onFeedScroll}
           onWheel={learnerScrolled}
           onTouchMove={learnerScrolled}
           onKeyDown={learnerScrolled}
-          className="relative min-h-0 flex-1 overflow-y-auto"
+          className={cn(
+            "relative min-h-0 flex-1 overflow-y-auto",
+            showFactory && "hidden",
+          )}
           tabIndex={0}
           role="region"
           aria-label={t("Scene")}
@@ -1866,6 +2071,9 @@ function Room({ scenario }: { scenario: Scenario }) {
                   <Typing />
                 </div>
               </div>
+            )}
+            {factoryStep && !showFactory && (
+              <FactoryWaitingCard onOpen={() => openView("factory")} t={t} />
             )}
             {!done && waiting?.type === "decision" && (
               <section
@@ -2171,6 +2379,7 @@ function Room({ scenario }: { scenario: Scenario }) {
         </div>
 
         {!done &&
+          !showFactory &&
           (waiting?.type === "decision" || waiting?.type === "question") && (
             <div className="shrink-0 border-t border-line bg-surface">
               <div className="mx-auto max-w-[calc(min(72ch,680px)+3rem)] px-3 py-3 sm:px-6">
@@ -2502,7 +2711,15 @@ function EventView({
   canOpen: (docId: string) => boolean;
   onOpenDoc: (docId: string) => void;
 }) {
-  if (e.kind === "reveal" || e.kind === "test_order") return null;
+  if (
+    e.kind === "reveal" ||
+    e.kind === "test_order" ||
+    e.kind === "factory_enter" ||
+    e.kind === "factory_move" ||
+    e.kind === "factory_inspect"
+  )
+    return null;
+  if (e.kind === "factory_step_done") return <FactorySummaryCard e={e} t={t} />;
   if (e.kind === "advice")
     return (
       <div className="animate-rise flex items-start gap-3 rounded-2xl border border-ai/30 bg-ai-soft/50 px-4 py-3">

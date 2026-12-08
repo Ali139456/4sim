@@ -103,7 +103,11 @@ export type BlockType =
   | "question"
   | "condition"
   | "scene"
+  | "factory"
   | "end";
+
+/** A factory step (virtual factory §5): one block type with a step. */
+export type FactoryStep = "walk" | "hunt" | "measure" | "run" | "vsm";
 
 export interface DecisionOption {
   id: string; // also used as the source handle id on the canvas
@@ -173,6 +177,10 @@ export interface BlockData {
   /** Narration and scene blocks: an audio clip with its caption (PRD M07). */
   audio?: string;
   audioCaption?: string;
+  /** Factory blocks (virtual factory §5): which step. */
+  step?: FactoryStep;
+  /** Factory blocks: the zone the learner starts in (default: the first zone, or where they were). */
+  startZone?: string;
   [key: string]: unknown;
 }
 
@@ -572,6 +580,22 @@ export type RunEvent =
       phase: "pre" | "post";
       order: number[][];
       at: string;
+    }
+  /** The learner opened the factory, from the tab or a factory step (virtual factory §8). */
+  | { kind: "factory_enter"; zoneId: string; blockId?: string; at: string }
+  /** The learner moved to another zone; `seconds` is the simulated walking time (§3.2). */
+  | { kind: "factory_move"; from: string; to: string; seconds: number; at: string }
+  /** The learner looked at an asset (§3.3). */
+  | { kind: "factory_inspect"; assetId: string; zoneId: string; at: string }
+  /** A factory step ended; posted to the feed as a summary card (§3.1, §5.1). Names are kept as shown. */
+  | {
+      kind: "factory_step_done";
+      blockId: string;
+      step: FactoryStep;
+      zones: string[];
+      inspected: string[];
+      seconds: number;
+      at: string;
     };
 
 export interface Run {
@@ -608,6 +632,8 @@ export interface Run {
   agentVersions?: Record<string, number>;
   /** The scenario version this run played. */
   scenarioVersion?: number;
+  /** The zone the learner is standing in (virtual factory §3.2). */
+  factoryZone?: string;
   /** The factory and its published version this run played (virtual factory §2.4). */
   factoryId?: string;
   factoryVersion?: number;

@@ -105,3 +105,42 @@ export function locationContext(f: Factory, zoneId: string, agentId: string, peo
   const text = `${head}${list ? ` Visible now: ${list}.` : ""}${tail}`;
   return text.length > LOCATION_MAX ? `${text.slice(0, LOCATION_MAX - 1)}…` : text;
 }
+
+/** The zone the learner stands in: the run's zone when the factory still has it, else the first zone. */
+export function currentZone(f: Factory, run: Pick<Run, "factoryZone">): string {
+  return run.factoryZone && f.zones.some((z) => z.id === run.factoryZone) ? run.factoryZone : (f.zones[0]?.id ?? "");
+}
+
+export interface StepSummary {
+  /** Zone names in the order first visited, the start zone first. */
+  zones: string[];
+  /** Asset labels in the order first inspected. */
+  inspected: string[];
+  /** Simulated walking time. */
+  seconds: number;
+}
+
+/** What the learner did in a factory step, from the step's `factory_enter` on (spec §5.1 output). */
+export function stepSummary(f: Factory, events: Run["events"], blockId: string): StepSummary {
+  let from = -1;
+  events.forEach((e, i) => {
+    if (e.kind === "factory_enter" && e.blockId === blockId) from = i;
+  });
+  if (from < 0) return { zones: [], inspected: [], seconds: 0 };
+  const zoneIds: string[] = [];
+  const assetIds: string[] = [];
+  let seconds = 0;
+  const add = (list: string[], id: string) => {
+    if (!list.includes(id)) list.push(id);
+  };
+  for (const e of events.slice(from)) {
+    if (e.kind === "factory_enter") add(zoneIds, e.zoneId);
+    else if (e.kind === "factory_move") {
+      add(zoneIds, e.to);
+      seconds += e.seconds;
+    } else if (e.kind === "factory_inspect") add(assetIds, e.assetId);
+  }
+  const zoneName = (id: string) => f.zones.find((z) => z.id === id)?.name ?? id;
+  const assetName = (id: string) => f.assets.find((a) => a.id === id)?.label ?? id;
+  return { zones: zoneIds.map(zoneName), inspected: assetIds.map(assetName), seconds: Math.round(seconds * 10) / 10 };
+}

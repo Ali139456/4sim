@@ -709,6 +709,7 @@ function Canvas({
     if (type === "condition")
       Object.assign(data, { kpi: "safety", op: "<", value: 50 });
     if (type === "end") data.outcome = "success";
+    if (type === "factory") data.step = "walk";
     if (type === "agent" || type === "question")
       data.agentId = scenario.cast[0]?.agentId;
     const after = drop
@@ -941,7 +942,7 @@ function Canvas({
             <Sparkles size={15} /> Co-Builder
           </button>
         )}
-        {PALETTE.map((type) => {
+        {[...PALETTE, ...(scenario.factory?.enabled ? (["factory"] as BlockType[]) : [])].map((type) => {
           const m = BLOCK_META[type];
           return (
             <button
