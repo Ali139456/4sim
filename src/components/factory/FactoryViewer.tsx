@@ -4,7 +4,7 @@
 // current zone's description and the inspect panel. Moving teleports and reports a simulated walking
 // time (§3.2). Clicking a machine opens the inspect panel (§3.3); clicking a person asks them (§3.4).
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { MapPin } from "lucide-react";
 import { cn, Segmented } from "@/components/ui";
 import { useT } from "@/lib/i18n";
@@ -14,11 +14,20 @@ import { walkSeconds } from "@/lib/factory/plant";
 import { assetDocs, learnerAccess, peopleHere, type DocAccess } from "@/lib/factory/inspect";
 import type { Factory, PersonSlot, Zone } from "@/lib/factory/types";
 import type { KnowledgeDoc } from "@/lib/types";
-import { PlantView, type CastMember, type PlantTarget } from "./PlantView";
+import { PlantView, type CastMember, type PlanMark, type PlantTarget } from "./PlantView";
 import { ListView } from "./ListView";
 import { InspectPanel } from "./InspectPanel";
 
-export type { CastMember, PlantTarget };
+export type { CastMember, PlanMark, PlantTarget };
+
+/** Hazard hunt controls (spec §5.2). */
+export interface HuntControls {
+  marks: PlanMark[];
+  /** A floor point in the current zone (tiles). */
+  onPlace: (x: number, y: number) => void;
+  onMarkAsset: (assetId: string) => void;
+  onPickMark: (id: string) => void;
+}
 
 export function FactoryViewer({
   factory,
@@ -32,8 +41,16 @@ export function FactoryViewer({
   docAccess = learnerAccess,
   onOpenDoc,
   theme: themeProp,
+  allowedZones,
+  hunt,
+  side,
   className,
 }: {
+  /** Zones the learner may enter in this step (empty or missing = all). */
+  allowedZones?: string[];
+  hunt?: HuntControls;
+  /** Shown beside the plan when no machine is being looked at (the hunt's marks). */
+  side?: ReactNode;
   factory: Factory;
   /** Visible people; defaults to every slot. */
   people?: PersonSlot[];
@@ -56,13 +73,15 @@ export function FactoryViewer({
   const { theme } = useTheme();
   const pal = palette(themeProp ?? theme);
   const [mode, setMode] = useState<"plan" | "list">("plan");
+  const [tool, setTool] = useState<"look" | "mark">("look");
+  const allowed = (id: string) => !allowedZones?.length || allowedZones.includes(id);
   const [inspected, setInspected] = useState<string | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const zone = factory.zones.find((z) => z.id === zoneId);
   const asset = factory.assets.find((a) => a.id === inspected && a.zoneId === zoneId);
 
   const move = (to: Zone) => {
-    if (to.id === zoneId) return;
+    if (to.id === zoneId || !allowed(to.id)) return;
     setInspected(null);
     onMove(to, walkSeconds(zone, to));
   };
@@ -96,18 +115,32 @@ export function FactoryViewer({
             { value: "list", label: t("List") },
           ]}
         />
+        {hunt && mode === "plan" && (
+          <Segmented
+            value={tool}
+            onChange={setTool}
+            items={[
+              { value: "look", label: t("Look") },
+              { value: "mark", label: t("Mark") },
+            ]}
+          />
+        )}
         <nav aria-label={t("Zones")} className="flex flex-wrap gap-1.5">
           {factory.zones.map((z) => {
             const here = z.id === zoneId;
+            const off = !allowed(z.id);
             return (
               <button
                 key={z.id}
                 type="button"
                 aria-current={here ? "location" : undefined}
+                disabled={off}
+                title={off ? t("Not part of this step") : undefined}
                 onClick={() => move(z)}
                 className={cn(
                   "inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-[14px] font-medium",
                   here ? "border-brand bg-brand text-white" : "border-line bg-surface text-ink hover:bg-subtle",
+                  off && "cursor-not-allowed opacity-45 hover:bg-surface",
                 )}
               >
                 {here && <MapPin size={14} aria-hidden />}
@@ -128,9 +161,28 @@ export function FactoryViewer({
       <div className="relative flex min-h-0 flex-1 gap-3">
         <div className="min-w-0 flex-1">
           {mode === "plan" ? (
-            <PlantView factory={factory} people={people} cast={cast} zoneId={zoneId} pal={pal} onMove={move} onInspect={pick} />
+            <PlantView
+              factory={factory}
+              people={people}
+              cast={cast}
+              zoneId={zoneId}
+              pal={pal}
+              onMove={move}
+              onInspect={pick}
+              marks={hunt?.marks}
+              onPlace={hunt && tool === "mark" ? hunt.onPlace : undefined}
+              onPickMark={hunt?.onPickMark}
+            />
           ) : (
-            <ListView factory={factory} people={people} cast={cast} zoneId={zoneId} onMove={move} onInspect={pick} />
+            <ListView
+              factory={factory}
+              people={people}
+              cast={cast}
+              zoneId={zoneId}
+              onMove={move}
+              onInspect={pick}
+              onMarkAsset={hunt ? (id) => hunt.onMarkAsset(id) : undefined}
+            />
           )}
         </div>
         {asset && (
@@ -144,9 +196,21 @@ export function FactoryViewer({
               cast={cast}
               onOpenDoc={(d) => onOpenDoc?.(d)}
               onAsk={onAsk}
+              onMark={
+                hunt
+                  ? () => {
+                      const id = asset.id;
+                      setInspected(null);
+                      hunt.onMarkAsset(id);
+                    }
+                  : undefined
+              }
               onClose={close}
             />
           </div>
+        )}
+        {!asset && side && (
+          <div className="absolute inset-y-0 right-0 z-10 w-[min(340px,100%)] xl:static xl:w-[320px] xl:shrink-0">{side}</div>
         )}
       </div>
     </div>

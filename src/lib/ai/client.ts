@@ -19,7 +19,7 @@ import type {
   Scenario,
   SourceRef,
 } from "../types";
-import { autoLayout, openAnswers } from "../engine";
+import { answerQuestion, autoLayout, openAnswers } from "../engine";
 import { doubleMarked } from "../calibration";
 import type { AgentReplyInput, AssessResult, CoBuilderDraft } from "./server";
 import { noteAiCall, setAiConfigured } from "./health";
@@ -829,7 +829,7 @@ export async function assessRun(
               title: scenario.title,
               briefing: scenario.briefing || scenario.summary,
             },
-            question: a.block?.data.text ?? "",
+            question: answerQuestion(a.block),
             rubric: withCompetency(
               a.block?.data.rubric ?? "",
               competencies.find((c) => c.id === a.block?.data.competencyId),

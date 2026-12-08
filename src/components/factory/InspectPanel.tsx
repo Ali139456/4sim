@@ -5,7 +5,7 @@
 // The same panel opens for every asset, hazard or not, and shows nothing from hotspots.
 
 import { useEffect, useRef, type KeyboardEvent } from "react";
-import { FileText, Lock, MessageCircle, X } from "lucide-react";
+import { FileText, Lock, MapPinPlus, MessageCircle, X } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { assetRenderer } from "@/lib/factory/assets/registry";
 import type { Palette } from "@/lib/factory/assets/palette";
@@ -24,8 +24,11 @@ export function InspectPanel({
   cast,
   onOpenDoc,
   onAsk,
+  onMark,
   onClose,
 }: {
+  /** Hazard hunt: mark this asset. */
+  onMark?: () => void;
   asset: Asset;
   zone?: Zone;
   pal: Palette;
@@ -117,6 +120,16 @@ export function InspectPanel({
               ))}
             </ul>
           </section>
+        )}
+        {onMark && (
+          <button
+            type="button"
+            onClick={onMark}
+            data-mark-this
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-3 text-[14px] font-medium text-white hover:bg-brand-strong"
+          >
+            <MapPinPlus size={16} aria-hidden /> {t("Mark this")}
+          </button>
         )}
         <section aria-labelledby="inspect-ask">
           <h3 id="inspect-ask" className="text-[13px] font-semibold text-muted">

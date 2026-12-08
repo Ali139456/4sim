@@ -10,7 +10,8 @@
 //   KnowledgeDoc     → uploaded documents (SOPs, ISO standards) linked to agents
 //   Run              → one learner playing one scenario
 
-import type { FactorySet, ScenarioFactoryLink } from "./factory/types";
+import type { FactorySet, HazardType, Scale5, ScenarioFactoryLink } from "./factory/types";
+import type { HuntResult } from "./factory/hunt";
 
 export type Role = "learner" | "educator" | "researcher" | "admin";
 
@@ -181,6 +182,30 @@ export interface BlockData {
   step?: FactoryStep;
   /** Factory blocks: the zone the learner starts in (default: the first zone, or where they were). */
   startZone?: string;
+  /** Factory blocks: zones the learner may enter in this step (empty = all). */
+  zones?: string[];
+  /** Factory walk (§5.1): when "I'm done here" unlocks. */
+  walkRule?: "any" | "inspections" | "zones";
+  /** Factory walk: things to look at first (walkRule "inspections"). */
+  minInspections?: number;
+  /** Factory walk: zones to visit first (walkRule "zones"). */
+  requiredZones?: string[];
+  /** Factory walk: simulated walking time budget in seconds. */
+  timeBudgetSec?: number;
+  /** Hazard hunt (§5.2): hotspots that count (empty = every hazard in the step's zones). */
+  hotspotIds?: string[];
+  /** Hazard hunt: most marks allowed (default: hazards + 3). */
+  maxMarks?: number;
+  /** Hazard hunt: score needed to pass (default 60). */
+  passMark?: number;
+  /** Hazard hunt: time limit in minutes per level. */
+  timeLimitMin?: Partial<Record<1 | 2 | 3, number>>;
+  /** Hazard hunt: ask likelihood × severity per mark. */
+  askRisk?: boolean;
+  /** Hazard hunt: ask for a control afterwards (assessed like an open answer). */
+  askControl?: boolean;
+  /** Hazard hunt: the control question (default text when empty). */
+  controlQuestion?: string;
   [key: string]: unknown;
 }
 
@@ -587,6 +612,22 @@ export type RunEvent =
   | { kind: "factory_move"; from: string; to: string; seconds: number; at: string }
   /** The learner looked at an asset (§3.3). */
   | { kind: "factory_inspect"; assetId: string; zoneId: string; at: string }
+  /** Hazard hunt: a marker placed or changed (same `markId` = moved or edited) (§5.2). */
+  | {
+      kind: "factory_mark";
+      blockId: string;
+      markId: string;
+      x: number;
+      y: number;
+      zoneId: string;
+      hazardType?: HazardType;
+      likelihood?: Scale5;
+      severity?: Scale5;
+      at: string;
+    }
+  | { kind: "factory_unmark"; blockId: string; markId: string; at: string }
+  /** Hazard hunt finished: the rule-based result (§5.2). */
+  | { kind: "factory_hunt_done"; blockId: string; result: HuntResult; timedOut?: boolean; at: string }
   /** A factory step ended; posted to the feed as a summary card (§3.1, §5.1). Names are kept as shown. */
   | {
       kind: "factory_step_done";
@@ -686,6 +727,8 @@ export interface Run {
     ai?: Record<string, AiMark>;
     /** "running" while the AI assessor works; "failed" or "off" when open answers wait for the trainer. */
     aiStatus?: "running" | "done" | "failed" | "off";
+    /** Trainer's override of a hazard hunt score, per factory block, with the reason (virtual factory §8). */
+    hunts?: Record<string, { score: number; reason: string; by?: string; at?: string }>;
   };
   /** Trail of trainer actions on this result (approve, reopen, score change, delete). */
   audit?: { at: string; by: string; action: string }[];

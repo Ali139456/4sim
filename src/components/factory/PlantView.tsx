@@ -10,14 +10,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Maximize2, Minus, Plus } from "lucide-react";
 import { cn } from "@/components/ui";
 import { useT } from "@/lib/i18n";
-import { iso } from "@/lib/factory/iso";
+import { fromIso, iso } from "@/lib/factory/iso";
 import { assetRenderer } from "@/lib/factory/assets/registry";
 import { PersonFigure, type Pose } from "@/lib/factory/assets/person";
 import type { Palette } from "@/lib/factory/assets/palette";
 import type { Status } from "@/lib/factory/assets/define";
 import type { Factory, PersonSlot, Zone } from "@/lib/factory/types";
 import {
-  assetFootprint, clampLabel, fitView, panBy, placeLabels, plantBounds, sceneOrder, statusAnchor, zoneLabelAt, zonePolygon, zoneView, zoomAt, type View,
+  assetFootprint, clampLabel, fitView, panBy, placeLabels, plantBounds, sceneOrder, statusAnchor, zoneAt, zoneLabelAt, zonePolygon, zoneView, zoomAt, type View,
 } from "@/lib/factory/plant";
 
 export interface CastMember {
@@ -28,6 +28,20 @@ export interface CastMember {
 }
 
 export type PlantTarget = { kind: "asset"; id: string } | { kind: "person"; agentId: string };
+
+/**
+ * A marker on the plan (hazard hunt §5.2): a learner's mark while hunting, or, in the debrief, a hit
+ * (✓), a missed hazard (○) or a false alarm (×). Never derived from hotspots during a hunt.
+ */
+export interface PlanMark {
+  id: string;
+  x: number;
+  y: number;
+  n: number;
+  tone: "mark" | "selected" | "hit" | "miss" | "false";
+  /** Screen-reader name. */
+  label: string;
+}
 
 const PAN_STEP = 60;
 const ZOOM_STEP = 1.25;
@@ -64,8 +78,18 @@ export function PlantView({
   pal,
   onMove,
   onInspect,
+  marks = [],
+  onPlace,
+  onPickMark,
+  hereLabel,
   className,
 }: {
+  marks?: PlanMark[];
+  /** Mark mode: a click in the current zone places a marker there (tiles) instead of looking closer. */
+  onPlace?: (x: number, y: number) => void;
+  onPickMark?: (id: string) => void;
+  /** Text after the current zone's name; default "You are here" (the debrief says "Shown"). */
+  hereLabel?: string;
   factory: Factory;
   /** Visible people (after `visibleWhen`). */
   people: PersonSlot[];
@@ -181,6 +205,14 @@ export function PlantView({
   const click = (fn: () => void) => () => {
     if (!suppressClick.current) fn();
   };
+  /** Mark mode: the clicked floor point, if it is in the current zone. */
+  function onSvgClick(e: React.MouseEvent<SVGSVGElement>) {
+    if (!onPlace || suppressClick.current || !svg.current) return;
+    const r = svg.current.getBoundingClientRect();
+    const vv = view ?? { scale: 1, tx: 0, ty: 0 };
+    const [x, y] = fromIso((e.clientX - r.left - vv.tx) / vv.scale, (e.clientY - r.top - vv.ty) / vv.scale);
+    if (zoneAt(factory, x, y)?.id === zoneId) onPlace(Math.round(x * 10) / 10, Math.round(y * 10) / 10);
+  }
   const activate = (fn: () => void) => (e: KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -219,13 +251,17 @@ export function PlantView({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onClick={onSvgClick}
+        style={onPlace ? { cursor: "crosshair" } : undefined}
         data-plant
+        data-marking={onPlace ? "" : undefined}
       >
         <style>{`
           .fi { cursor: pointer; outline: none; }
           .fi .fi-ring { opacity: 0; }
           .fi:hover .fi-ring, .fi:focus-visible .fi-ring { opacity: 1; }
           .fz { cursor: pointer; }
+          [data-marking] .fi { cursor: crosshair; }
         `}</style>
         <g transform={`translate(${v.tx.toFixed(1)} ${v.ty.toFixed(1)}) scale(${v.scale.toFixed(4)})`}>
           {/* Back walls along the north-west and north-east edges. */}
@@ -271,7 +307,7 @@ export function PlantView({
                   tabIndex={here ? 0 : undefined}
                   aria-label={here ? name : undefined}
                   opacity={here ? 1 : dim}
-                  onClick={click(() => (here ? onInspect({ kind: "asset", id: a.id }) : z && onMove(z)))}
+                  onClick={click(() => (here ? !onPlace && onInspect({ kind: "asset", id: a.id }) : z && onMove(z)))}
                   onKeyDown={here ? activate(() => onInspect({ kind: "asset", id: a.id })) : undefined}
                   onPointerEnter={() => setHot(a.id)}
                   onPointerLeave={() => setHot((h) => (h === a.id ? null : h))}
@@ -299,7 +335,7 @@ export function PlantView({
                 tabIndex={here ? 0 : undefined}
                 aria-label={here ? name : undefined}
                 opacity={here ? 1 : dim}
-                onClick={click(() => (here ? onInspect({ kind: "person", agentId: p.agentId }) : z && onMove(z)))}
+                onClick={click(() => (here ? !onPlace && onInspect({ kind: "person", agentId: p.agentId }) : z && onMove(z)))}
                 onKeyDown={here ? activate(() => onInspect({ kind: "person", agentId: p.agentId })) : undefined}
                 onPointerEnter={() => setHot(it.id)}
                 onPointerLeave={() => setHot((h) => (h === it.id ? null : h))}
@@ -328,7 +364,7 @@ export function PlantView({
             factory.zones.map((z) => {
               const [x, y] = screen(zoneLabelAt(z));
               const here = z.id === zoneId;
-              const text = here ? `${z.name} · ${t("You are here")}` : z.name;
+              const text = here ? `${z.name} · ${hereLabel ?? t("You are here")}` : z.name;
               const l = { id: z.id, x, y, w: text.length * 7.6 + (here ? 30 : 16), h: 26, here, text };
               return here && size.w ? clampLabel(l, size.w, size.h) : l;
             }),
@@ -366,6 +402,44 @@ export function PlantView({
               );
             })()}
         </g>
+        {marks.length > 0 && (
+          <g data-marks>
+            {marks.map((m) => {
+              const [mx, my] = screen(iso(m.x, m.y));
+              const color = m.tone === "hit" ? pal.ok : m.tone === "false" ? pal.danger : m.tone === "miss" ? pal.safety : pal.info;
+              const pick = onPickMark ? () => onPickMark(m.id) : undefined;
+              return (
+                <g
+                  key={m.id}
+                  transform={`translate(${mx.toFixed(1)} ${my.toFixed(1)})`}
+                  data-mark={m.id}
+                  data-tone={m.tone}
+                  role={pick ? "button" : "img"}
+                  tabIndex={pick ? 0 : undefined}
+                  aria-label={m.label}
+                  className={pick ? "fi" : undefined}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    pick?.();
+                  }}
+                  onKeyDown={pick ? activate(pick) : undefined}
+                >
+                  {m.tone === "miss" ? (
+                    <circle r={13} fill="#fff" fillOpacity={0.85} stroke={color} strokeWidth={3} strokeDasharray="5 3" />
+                  ) : (
+                    <>
+                      <line x1={0} y1={0} x2={0} y2={-14} stroke={color} strokeWidth={2.5} />
+                      <circle cy={-24} r={m.tone === "selected" ? 14 : 12} fill={color} stroke="#fff" strokeWidth={m.tone === "selected" ? 3.5 : 2} />
+                    </>
+                  )}
+                  <text y={m.tone === "miss" ? 5 : -19} textAnchor="middle" fontSize={14} fontWeight={700} fill={m.tone === "miss" ? "#1E293B" : "#fff"}>
+                    {m.tone === "hit" ? "✓" : m.tone === "false" ? "×" : m.n}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        )}
       </svg>
       <p id="plant-help" className="sr-only">
         {t("Use the arrow keys to move the view, + and − to zoom and 0 to fit. Press Tab to reach the machines and people in your zone, and Enter to look closer.")}

@@ -53,6 +53,11 @@ export const sampleFactory: Factory = {
   ],
   hotspots: [
     { id: "h-sample-noise", assetId: "a-planer", zoneId: "z-machine", area: { x: 3, y: 2, r: 1.2 }, kind: "hazard", hazardType: "noise", severity: 3, likelihood: 4, explanation: "SAMPLE-EXPLANATION-TEXT: the operator wears no hearing protection next to a running planer." },
+    { id: "h-saw-guard", assetId: "a-saw", zoneId: "z-machine", area: { x: 2.75, y: 6.8, r: 1.5 }, kind: "hazard", hazardType: "machine_guarding", severity: 4, likelihood: 3, critical: true, explanation: "The blade guard of the panel saw is left raised, so the blade is exposed at the next start." },
+    { id: "h-dust-filter", assetId: "a-dust", zoneId: "z-machine", area: { x: 8.5, y: 1.5, r: 1.2 }, kind: "hazard", hazardType: "dust", severity: 3, likelihood: 3, explanation: "The filter pressure is high and the filter is 17 months old: extraction is weak and dust stays in the air." },
+    { id: "h-pallet", assetId: "a-pallet", zoneId: "z-machine", area: { x: 7.1, y: 6.9, r: 1 }, kind: "hazard", hazardType: "manual_handling", severity: 2, likelihood: 3, explanation: "Heavy panel boxes are lifted from a pallet on the floor, with no lifting aid." },
+    { id: "h-sander", assetId: "a-sander", zoneId: "z-machine", area: { x: 6.5, y: 9.3, r: 1.5 }, kind: "hazard", hazardType: "dust", severity: 2, likelihood: 2, explanation: "The sanding line has no local extraction hood." },
+    { id: "d-extinguisher", assetId: "a-ext1", zoneId: "z-machine", area: { x: 9.5, y: 3.2, r: 1 }, kind: "distractor", explanation: "The extinguisher is in place and was inspected last month." },
   ],
   createdAt: "2026-12-08T00:00:00.000Z",
   updatedAt: "2026-12-08T00:00:00.000Z",

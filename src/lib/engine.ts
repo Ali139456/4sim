@@ -237,9 +237,39 @@ export function openAnswers(
   return run.events.flatMap((e, i) => {
     if (e.kind !== "learner" || !e.blockId) return [];
     const block = s.nodes.find((n) => n.id === e.blockId);
-    if (block && block.type !== "question") return [];
+    // Written questions, and the control a hazard hunt asks for (virtual factory §5.2).
+    if (block && block.type !== "question" && block.type !== "factory") return [];
     return [{ key: String(i), event: e, block }];
   });
+}
+
+/** The default control question after a hazard hunt. */
+export const CONTROL_QUESTION =
+  "What would you do to control the most serious hazard you found?";
+
+/** The question an open answer replied to (a hunt's control question, or the question block's text). */
+export function answerQuestion(block?: Block): string {
+  if (block?.type === "factory")
+    return block.data.controlQuestion?.trim() || CONTROL_QUESTION;
+  return block?.data.text ?? "";
+}
+
+/** Hazard hunt scores in a run (latest result per block), with the trainer's override if any. */
+export function huntScores(
+  run: Run,
+): { blockId: string; points: number; capped: boolean; by: "rules" | "trainer" }[] {
+  const out = new Map<string, { blockId: string; points: number; capped: boolean; by: "rules" | "trainer" }>();
+  for (const e of run.events)
+    if (e.kind === "factory_hunt_done") {
+      const o = run.assessment?.hunts?.[e.blockId];
+      out.set(e.blockId, {
+        blockId: e.blockId,
+        points: o ? o.score : e.result.score,
+        capped: e.result.capsMissed.length > 0,
+        by: o ? "trainer" : "rules",
+      });
+    }
+  return [...out.values()];
 }
 
 export const TRAINER_POINTS: Record<Rating, number> = {
@@ -422,14 +452,17 @@ export function scoreRun(
   const marked = answers
     .map((a) => answerPoints(run, a.key))
     .filter((p): p is NonNullable<typeof p> => Boolean(p));
-  const answerScore = marked.length
-    ? marked.reduce((t, p) => t + p.points, 0) / marked.length
+  // Factory step scores are assessed items too, rule-scored so never pending (virtual factory §8.1).
+  const hunts = huntScores(run);
+  const items = [...marked.map((p) => p.points), ...hunts.map((h) => h.points)];
+  const answerScore = items.length
+    ? items.reduce((t, p) => t + p, 0) / items.length
     : null;
   let score =
     answerScore == null
       ? decisionScore
       : clamp(decisionScore * 0.6 + answerScore * 0.4);
-  if (safetyGate) score = Math.min(score, 45);
+  if (safetyGate || hunts.some((h) => h.capped)) score = Math.min(score, 45);
   return {
     score,
     verdict: verdictFor(score, safetyGate),

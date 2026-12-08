@@ -80,3 +80,35 @@ export function sampleWalkBundle() {
     factories: [sampleFactory],
   };
 }
+
+export const SAMPLE_HUNT_ID = "sc-sample-hunt";
+
+/** A short hazard hunt in the sample machine room (5 hazards, 1 distractor). */
+export const sampleHuntScenario: Scenario = {
+  ...sampleWalkScenario,
+  id: SAMPLE_HUNT_ID,
+  title: "Sample hazard hunt",
+  summary: "Find the hazards in the sample machine room.",
+  nodes: [
+    sampleWalkScenario.nodes[0],
+    { id: "m-intro", type: "message", position: { x: 300, y: 0 }, data: { title: "Morning", text: "The safety officer asks you to check the machine room for hazards." } },
+    {
+      id: "f-hunt",
+      type: "factory",
+      position: { x: 600, y: 0 },
+      data: { title: "Find the hazards", text: "Mark every hazard you can find in the machine room.", step: "hunt", zones: ["z-machine"], startZone: "z-machine", passMark: 60 },
+    },
+    { id: "m-after", type: "message", position: { x: 900, y: 0 }, data: { title: "Report", text: "You hand your findings to the safety officer." } },
+    { id: "end", type: "end", position: { x: 1200, y: 0 }, data: { title: "End", text: "Thank you.", outcome: "success" } },
+  ],
+  edges: [
+    { id: "e1", source: "start", target: "m-intro" },
+    { id: "e2", source: "m-intro", target: "f-hunt" },
+    { id: "e3", source: "f-hunt", target: "m-after" },
+    { id: "e4", source: "m-after", target: "end" },
+  ],
+};
+
+export function sampleHuntBundle() {
+  return { ...sampleWalkBundle(), scenario: sampleHuntScenario };
+}

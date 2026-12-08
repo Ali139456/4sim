@@ -1157,7 +1157,7 @@ function Group({
 
 const FACTORY_STEPS: { id: NonNullable<BlockData["step"]>; label: string; ready: boolean }[] = [
   { id: "walk", label: "Walk around", ready: true },
-  { id: "hunt", label: "Hazard hunt", ready: false },
+  { id: "hunt", label: "Hazard hunt", ready: true },
   { id: "measure", label: "Measure", ready: false },
   { id: "run", label: "Run the line", ready: false },
   { id: "vsm", label: "Value stream map", ready: false },
@@ -1208,6 +1208,163 @@ function FactoryStepFields({
           ))}
         </select>
       </Field>
+      {factory && (
+        <IdChecks
+          legend="Zones in this step"
+          hint="None ticked: every zone."
+          items={factory.zones.map((z) => ({ id: z.id, label: z.name }))}
+          value={data.zones ?? []}
+          onChange={(zones) => setData({ zones: zones.length ? zones : undefined })}
+        />
+      )}
+      {(data.step ?? "walk") === "walk" && (
+        <>
+          <Field label="“I'm done here” unlocks">
+            <select
+              value={data.walkRule ?? "any"}
+              onChange={(e) => setData({ walkRule: e.target.value as BlockData["walkRule"] })}
+              className="h-10 w-full rounded-xl border border-line-strong/70 bg-surface px-3 text-sm"
+            >
+              <option value="any">Any time</option>
+              <option value="inspections">After looking at a number of things</option>
+              <option value="zones">After visiting chosen zones</option>
+            </select>
+          </Field>
+          {data.walkRule === "inspections" && (
+            <Field label="Things to look at first">
+              <Input
+                type="number"
+                min={0}
+                value={data.minInspections ?? 0}
+                onChange={(e) => setData({ minInspections: Math.max(0, Number(e.target.value) || 0) })}
+              />
+            </Field>
+          )}
+          {data.walkRule === "zones" && factory && (
+            <IdChecks
+              legend="Zones to visit first"
+              items={factory.zones.map((z) => ({ id: z.id, label: z.name }))}
+              value={data.requiredZones ?? []}
+              onChange={(requiredZones) => setData({ requiredZones })}
+            />
+          )}
+          <Field label="Walking time budget (seconds, optional)" hint="Simulated: 1.2 s per metre walked.">
+            <Input
+              type="number"
+              min={0}
+              value={data.timeBudgetSec ?? ""}
+              onChange={(e) => setData({ timeBudgetSec: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })}
+            />
+          </Field>
+        </>
+      )}
+      {data.step === "hunt" && factory && (
+        <>
+          <IdChecks
+            legend="Hazards that count"
+            hint="None ticked: every hazard in the step's zones. Learners never see this list."
+            items={factory.hotspots
+              .filter((h) => h.kind === "hazard")
+              .map((h) => ({
+                id: h.id,
+                label: `${factory.assets.find((a) => a.id === h.assetId)?.label ?? factory.zones.find((z) => z.id === h.zoneId)?.name ?? h.id} · ${h.hazardType ?? "hazard"}${h.critical ? " · critical" : ""}`,
+              }))}
+            value={data.hotspotIds ?? []}
+            onChange={(hotspotIds) => setData({ hotspotIds: hotspotIds.length ? hotspotIds : undefined })}
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Most marks" hint="Empty: hazards + 3.">
+              <Input
+                type="number"
+                min={1}
+                value={data.maxMarks ?? ""}
+                onChange={(e) => setData({ maxMarks: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })}
+              />
+            </Field>
+            <Field label="Pass mark" hint="Empty: 60.">
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                value={data.passMark ?? ""}
+                onChange={(e) => setData({ passMark: e.target.value === "" ? undefined : Math.min(100, Math.max(0, Number(e.target.value))) })}
+              />
+            </Field>
+          </div>
+          <fieldset className="space-y-1.5">
+            <legend className="text-[13px] font-medium text-ink-2">Time limit per level (minutes, optional)</legend>
+            <div className="grid grid-cols-3 gap-2">
+              {([1, 2, 3] as const).map((lv) => (
+                <label key={lv} className="block text-[12.5px] text-muted">
+                  Level {lv}
+                  <Input
+                    type="number"
+                    min={0}
+                    value={data.timeLimitMin?.[lv] ?? ""}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      const next = { ...data.timeLimitMin, [lv]: v > 0 ? v : undefined };
+                      setData({ timeLimitMin: Object.values(next).some(Boolean) ? next : undefined });
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={!!data.askRisk} onChange={(e) => setData({ askRisk: e.target.checked || undefined })} />
+            Ask for likelihood × severity on each mark
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={!!data.askControl} onChange={(e) => setData({ askControl: e.target.checked || undefined })} />
+            Ask for a control afterwards (marked like a written answer)
+          </label>
+          {data.askControl && (
+            <>
+              <Field label="Control question" hint="Empty: “What would you do to control the most serious hazard you found?”">
+                <Input value={data.controlQuestion ?? ""} onChange={(e) => setData({ controlQuestion: e.target.value || undefined })} />
+              </Field>
+              <Field label="A strong answer (for the marker)">
+                <Textarea rows={3} value={data.rubric ?? ""} onChange={(e) => setData({ rubric: e.target.value || undefined })} />
+              </Field>
+            </>
+          )}
+        </>
+      )}
     </>
+  );
+}
+
+/** A group of checkboxes over ids. */
+function IdChecks({
+  legend,
+  hint,
+  items,
+  value,
+  onChange,
+}: {
+  legend: string;
+  hint?: string;
+  items: { id: string; label: string }[];
+  value: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  return (
+    <fieldset className="space-y-1.5">
+      <legend className="text-[13px] font-medium text-ink-2">{legend}</legend>
+      <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-line p-2">
+        {items.map((it) => (
+          <label key={it.id} className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={value.includes(it.id)}
+              onChange={(e) => onChange(e.target.checked ? [...value, it.id] : value.filter((x) => x !== it.id))}
+            />
+            {it.label}
+          </label>
+        ))}
+      </div>
+      {hint && <p className="text-[12px] text-muted">{hint}</p>}
+    </fieldset>
   );
 }

@@ -59,6 +59,7 @@ import {
   newRun,
   nextId,
   openAnswers,
+  CONTROL_QUESTION,
   scoreRun,
 } from "@/lib/engine";
 import {
@@ -142,13 +143,28 @@ import { playFeedback } from "@/lib/decisionFeedback";
 import { optionOrders, orderedOptions, shuffleOn } from "@/lib/optionOrder";
 import { TEXT_SIZES, useTextSize } from "@/lib/textSize";
 import { runFactory } from "@/lib/factory/versions";
-import { currentZone, locationContext, runFactoryView, stepSummary } from "@/lib/factory/runtime";
+import { currentZone, locationContext, runFactoryView, stepSummary, stepVisits } from "@/lib/factory/runtime";
+import { assetFootprint, zoneAt } from "@/lib/factory/plant";
+import {
+  currentMarks,
+  foundSoFar,
+  huntHazards,
+  maxMarks,
+  remainingInZone,
+  scoreHunt,
+  walkReady,
+} from "@/lib/factory/hunt";
+import { nanoid } from "nanoid";
 import { playDocAccess } from "@/lib/factory/inspect";
 import { FactoryViewer } from "@/components/factory/FactoryViewer";
 import {
   FactoryStepBar,
   FactorySummaryCard,
   FactoryWaitingCard,
+  HAZARD_LABEL,
+  HuntPanel,
+  HuntResultCard,
+  HuntStatus,
   PlayTabs,
   StoryRail,
   lastStoryEvent,
@@ -279,6 +295,12 @@ function Room({ scenario }: { scenario: Scenario }) {
   const [viewOf, setViewOf] = useState<{ runId?: string; view: PlayView }>({ view: "story" });
   const view: PlayView = viewOf.runId === run?.id ? viewOf.view : "story";
   const setView = (v: PlayView) => setViewOf({ runId: runRef.current?.id, view: v });
+  /** Hazard hunt (virtual factory §5.2): the mark being edited, moving it, a notice, the control question. */
+  const [huntSel, setHuntSel] = useState<string | undefined>();
+  const [huntMoving, setHuntMoving] = useState(false);
+  const [huntMsg, setHuntMsg] = useState<string | undefined>();
+  const [controlFor, setControlFor] = useState<Block | null>(null);
+  const [controlText, setControlText] = useState("");
   const factoryVersions = useStore((s) => s.factoryVersions);
   const [textStep, setTextStep] = useTextSize(session.email);
   const voiceRef = useRef(voice);
@@ -399,6 +421,35 @@ function Room({ scenario }: { scenario: Scenario }) {
     const f = runFactory(r, scenario, useStore.getState().factoryVersions);
     const sum = f ? stepSummary(f, r.events, b.id) : { zones: [], inspected: [], seconds: 0 };
     push({ kind: "factory_step_done", blockId: b.id, step: b.data.step ?? "walk", ...sum, at: now() });
+    setView("story");
+    advanceFrom(nextId(scenario, b.id));
+  }
+
+  /** The hazard hunt ends: score the marks by the rules, post the result and carry on (§5.2). */
+  function finishHunt(b: Block, control?: string, timedOut?: boolean) {
+    const r = runRef.current!;
+    if (r.currentBlockId !== b.id) return;
+    const f = runFactory(r, scenario, useStore.getState().factoryVersions);
+    const ctx = f ? runFactoryView(f, scenario, r).ctx : undefined;
+    const hz = f ? huntHazards(f, b.data, r.level ?? 1, ctx) : [];
+    const result = scoreHunt(currentMarks(r.events, b.id), hz, {
+      askRisk: b.data.askRisk,
+      passMark: b.data.passMark,
+    });
+    if (control?.trim())
+      push({ kind: "learner", blockId: b.id, text: control.trim(), at: now() });
+    push({
+      kind: "factory_hunt_done",
+      blockId: b.id,
+      result,
+      ...(timedOut ? { timedOut } : {}),
+      at: now(),
+    });
+    setHuntSel(undefined);
+    setHuntMoving(false);
+    setHuntMsg(undefined);
+    setControlFor(null);
+    setControlText("");
     setView("story");
     advanceFrom(nextId(scenario, b.id));
   }
@@ -840,10 +891,14 @@ function Room({ scenario }: { scenario: Scenario }) {
           cur = nextId(scenario, b.id);
           continue;
         }
+        const here = currentZone(f, r);
+        const allowed = b.data.zones?.length ? b.data.zones : null;
         const zoneId =
           b.data.startZone && f.zones.some((z) => z.id === b.data.startZone)
             ? b.data.startZone
-            : currentZone(f, r);
+            : allowed && !allowed.includes(here)
+              ? (f.zones.find((z) => allowed.includes(z.id))?.id ?? here)
+              : here;
         push(
           { kind: "factory_enter", zoneId, blockId: b.id, at: now() },
           { currentBlockId: b.id, factoryZone: zoneId },
@@ -1737,6 +1792,67 @@ function Room({ scenario }: { scenario: Scenario }) {
   const factoryStep =
     plant && current?.type === "factory" ? current : undefined;
   const stepNow = factoryStep && plant ? stepSummary(plant, run.events, factoryStep.id) : null;
+  const stepKind = factoryStep?.data.step ?? "walk";
+  const isHunt = !!factoryStep && stepKind === "hunt";
+  const visits = factoryStep ? stepVisits(run.events, factoryStep.id) : null;
+  const hazards =
+    isHunt && plant && plantNow
+      ? huntHazards(plant, factoryStep!.data, run.level ?? 1, plantNow.ctx)
+      : [];
+  const huntMarks = isHunt
+    ? currentMarks(run.events, factoryStep!.id).map((m, i) => ({ ...m, n: i + 1 }))
+    : [];
+  const huntMax = isHunt ? maxMarks(factoryStep!.data, hazards.length) : 0;
+  const stepStartedAt = (() => {
+    if (!factoryStep) return 0;
+    const e = run.events.find(
+      (x) => x.kind === "factory_enter" && x.blockId === factoryStep.id,
+    );
+    return e ? Date.parse(e.at) : Date.now();
+  })();
+  const walkGate =
+    factoryStep && !isHunt && visits ? walkReady(factoryStep.data, visits) : null;
+  const zoneName = (id: string) => plant?.zones.find((z) => z.id === id)?.name ?? id;
+  const walkBlocked =
+    walkGate && !walkGate.ok
+      ? "inspections" in walkGate
+        ? t.n(walkGate.inspections, "Look at {n} more thing first.", "Look at {n} more things first.")
+        : t("Visit these zones first: {zones}.", {
+            zones: walkGate.zones.map(zoneName).join(", "),
+          })
+      : undefined;
+  function placeMark(x: number, y: number, zoneId?: string) {
+    const b = factoryStep!;
+    const zone = zoneId ?? (plant && zoneAt(plant, x, y)?.id) ?? zoneHere;
+    const moving = huntMoving ? huntMarks.find((m) => m.id === huntSel) : undefined;
+    if (moving) {
+      const { hazardType, likelihood, severity } = moving;
+      push({ kind: "factory_mark", blockId: b.id, markId: moving.id, x, y, zoneId: zone, hazardType, likelihood, severity, at: now() });
+      setHuntMoving(false);
+      return;
+    }
+    if (huntMarks.length >= huntMax) {
+      setHuntMsg(t("You have used all {n} marks. Remove one to place another.", { n: huntMax }));
+      return;
+    }
+    const markId = `mk-${nanoid(6)}`;
+    push({ kind: "factory_mark", blockId: b.id, markId, x, y, zoneId: zone, at: now() });
+    setHuntSel(markId);
+    setHuntMsg(undefined);
+  }
+  function changeMark(id: string, patch: Partial<Pick<(typeof huntMarks)[number], "hazardType" | "likelihood" | "severity">>) {
+    const m = huntMarks.find((x) => x.id === id);
+    if (!m || !factoryStep) return;
+    const { x, y, zoneId, hazardType, likelihood, severity } = m;
+    push({ kind: "factory_mark", blockId: factoryStep.id, markId: m.id, x, y, zoneId, hazardType, likelihood, severity, ...patch, at: now() });
+  }
+  function removeMark(id: string) {
+    if (!factoryStep) return;
+    push({ kind: "factory_unmark", blockId: factoryStep.id, markId: id, at: now() });
+    if (huntSel === id) setHuntSel(undefined);
+    setHuntMoving(false);
+    setHuntMsg(undefined);
+  }
   const showFactory = !!plantNow && view === "factory";
   const plantCast = scenario.cast.map((c) => {
     const a = agentOf(c.agentId);
@@ -1922,13 +2038,54 @@ function Room({ scenario }: { scenario: Scenario }) {
             <div className="flex min-w-0 flex-1 flex-col">
               {factoryStep && stepNow && (
                 <FactoryStepBar
-                  step={factoryStep.data.step ?? "walk"}
+                  step={stepKind}
                   title={factoryStep.data.title}
                   task={factoryStep.data.text}
-                  zones={stepNow.zones.length}
-                  inspected={stepNow.inspected.length}
+                  status={
+                    isHunt ? (
+                      <HuntStatus
+                        key={factoryStep.id}
+                        startedAt={stepStartedAt}
+                        level={run.level ?? 1}
+                        limitMin={factoryStep.data.timeLimitMin?.[run.level ?? 1]}
+                        marks={huntMarks.length}
+                        max={huntMax}
+                        remainingHere={
+                          (run.level ?? 1) === 1 ? remainingInZone(huntMarks, hazards, zoneHere) : 0
+                        }
+                        found={(run.level ?? 1) === 2 ? foundSoFar(huntMarks, hazards) : 0}
+                        onTimeUp={() => finishHunt(factoryStep, undefined, true)}
+                        t={t}
+                      />
+                    ) : (
+                      <>
+                        {t.n(stepNow.zones.length, "{n} zone visited", "{n} zones visited")} ·{" "}
+                        {t.n(stepNow.inspected.length, "{n} thing looked at", "{n} things looked at")}
+                        {factoryStep.data.timeBudgetSec ? (
+                          <span
+                            className={cn(
+                              stepNow.seconds > factoryStep.data.timeBudgetSec && "font-semibold text-danger",
+                            )}
+                          >
+                            {" · "}
+                            {t("Walking time: {s} of {max} s", {
+                              s: stepNow.seconds,
+                              max: factoryStep.data.timeBudgetSec,
+                            })}
+                          </span>
+                        ) : null}
+                      </>
+                    )
+                  }
+                  blocked={walkBlocked}
                   busy={busy}
-                  onDone={() => finishFactoryStep(factoryStep)}
+                  onDone={() =>
+                    isHunt
+                      ? factoryStep.data.askControl
+                        ? setControlFor(factoryStep)
+                        : finishHunt(factoryStep)
+                      : finishFactoryStep(factoryStep)
+                  }
                   t={t}
                 />
               )}
@@ -1973,6 +2130,58 @@ function Room({ scenario }: { scenario: Scenario }) {
                 knowledge={allDocs}
                 docAccess={playDocAccess(scenario, run)}
                 onOpenDoc={openDocument}
+                allowedZones={factoryStep?.data.zones}
+                hunt={
+                  isHunt
+                    ? {
+                        marks: huntMarks.map((m) => ({
+                          id: m.id,
+                          x: m.x,
+                          y: m.y,
+                          n: m.n,
+                          tone: m.id === huntSel ? "selected" : "mark",
+                          label: m.hazardType
+                            ? t("Mark {n}: {kind}", { n: m.n, kind: t(HAZARD_LABEL[m.hazardType]) })
+                            : t("Mark {n}", { n: m.n }),
+                        })),
+                        onPlace: (x, y) => placeMark(x, y),
+                        onMarkAsset: (id) => {
+                          const a = plant?.assets.find((x) => x.id === id);
+                          if (!a) return;
+                          const fp = assetFootprint(a);
+                          placeMark(
+                            Math.round((a.x + fp.w / 2) * 10) / 10,
+                            Math.round((a.y + fp.h / 2) * 10) / 10,
+                            a.zoneId,
+                          );
+                        },
+                        onPickMark: (id) => {
+                          setHuntSel(id);
+                          setHuntMoving(false);
+                        },
+                      }
+                    : undefined
+                }
+                side={
+                  isHunt ? (
+                    <HuntPanel
+                      marks={huntMarks}
+                      max={huntMax}
+                      selected={huntSel}
+                      moving={huntMoving}
+                      askRisk={factoryStep?.data.askRisk}
+                      onSelect={(id) => {
+                        setHuntSel(id);
+                        setHuntMoving(false);
+                      }}
+                      onChange={changeMark}
+                      onMove={(id) => setHuntMoving(!!id)}
+                      onRemove={removeMark}
+                      message={huntMsg}
+                      t={t}
+                    />
+                  ) : undefined
+                }
                 className="min-h-0 flex-1 p-3"
               />
               <div
@@ -2403,6 +2612,34 @@ function Room({ scenario }: { scenario: Scenario }) {
       </div>
 
       <DocViewer doc={openDoc} onClose={() => setOpenDoc(null)} />
+      <Modal
+        open={!!controlFor}
+        title={t("One more question")}
+        onClose={() => setControlFor(null)}
+        footer={
+          <>
+            <Button onClick={() => setControlFor(null)}>{t("Back to the factory")}</Button>
+            <Button
+              variant="primary"
+              disabled={!controlText.trim()}
+              onClick={() => controlFor && finishHunt(controlFor, controlText)}
+            >
+              {t("Submit answer")}
+            </Button>
+          </>
+        }
+      >
+        <label htmlFor="hunt-control" className="block text-[14px] font-medium text-ink">
+          {controlFor?.data.controlQuestion?.trim() || t(CONTROL_QUESTION)}
+        </label>
+        <textarea
+          id="hunt-control"
+          rows={5}
+          value={controlText}
+          onChange={(e) => setControlText(e.target.value)}
+          className="mt-2 w-full rounded-xl border border-line-strong/70 bg-surface px-3 py-2 text-[14px]"
+        />
+      </Modal>
       <HelpPanel open={helpOpen} onClose={() => setHelpOpen(false)} />
       <Modal
         open={confirmAnswer && waiting?.type === "question"}
@@ -2716,10 +2953,13 @@ function EventView({
     e.kind === "test_order" ||
     e.kind === "factory_enter" ||
     e.kind === "factory_move" ||
-    e.kind === "factory_inspect"
+    e.kind === "factory_inspect" ||
+    e.kind === "factory_mark" ||
+    e.kind === "factory_unmark"
   )
     return null;
   if (e.kind === "factory_step_done") return <FactorySummaryCard e={e} t={t} />;
+  if (e.kind === "factory_hunt_done") return <HuntResultCard result={e.result} t={t} />;
   if (e.kind === "advice")
     return (
       <div className="animate-rise flex items-start gap-3 rounded-2xl border border-ai/30 bg-ai-soft/50 px-4 py-3">

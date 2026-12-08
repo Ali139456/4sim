@@ -120,16 +120,16 @@ export interface StepSummary {
   seconds: number;
 }
 
-/** What the learner did in a factory step, from the step's `factory_enter` on (spec §5.1 output). */
-export function stepSummary(f: Factory, events: Run["events"], blockId: string): StepSummary {
+/** Zones visited and assets looked at in a factory step, as ids, from the step's `factory_enter` on. */
+export function stepVisits(events: Run["events"], blockId: string): { zoneIds: string[]; assetIds: string[]; seconds: number } {
   let from = -1;
   events.forEach((e, i) => {
     if (e.kind === "factory_enter" && e.blockId === blockId) from = i;
   });
-  if (from < 0) return { zones: [], inspected: [], seconds: 0 };
   const zoneIds: string[] = [];
   const assetIds: string[] = [];
   let seconds = 0;
+  if (from < 0) return { zoneIds, assetIds, seconds };
   const add = (list: string[], id: string) => {
     if (!list.includes(id)) list.push(id);
   };
@@ -140,7 +140,13 @@ export function stepSummary(f: Factory, events: Run["events"], blockId: string):
       seconds += e.seconds;
     } else if (e.kind === "factory_inspect") add(assetIds, e.assetId);
   }
+  return { zoneIds, assetIds, seconds: Math.round(seconds * 10) / 10 };
+}
+
+/** What the learner did in a factory step, from the step's `factory_enter` on (spec §5.1 output). */
+export function stepSummary(f: Factory, events: Run["events"], blockId: string): StepSummary {
+  const v = stepVisits(events, blockId);
   const zoneName = (id: string) => f.zones.find((z) => z.id === id)?.name ?? id;
   const assetName = (id: string) => f.assets.find((a) => a.id === id)?.label ?? id;
-  return { zones: zoneIds.map(zoneName), inspected: assetIds.map(assetName), seconds: Math.round(seconds * 10) / 10 };
+  return { zones: v.zoneIds.map(zoneName), inspected: v.assetIds.map(assetName), seconds: v.seconds };
 }

@@ -17,6 +17,8 @@ import {
 import { dropSentence, kpiDrops } from "@/lib/analytics";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
+import { runFactory } from "@/lib/factory/versions";
+import { HuntDebrief } from "@/components/factory/HuntDebrief";
 import {
   answerPoints,
   competencyLevels,
@@ -83,6 +85,7 @@ export default function DebriefPage({
     s.scenarios.find((x) => x.id === run?.scenarioId),
   );
   const agents = useStore((s) => s.agents);
+  const factoryVersions = useStore((s) => s.factoryVersions);
   const session = useStore((s) => s.session)!;
   const updateRun = useStore((s) => s.updateRun);
   const deleteRuns = useStore((s) => s.deleteRuns);
@@ -169,6 +172,15 @@ export default function DebriefPage({
   const who = researcher ? pseudonyms(researchRuns)(run.learner) : run.learner;
   const decisions = run.events.filter((e) => e.kind === "decision");
   const answers = openAnswers(scenario, run);
+  // Hazard hunts in this run (latest result per block) and the factory version the run played.
+  const hunts = [
+    ...new Map(
+      run.events.flatMap((e) =>
+        e.kind === "factory_hunt_done" ? [[e.blockId, { blockId: e.blockId, result: e.result }] as const] : [],
+      ),
+    ).values(),
+  ];
+  const huntFactory = hunts.length ? runFactory(run, scenario, factoryVersions) : undefined;
   /** Save trainer marks and keep the stored score in step with them. */
   const saveMarks = (patch: Partial<Run>) => {
     const next = rescored(scenario, { ...run, ...patch });
@@ -771,6 +783,35 @@ export default function DebriefPage({
         </div>
       </Card>
 
+      {hunts.map((h) =>
+        huntFactory ? (
+          <HuntDebrief
+            key={h.blockId}
+            factory={huntFactory}
+            title={scenario.nodes.find((n) => n.id === h.blockId)?.data.title}
+            result={h.result}
+            cast={scenario.cast.map((c) => {
+              const a = agents.find((x) => x.id === c.agentId);
+              return { id: c.agentId, name: a?.name ?? c.agentId, title: a?.title, color: a?.color ?? "#64748b" };
+            })}
+            staff={staff}
+            locked={released}
+            override={run.assessment?.hunts?.[h.blockId]}
+            onOverride={(o) => {
+              const rest = Object.fromEntries(
+                Object.entries(run.assessment?.hunts ?? {}).filter(([k]) => k !== h.blockId),
+              );
+              saveMarks({
+                assessment: {
+                  ...run.assessment,
+                  hunts: o ? { ...rest, [h.blockId]: { ...o, by: session.name, at: new Date().toISOString() } } : rest,
+                },
+                audit: log(o ? `hunt score set to ${o.score}: ${o.reason}` : "hunt score back to the rules"),
+              });
+            }}
+          />
+        ) : null,
+      )}
       {answers.length > 0 && (
         <Card className="p-7">
           <h2 className="font-semibold">

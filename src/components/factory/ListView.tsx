@@ -18,7 +18,10 @@ export function ListView({
   zoneId,
   onMove,
   onInspect,
+  onMarkAsset,
 }: {
+  /** Hazard hunt: "Mark this" next to each machine in the current zone. */
+  onMarkAsset?: (assetId: string) => void;
   factory: Factory;
   people: PersonSlot[];
   cast: CastMember[];
@@ -59,17 +62,28 @@ export function ListView({
               {assets.map((a) => {
                 const status = assetRenderer(a.type).status(a.state);
                 return (
-                  <li key={a.id}>
+                  <li key={a.id} className="flex gap-1.5">
                     <button
                       type="button"
                       disabled={!here}
                       onClick={() => onInspect({ kind: "asset", id: a.id })}
-                      className={cn(item, here ? "border-line bg-surface hover:bg-subtle" : "border-transparent bg-subtle text-muted")}
+                      className={cn(item, "min-w-0 flex-1", here ? "border-line bg-surface hover:bg-subtle" : "border-transparent bg-subtle text-muted")}
                       data-list-asset={a.id}
                     >
                       <span className="font-medium text-ink">{a.label}</span>
                       {status && <span className="text-muted">· {t(STATUS_TEXT[status])}</span>}
                     </button>
+                    {here && onMarkAsset && (
+                      <button
+                        type="button"
+                        onClick={() => onMarkAsset(a.id)}
+                        aria-label={t("Mark {name}", { name: a.label })}
+                        data-list-mark={a.id}
+                        className="min-h-11 shrink-0 rounded-lg border border-brand px-3 text-[14px] font-medium text-brand-strong hover:bg-brand-soft"
+                      >
+                        {t("Mark this")}
+                      </button>
+                    )}
                   </li>
                 );
               })}

@@ -78,6 +78,12 @@ function eventText(e: RunEvent): string {
       return `${e.from} -> ${e.to} (${e.seconds} s)`;
     case "factory_inspect":
       return e.assetId;
+    case "factory_mark":
+      return `${e.markId} @ ${e.x.toFixed(1)},${e.y.toFixed(1)}${e.hazardType ? ` ${e.hazardType}` : ""}`;
+    case "factory_unmark":
+      return e.markId;
+    case "factory_hunt_done":
+      return `score ${e.result.score}: ${e.result.hits.length}/${e.result.hazards} found, ${e.result.falseAlarms.length} false alarms`;
     case "factory_step_done":
       return `${e.step}: ${e.zones.length} zones, ${e.inspected.length} inspected, ${e.seconds} s`;
     default:
