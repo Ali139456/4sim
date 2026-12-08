@@ -38,6 +38,7 @@ const ACCESS: { prefix: string; roles: Role[] }[] = [
   { prefix: "/app/frameworks", roles: ["educator", "researcher", "admin"] },
   { prefix: "/app/analytics", roles: ["educator", "researcher", "admin"] },
   { prefix: "/app/media", roles: ["educator", "admin"] },
+  { prefix: "/app/factories", roles: ["educator", "admin"] },
   { prefix: "/app/compliance", roles: ["admin"] },
 ];
 
