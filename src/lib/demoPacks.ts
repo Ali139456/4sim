@@ -1,8 +1,11 @@
-// The four permanent demo simulations (Health, Safety, Quality, Lean), each with its five
-// AI characters and its case documents. The content lives in demo/extra-demo-scenarios.json,
-// exactly as delivered; IDs are kept as they are.
+// The permanent demo simulations: the four delivered packs (Health, Safety, Quality, Lean), each with
+// its five AI characters and its case documents (demo/extra-demo-scenarios.json, exactly as delivered;
+// IDs are kept as they are), plus the short factory walk at a printing company (demo/print-walk.json,
+// virtual factory §9.5). The Health scenario gets its factory steps from the fac-joinery seed (§9.1).
 import type { Agent, KnowledgeDoc, Scenario } from "./types";
 import packs from "./demo/extra-demo-scenarios.json";
+import printPack from "./demo/print-walk.json";
+import { wireJoinery } from "./factory/seeds/joinery";
 
 export interface DemoPack {
   scenario: Scenario;
@@ -13,15 +16,16 @@ export interface DemoPack {
 /**
  * Marks the shipped copy. A stored copy of a demo ID without this mark is an older test copy
  * and is replaced; a copy that has it (even after edits) belongs to the team and is kept.
- * Raise it to push a new version of the demo content (2: round 6, fairer pass marks and safety wiring).
+ * Raise it to push a new version of the demo content (2: round 6, fairer pass marks and safety wiring;
+ * 3: virtual factory steps in Health, and the printing company walk).
  */
-export const DEMO_REV = 2;
+export const DEMO_REV = 3;
 
-export const DEMO_PACKS: DemoPack[] = (packs as unknown as DemoPack[]).map(
+export const DEMO_PACKS: DemoPack[] = [...(packs as unknown as DemoPack[]), printPack as unknown as DemoPack].map(
   (p) => ({
     // Shipped as a fresh published v1.
     scenario: {
-      ...p.scenario,
+      ...(p.scenario.id === "sc-health-joinery" ? wireJoinery(p.scenario) : p.scenario),
       status: "published",
       version: 1,
       demoRev: DEMO_REV,

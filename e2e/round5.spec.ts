@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { answerAll, signIn, signOut } from "./helpers";
+import { answerAll, doFactoryStep, signIn, signOut } from "./helpers";
 
 // Round 5 end-to-end checks on two of the permanent demo simulations.
 
@@ -92,7 +92,10 @@ async function play(
     const answerBox = page.locator("#answer-box");
     const cont = page.getByRole("button", { name: /^Continue/ });
     const options = page.locator("button.group");
-    if (await startSim.isVisible().catch(() => false)) {
+    // Health has a factory walk and a hazard hunt (virtual factory F10).
+    if (await page.locator("[data-factory-step]").isVisible().catch(() => false)) {
+      await doFactoryStep(page);
+    } else if (await startSim.isVisible().catch(() => false)) {
       await answerAll(page);
       await startSim.click();
     } else if (await answerBox.isVisible().catch(() => false)) {

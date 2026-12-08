@@ -266,3 +266,41 @@ export async function reviewAndApprove(page: Page, runId: string) {
     .click();
   await expect(page.getByText("Approved by trainer")).toBeVisible();
 }
+
+/**
+ * Learner: finish the factory step that is open (virtual factory F6/F7) with the list view. On a walk,
+ * look at things zone by zone until "I'm done here" unlocks; on a hunt, `onHunt` may place marks first.
+ * Returns the step ("walk", "hunt", …).
+ */
+export async function doFactoryStep(page: Page, onHunt?: (page: Page) => Promise<void>) {
+  const bar = page.locator("[data-factory-step]");
+  await expect(bar).toBeVisible();
+  const step = (await bar.getAttribute("data-factory-step")) ?? "";
+  const done = page.getByRole("button", { name: "I'm done here" });
+  if (step === "hunt" && onHunt) await onHunt(page);
+  if (step === "walk") {
+    await page.getByRole("button", { name: "List", exact: true }).click();
+    const seen = new Set<string>();
+    for (let zone = 0; zone < 8 && !(await done.isEnabled()); zone++) {
+      for (const b of await page.locator("[data-list-asset]:enabled").all()) {
+        const id = (await b.getAttribute("data-list-asset")) ?? "";
+        if (seen.has(id)) continue;
+        seen.add(id);
+        await b.click();
+        await page.keyboard.press("Escape");
+        if (await done.isEnabled()) break;
+      }
+      if (await done.isEnabled()) break;
+      await page.getByRole("button", { name: "Go here" }).first().click();
+    }
+  }
+  await expect(done).toBeEnabled();
+  await done.click();
+  const control = page.locator("#hunt-control");
+  if (await control.isVisible({ timeout: 1000 }).catch(() => false)) {
+    await control.fill("Stop the machine and fix the guard before anyone uses it again.");
+    await page.getByRole("button", { name: "Submit answer" }).click();
+  }
+  await expect(bar).toBeHidden();
+  return step;
+}

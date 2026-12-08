@@ -14,10 +14,11 @@ const IDS = [
   "sc-nh3-leak",
   "sc-8d-brackets",
   "sc-lean-smed",
+  "sc-print-walk",
 ];
 
 describe("permanent demo simulations", () => {
-  it("ships the four packs in the seed data with unique IDs", () => {
+  it("ships the five packs in the seed data with unique IDs", () => {
     expect(DEMO_SCENARIO_IDS).toEqual(IDS);
     for (const id of IDS)
       expect(seedScenarios.some((s) => s.id === id)).toBe(true);
@@ -25,8 +26,8 @@ describe("permanent demo simulations", () => {
       const ids = list.map((x) => x.id);
       expect(new Set(ids).size).toBe(ids.length);
     }
-    expect(DEMO_PACKS.flatMap((p) => p.agents)).toHaveLength(20);
-    expect(DEMO_PACKS.flatMap((p) => p.knowledge)).toHaveLength(19);
+    expect(DEMO_PACKS.flatMap((p) => p.agents)).toHaveLength(23);
+    expect(DEMO_PACKS.flatMap((p) => p.knowledge)).toHaveLength(21);
   });
 
   it.each(DEMO_PACKS.map((p) => [p.scenario.id, p] as const))(
@@ -38,7 +39,7 @@ describe("permanent demo simulations", () => {
       expect(validateScenario(s).filter((i) => i.level === "error")).toEqual(
         [],
       );
-      expect(s.cast).toHaveLength(5);
+      expect(s.cast).toHaveLength(s.id === "sc-print-walk" ? 3 : 5);
       for (const c of s.cast)
         expect(p.agents.some((a) => a.id === c.agentId)).toBe(true);
       const docs = new Set(seedKnowledge.map((k) => k.id));
@@ -97,7 +98,7 @@ describe("permanent demo simulations", () => {
     expect(out.agents.find((a) => a.id === pack.agents[0].id)?.name).toBe(
       pack.agents[0].name,
     );
-    expect(out.knowledge).toHaveLength(19);
+    expect(out.knowledge).toHaveLength(21);
     // Nothing to do: same object back.
     expect(mergeDemoPacks(out)).toBe(out);
   });
@@ -136,6 +137,6 @@ describe("round 6 demo data", () => {
     const out = mergeDemoPacks({ scenarios: [old], agents: [], knowledge: [] });
     expect(out.scenarios[0].title).toBe(pack.scenario.title);
     expect(out.scenarios[0].demoRev).toBe(DEMO_REV);
-    expect(DEMO_REV).toBe(2);
+    expect(DEMO_REV).toBe(3);
   });
 });
