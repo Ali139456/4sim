@@ -54,11 +54,19 @@ test("a factory step: full width, story rail, summary card", async ({ page }) =>
   const plan = (await page.locator('svg[role="application"]').boundingBox())!;
   expect(plan.width).toBeGreaterThanOrEqual(500);
   expect(plan.height).toBeGreaterThanOrEqual(250);
+  // The "You are here" label is wholly inside the plan.
+  const inside = async () => {
+    const svgBox = (await page.locator('svg[role="application"]').boundingBox())!;
+    const lb = (await page.locator('[data-zone-label][data-here] rect').first().boundingBox())!;
+    return lb.y >= svgBox.y && lb.y + lb.height <= svgBox.y + svgBox.height && lb.x >= svgBox.x && lb.x + lb.width <= svgBox.x + svgBox.width;
+  };
+  expect(await inside()).toBe(true);
 
   // Walk to the machine room and look at the planer.
   await zones.getByRole("button", { name: "Machine room" }).click();
   await expect(zones.getByRole("button", { name: "Machine room" })).toHaveAttribute("aria-current", "location");
   await expect(page.locator("[data-step-progress]")).toContainText("2 zones visited");
+  expect(await inside()).toBe(true);
   await page.locator('[data-asset-id="a-planer"]').focus();
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-inspect="a-planer"]')).toBeVisible();

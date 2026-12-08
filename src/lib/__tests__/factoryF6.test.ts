@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { currentZone, stepSummary } from "../factory/runtime";
+import { clampLabel } from "../factory/plant";
 import { sampleFactory } from "../factory/sample";
 import { sampleWalkBundle, sampleWalkScenario } from "../factory/sampleStory";
 import { parseBundle, planImport } from "../scenarioIo";
@@ -84,5 +85,16 @@ describe("phrases", () => {
       const missing = used.filter((k) => !(k in phrases[lang]) && k !== "Factory" && k !== "Zones" && k !== "You");
       expect(missing, lang).toEqual([]);
     }
+  });
+});
+
+describe("zone label", () => {
+  it("the current zone's label stays inside the plan", () => {
+    const l = clampLabel({ x: 300, y: -5, w: 200, h: 26 }, 600, 285);
+    expect(l.y).toBe(19);
+    expect(clampLabel({ x: 590, y: 100, w: 200, h: 26 }, 600, 285).x).toBe(494);
+    expect(clampLabel({ x: 20, y: 400, w: 200, h: 26 }, 600, 285)).toMatchObject({ x: 106, y: 266 });
+    // Already inside: unchanged.
+    expect(clampLabel({ x: 300, y: 100, w: 200, h: 26 }, 600, 285)).toMatchObject({ x: 300, y: 100 });
   });
 });

@@ -81,7 +81,8 @@ export function zoneView(z: Zone, vw: number, vh: number): View {
   const corners = [iso(z.rect.x, z.rect.y, 2.6), iso(z.rect.x + z.rect.w, z.rect.y), iso(z.rect.x, z.rect.y + z.rect.h), iso(z.rect.x + z.rect.w, z.rect.y + z.rect.h)];
   const xs = corners.map((c) => c[0]);
   const ys = corners.map((c) => c[1]);
-  const b = { x: Math.min(...xs) - 40, y: Math.min(...ys) - 40, w: Math.max(...xs) - Math.min(...xs) + 80, h: Math.max(...ys) - Math.min(...ys) + 80 };
+  // 56 px above for the zone's label, 40 px on the other sides.
+  const b = { x: Math.min(...xs) - 40, y: Math.min(...ys) - 56, w: Math.max(...xs) - Math.min(...xs) + 80, h: Math.max(...ys) - Math.min(...ys) + 96 };
   const v = fitView(b, vw, vh);
   return v.scale > 1.4 ? centreOn(b, vw, vh, 1.4) : v;
 }
@@ -144,6 +145,12 @@ export function listView(f: Factory, people: PersonSlot[], nameOf: (agentId: str
 export const PLAN = { TILE_W, TILE_H, Z_UNIT };
 
 /** Move labels down until no two overlap (greedy, top to bottom). Rectangles are centred on (x, y). */
+/** Keep a label wholly inside the viewport (the "You are here" label must never be cut off). */
+export function clampLabel<L extends { x: number; y: number; w: number; h: number }>(l: L, vw: number, vh: number, margin = 6): L {
+  const cl = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(Math.max(v, lo), hi));
+  return { ...l, x: cl(l.x, l.w / 2 + margin, vw - l.w / 2 - margin), y: cl(l.y, l.h / 2 + margin, vh - l.h / 2 - margin) };
+}
+
 export function placeLabels<L extends { x: number; y: number; w: number; h: number }>(labels: L[], gap = 4): L[] {
   const out = labels.map((l) => ({ ...l }));
   const order = out.map((_, i) => i).sort((a, b) => out[a].y - out[b].y || out[a].x - out[b].x);

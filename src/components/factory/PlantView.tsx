@@ -17,7 +17,7 @@ import type { Palette } from "@/lib/factory/assets/palette";
 import type { Status } from "@/lib/factory/assets/define";
 import type { Factory, PersonSlot, Zone } from "@/lib/factory/types";
 import {
-  assetFootprint, fitView, panBy, placeLabels, plantBounds, sceneOrder, statusAnchor, zoneLabelAt, zonePolygon, zoneView, zoomAt, type View,
+  assetFootprint, clampLabel, fitView, panBy, placeLabels, plantBounds, sceneOrder, statusAnchor, zoneLabelAt, zonePolygon, zoneView, zoomAt, type View,
 } from "@/lib/factory/plant";
 
 export interface CastMember {
@@ -329,10 +329,11 @@ export function PlantView({
               const [x, y] = screen(zoneLabelAt(z));
               const here = z.id === zoneId;
               const text = here ? `${z.name} · ${t("You are here")}` : z.name;
-              return { id: z.id, x, y, w: text.length * 7.6 + (here ? 30 : 16), h: 26, here, text };
+              const l = { id: z.id, x, y, w: text.length * 7.6 + (here ? 30 : 16), h: 26, here, text };
+              return here && size.w ? clampLabel(l, size.w, size.h) : l;
             }),
           ).map(({ id, x, y, w, here, text }) => (
-            <g key={id} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`} data-zone-label={id}>
+            <g key={id} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`} data-zone-label={id} data-here={here || undefined}>
               <rect x={-w / 2} y={-13} width={w} height={26} rx={13} fill={here ? pal.info : "#FFFFFF"} fillOpacity={here ? 1 : 0.85} stroke={pal.stroke} strokeOpacity={here ? 0 : 0.25} />
               {here && <circle cx={-w / 2 + 14} cy={0} r={4} fill="#fff" />}
               <text x={here ? 7 : 0} y={5} textAnchor="middle" fontSize={14} fontWeight={600} fill={here ? "#fff" : "#1E293B"}>
