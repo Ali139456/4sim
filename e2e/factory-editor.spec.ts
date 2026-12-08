@@ -16,7 +16,7 @@ test("build a factory from the printing template and publish version 1", async (
   // The Factories page is in the staff menu.
   await page.getByRole("link", { name: "Factories" }).first().click();
   await page.waitForURL(/\/app\/factories$/);
-  await page.getByRole("button", { name: "New factory" }).click();
+  await page.getByRole("button", { name: "New factory", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("radio", { name: /Printing hall/ }).check();
   await dialog.getByLabel("Name").fill("Print shop (test)");
