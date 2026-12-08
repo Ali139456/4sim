@@ -2,7 +2,18 @@
 
 import { useMemo, useState } from "react";
 import { nanoid } from "nanoid";
-import { ClipboardPaste, Plus, Search, Trash2 } from "lucide-react";
+import {
+  BookOpenCheck,
+  ClipboardPaste,
+  Layers,
+  Link2,
+  Plus,
+  Radar,
+  Search,
+  ShieldAlert,
+  Target,
+  Trash2,
+} from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { Competency, Factor } from "@/lib/types";
 import {
@@ -10,9 +21,9 @@ import {
   Button,
   Card,
   IconButton,
+  IconTile,
   Input,
   PageHeader,
-  Segmented,
   Textarea,
   cn,
 } from "@/components/ui";
@@ -33,31 +44,95 @@ const groupOf = (code: string): Factor["group"] =>
       ? "Technology & process"
       : "Social & organisational";
 
+/** Colour per factor group: a dot and a soft pill. */
+const GROUP_TONE: Record<Factor["group"], { dot: string; pill: string }> = {
+  Individual: {
+    dot: "bg-violet-500",
+    pill: "bg-violet-500/10 text-violet-700 dark:text-violet-300",
+  },
+  "Social & organisational": {
+    dot: "bg-sky-500",
+    pill: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  },
+  "Technology & process": {
+    dot: "bg-amber-500",
+    pill: "bg-amber-500/12 text-amber-700 dark:text-amber-300",
+  },
+};
+const toneOf = (g: string) =>
+  GROUP_TONE[g as Factor["group"]] ?? GROUP_TONE.Individual;
+
+const TABS = [
+  { value: "factors", label: "Factor library", icon: Layers },
+  { value: "coverage", label: "Coverage", icon: Radar },
+  { value: "competencies", label: "Competencies", icon: Target },
+] as const;
+
 /** Factor library and competency framework (PRD F01-F08). */
 export default function FrameworksPage() {
   const session = useStore((s) => s.session)!;
+  const factors = useStore((s) => s.factors);
+  const competencies = useStore((s) => s.competencies);
+  const scenarios = useStore((s) => s.scenarios);
   const [tab, setTab] = useState<"factors" | "coverage" | "competencies">(
     "factors",
   );
   const canEdit = session.role === "educator" || session.role === "admin";
+  const covered = useMemo(
+    () =>
+      factorCoverage(factors, scenarios).filter((r) => r.scenarios.length)
+        .length,
+    [factors, scenarios],
+  );
   return (
     <div className="space-y-6">
       <PageHeader
+        tone="violet"
+        icon={<BookOpenCheck />}
         eyebrow="Frameworks"
         title="Factors and competencies"
         subtitle="The human and organisational factors simulations address, and the competencies open answers are judged against."
-        actions={
-          <Segmented
-            value={tab}
-            onChange={setTab}
-            items={[
-              { value: "factors", label: "Factor library" },
-              { value: "coverage", label: "Coverage" },
-              { value: "competencies", label: "Competencies" },
-            ]}
-          />
-        }
-      />
+        stats={[
+          { label: "Factors", value: factors.length, icon: <Layers /> },
+          {
+            label: "Competencies",
+            value: competencies.length,
+            icon: <Target />,
+          },
+          {
+            label: "Covered factors",
+            value: `${covered}/${factors.length}`,
+            icon: <Radar />,
+          },
+          {
+            label: "Gaps",
+            value: factors.length - covered,
+            icon: <ShieldAlert />,
+          },
+        ]}
+      >
+        <div className="flex flex-wrap gap-1.5 rounded-2xl bg-white/70 p-1 shadow-sm ring-1 ring-line backdrop-blur sm:inline-flex dark:bg-zinc-900/60">
+          {TABS.map((x) => {
+            const on = tab === x.value;
+            return (
+              <button
+                key={x.value}
+                onClick={() => setTab(x.value)}
+                aria-pressed={on}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium transition",
+                  on
+                    ? "bg-violet-600 text-white shadow-sm shadow-violet-600/30"
+                    : "text-ink-2 hover:bg-subtle hover:text-ink",
+                )}
+              >
+                <x.icon size={14} aria-hidden />
+                {x.label}
+              </button>
+            );
+          })}
+        </div>
+      </PageHeader>
       {tab === "factors" ? (
         <FactorLibrary canEdit={canEdit} />
       ) : tab === "coverage" ? (
@@ -141,25 +216,25 @@ function FactorLibrary({ canEdit }: { canEdit: boolean }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full max-w-xs">
+        <div className="relative w-full sm:max-w-xs">
           <Search
             size={15}
-            className="absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+            className="absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"
           />
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search factors…"
-            className="h-9 pl-9"
+            className="h-10 rounded-xl pl-10"
             aria-label="Search factors"
           />
         </div>
         <select
           value={group}
           onChange={(e) => setGroup(e.target.value as typeof group)}
-          className="h-9 rounded-lg border border-line bg-surface px-2 text-[13px]"
+          className="h-10 rounded-xl border border-line bg-surface px-3 text-[13px]"
           aria-label="Group"
         >
           <option value="all">All groups ({factors.length})</option>
@@ -170,14 +245,19 @@ function FactorLibrary({ canEdit }: { canEdit: boolean }) {
           ))}
         </select>
         {canEdit && (
-          <div className="ml-auto flex gap-2">
+          <div className="flex gap-2 sm:ml-auto">
             <Button
               variant="ghost"
+              className="h-10 rounded-xl"
               onClick={() => setPaste(paste === null ? "" : null)}
             >
               <ClipboardPaste size={15} /> Paste list
             </Button>
-            <Button variant="primary" onClick={add}>
+            <Button
+              variant="primary"
+              className="h-10 rounded-xl shadow-md shadow-brand/25"
+              onClick={add}
+            >
               <Plus size={15} /> Add factor
             </Button>
           </div>
@@ -185,14 +265,21 @@ function FactorLibrary({ canEdit }: { canEdit: boolean }) {
       </div>
 
       {paste !== null && (
-        <Card className="space-y-3 p-5">
-          <div className="text-[14px] font-medium">
-            Paste factors from a spreadsheet
+        <Card className="space-y-4 rounded-3xl border-violet-500/30 p-5 sm:p-6">
+          <div className="flex items-start gap-3">
+            <IconTile tone="violet" size={36}>
+              <ClipboardPaste size={17} />
+            </IconTile>
+            <div>
+              <div className="text-[14.5px] font-semibold">
+                Paste factors from a spreadsheet
+              </div>
+              <p className="text-[12.5px] text-muted">
+                One per line: code, name, description. Existing codes are
+                updated. The first letter sets the group (I, S or T).
+              </p>
+            </div>
           </div>
-          <p className="text-[12.5px] text-muted">
-            One per line: code, name, description. Existing codes are updated.
-            The first letter sets the group (I, S or T).
-          </p>
           <Textarea
             rows={6}
             value={paste}
@@ -200,7 +287,7 @@ function FactorLibrary({ canEdit }: { canEdit: boolean }) {
             placeholder={
               "S-20\tShift handover\tHow information passes between shifts"
             }
-            className="font-mono text-[12.5px]"
+            className="rounded-xl font-mono text-[12.5px]"
           />
           <div className="flex gap-2">
             <Button
@@ -217,22 +304,25 @@ function FactorLibrary({ canEdit }: { canEdit: boolean }) {
         </Card>
       )}
 
-      <Card className="overflow-hidden p-0">
-        <div className="overflow-x-auto">
+      <Card className="overflow-hidden rounded-3xl p-0">
+        <div className="max-h-[70vh] overflow-auto">
           <table className="w-full min-w-[720px] text-left text-[13px]">
-            <thead className="text-[11px] uppercase tracking-[0.06em] text-muted">
+            <thead className="sticky top-0 z-10 bg-subtle/95 text-[11px] uppercase tracking-[0.06em] text-muted backdrop-blur">
               <tr className="border-b border-line">
-                <th className="w-[90px] px-5 py-2.5 font-semibold">Code</th>
-                <th className="w-[220px] px-3 py-2.5 font-semibold">Name</th>
-                <th className="px-3 py-2.5 font-semibold">Description</th>
-                <th className="w-[90px] px-3 py-2.5 font-semibold">Used in</th>
+                <th className="w-[110px] px-5 py-3 font-semibold">Code</th>
+                <th className="w-[220px] px-3 py-3 font-semibold">Name</th>
+                <th className="px-3 py-3 font-semibold">Description</th>
+                <th className="w-[90px] px-3 py-3 font-semibold">Used in</th>
                 {canEdit && <th className="w-[44px]" />}
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {list.map((f) => (
-                <tr key={f.id} className="align-top">
-                  <td className="px-5 py-2">
+                <tr
+                  key={f.id}
+                  className="align-top transition-colors hover:bg-subtle/50"
+                >
+                  <td className="px-5 py-2.5">
                     {canEdit ? (
                       <input
                         value={f.code}
@@ -249,11 +339,23 @@ function FactorLibrary({ canEdit }: { canEdit: boolean }) {
                     ) : (
                       <span className="font-mono text-[12.5px]">{f.code}</span>
                     )}
-                    <div className="mt-0.5 text-[10.5px] text-muted">
+                    <span
+                      className={cn(
+                        "mt-1 inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[10.5px] font-medium",
+                        toneOf(f.group).pill,
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full",
+                          toneOf(f.group).dot,
+                        )}
+                      />
                       {f.group.split(" ")[0]}
-                    </div>
+                    </span>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2.5">
                     {canEdit ? (
                       <input
                         value={f.name}
@@ -267,7 +369,7 @@ function FactorLibrary({ canEdit }: { canEdit: boolean }) {
                       <span className="font-medium">{f.name}</span>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-muted">
+                  <td className="px-3 py-2.5 text-muted">
                     {canEdit ? (
                       <textarea
                         value={f.description}
@@ -282,8 +384,14 @@ function FactorLibrary({ canEdit }: { canEdit: boolean }) {
                       f.description
                     )}
                   </td>
-                  <td className="px-3 py-2 font-mono text-[12.5px]">
-                    {usedIn(f) || "–"}
+                  <td className="px-3 py-2.5 font-mono text-[12.5px]">
+                    {usedIn(f) ? (
+                      <span className="inline-flex min-w-7 justify-center rounded-full bg-brand-soft px-2 py-0.5 font-semibold text-brand">
+                        {usedIn(f)}
+                      </span>
+                    ) : (
+                      <span className="text-muted">–</span>
+                    )}
                   </td>
                   {canEdit && (
                     <td className="py-1.5 pr-3">
@@ -310,7 +418,10 @@ function FactorLibrary({ canEdit }: { canEdit: boolean }) {
           </table>
         </div>
         {list.length === 0 && (
-          <div className="px-5 py-8 text-center text-[13px] text-muted">
+          <div className="flex flex-col items-center gap-3 px-5 py-12 text-center text-[13px] text-muted">
+            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-subtle">
+              <Search size={18} />
+            </span>
             No factors match.
           </div>
         )}
@@ -345,15 +456,19 @@ function CompetencyFramework({ canEdit }: { canEdit: boolean }) {
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-[13px] text-muted">
           Each competency has level descriptors. Link an open question to a
           competency in the builder: the AI assessor uses these descriptors, and
           results show a competency profile.
         </p>
         {canEdit && (
-          <Button variant="primary" onClick={add}>
+          <Button
+            variant="primary"
+            className="h-10 rounded-xl shadow-md shadow-brand/25"
+            onClick={add}
+          >
             <Plus size={15} /> Add competency
           </Button>
         )}
@@ -368,24 +483,60 @@ function CompetencyFramework({ canEdit }: { canEdit: boolean }) {
         );
         const isOpen = open === c.id;
         return (
-          <Card key={c.id} className="overflow-hidden p-0">
+          <Card
+            key={c.id}
+            className={cn(
+              "overflow-hidden rounded-3xl p-0 transition duration-200",
+              isOpen
+                ? "border-violet-500/35 shadow-lg shadow-violet-500/5"
+                : "hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5",
+            )}
+          >
             <button
               onClick={() => setOpen(isOpen ? null : c.id)}
-              className="flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-subtle/50"
+              aria-expanded={isOpen}
+              className="flex w-full flex-wrap items-center gap-3 px-5 py-4 text-left hover:bg-subtle/40"
             >
-              <span className="font-mono text-[12px] text-muted">{c.code}</span>
-              <span className="flex-1 text-[14.5px] font-semibold">
+              <span
+                aria-hidden
+                className={cn(
+                  "grid h-10 w-10 shrink-0 place-items-center rounded-xl",
+                  isOpen
+                    ? "bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-sm"
+                    : "bg-violet-500/12 text-violet-600 dark:text-violet-400",
+                )}
+              >
+                <Target size={18} />
+              </span>
+              <span className="rounded-md bg-subtle px-1.5 py-0.5 font-mono text-[12px] text-muted">
+                {c.code}
+              </span>
+              <span className="min-w-0 flex-1 text-[15px] font-semibold tracking-tight">
                 {c.name}
               </span>
               <Badge tone="neutral">{c.levels.length} levels</Badge>
-              <span className="text-[12px] text-muted">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-medium",
+                  used.length
+                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    : "bg-subtle text-muted",
+                )}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    used.length ? "bg-emerald-500" : "bg-slate-400",
+                  )}
+                />
                 {used.length
                   ? `${used.length} simulation${used.length === 1 ? "" : "s"}`
                   : "Not used yet"}
               </span>
             </button>
             {isOpen && (
-              <div className="space-y-4 border-t border-line px-5 py-4">
+              <div className="space-y-5 border-t border-line px-5 py-5">
                 <div className="grid gap-3 sm:grid-cols-[120px_1fr]">
                   <label className="block">
                     <span className="text-[12px] font-medium text-muted">
@@ -430,7 +581,7 @@ function CompetencyFramework({ canEdit }: { canEdit: boolean }) {
                     {c.levels.map((l, i) => (
                       <div
                         key={i}
-                        className="grid gap-2 sm:grid-cols-[180px_1fr_32px]"
+                        className="grid gap-2 rounded-2xl bg-subtle/60 p-2 sm:grid-cols-[180px_1fr_32px]"
                       >
                         <Input
                           value={l.label}
@@ -492,15 +643,15 @@ function CompetencyFramework({ canEdit }: { canEdit: boolean }) {
                           ],
                         })
                       }
-                      className="mt-2 text-[12.5px] text-brand hover:underline"
+                      className="mt-2 rounded-full border border-dashed border-line-strong px-3 py-1 text-[12.5px] text-brand transition hover:border-brand/50 hover:bg-brand-soft/40"
                     >
                       + Add level
                     </button>
                   )}
                 </div>
                 <div>
-                  <div className="text-[12px] font-medium text-muted">
-                    Related factors
+                  <div className="flex items-center gap-1.5 text-[12px] font-medium text-muted">
+                    <Link2 size={13} aria-hidden /> Related factors
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {factors
@@ -519,7 +670,7 @@ function CompetencyFramework({ canEdit }: { canEdit: boolean }) {
                               })
                             }
                             className={cn(
-                              "rounded-full border px-2.5 py-0.5 text-[12px]",
+                              "rounded-full border px-2.5 py-1 text-[12px] transition",
                               on
                                 ? "border-brand bg-brand-soft text-brand-strong"
                                 : "border-line text-muted hover:bg-subtle",
@@ -533,10 +684,10 @@ function CompetencyFramework({ canEdit }: { canEdit: boolean }) {
                   </div>
                 </div>
                 {canEdit && (
-                  <div className="flex justify-end">
+                  <div className="-mx-5 -mb-5 flex justify-end border-t border-line bg-subtle/40 px-5 py-3">
                     <Button
                       variant="ghost"
-                      className="text-danger hover:bg-danger-soft"
+                      className="rounded-xl text-danger hover:bg-danger-soft"
                       onClick={async () =>
                         (!used.length ||
                           (await confirmDialog({
@@ -580,17 +731,31 @@ function Coverage() {
   );
   const gaps = rows.filter((r) => !r.scenarios.length).length;
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
+    <div className="space-y-5">
+      <div className="grid gap-5 sm:grid-cols-3">
         {groups.map((g) => (
-          <Card key={g.group} className="p-4">
-            <div className="text-[12px] text-muted">{g.group}</div>
-            <div className="mt-1 text-2xl font-semibold">
-              {g.covered}/{g.total}
+          <Card
+            key={g.group}
+            className="rounded-3xl p-5 transition duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5"
+          >
+            <div className="flex items-center gap-2 text-[12.5px] font-medium text-ink-2">
+              <span
+                aria-hidden
+                className={cn("h-2 w-2 rounded-full", toneOf(g.group).dot)}
+              />
+              {g.group}
             </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-subtle">
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-[28px] font-semibold tabular-nums tracking-tight">
+                {g.covered}/{g.total}
+              </span>
+              <span className="text-[12px] text-muted" aria-hidden>
+                {g.total ? Math.round((g.covered / g.total) * 100) : 0}%
+              </span>
+            </div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-subtle">
               <div
-                className="h-full rounded-full bg-ok"
+                className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600"
                 style={{
                   width: `${g.total ? (g.covered / g.total) * 100 : 0}%`,
                 }}
@@ -599,8 +764,8 @@ function Coverage() {
           </Card>
         ))}
       </div>
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+      <Card className="overflow-hidden rounded-3xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div className="text-[13px]">
             <b>{rows.length - gaps}</b> of {rows.length} factors are trained by
             at least one published simulation ·{" "}
@@ -608,7 +773,7 @@ function Coverage() {
               {plural(gaps, "gap")}
             </span>
           </div>
-          <label className="flex items-center gap-2 text-[13px]">
+          <label className="flex cursor-pointer items-center gap-2 rounded-full border border-line bg-subtle/60 px-3 py-1.5 text-[13px] has-[:checked]:border-rose-500/40 has-[:checked]:bg-rose-500/10">
             <input
               type="checkbox"
               checked={gapsOnly}
@@ -617,53 +782,68 @@ function Coverage() {
             Gaps only
           </label>
         </div>
-        <table className="w-full text-[13px]">
-          <thead className="bg-subtle text-left text-[12px] text-muted">
-            <tr>
-              <th className="px-4 py-2 font-medium">Factor</th>
-              <th className="px-4 py-2 font-medium">Group</th>
-              <th className="px-4 py-2 font-medium">Published simulations</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((r) => (
-              <tr
-                key={r.factor.id}
-                className={cn(
-                  "border-t border-line",
-                  !r.scenarios.length && "bg-danger-soft/40",
-                )}
-              >
-                <td className="px-4 py-2">
-                  <Badge tone={r.scenarios.length ? "ok" : "danger"}>
-                    {r.factor.code}
-                  </Badge>{" "}
-                  {r.factor.name}
-                </td>
-                <td className="px-4 py-2 text-muted">{r.factor.group}</td>
-                <td className="px-4 py-2">
-                  {r.scenarios.length ? (
-                    r.scenarios.map((x, i) => (
-                      <span key={x.id}>
-                        {i > 0 && ", "}
-                        <Link
-                          href={`/app/builder/${x.id}`}
-                          className="text-brand hover:underline"
-                        >
-                          {x.title}
-                        </Link>
-                      </span>
-                    ))
-                  ) : (
-                    <span className="font-medium text-danger">
-                      Gap: no simulation trains this yet
-                    </span>
-                  )}
-                </td>
+        <div className="max-h-[70vh] overflow-auto">
+          <table className="w-full min-w-[560px] text-[13px]">
+            <thead className="sticky top-0 z-10 bg-subtle/95 text-left text-[11px] uppercase tracking-[0.06em] text-muted backdrop-blur">
+              <tr>
+                <th className="px-5 py-3 font-semibold">Factor</th>
+                <th className="px-4 py-3 font-semibold">Group</th>
+                <th className="px-4 py-3 font-semibold">
+                  Published simulations
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr
+                  key={r.factor.id}
+                  className={cn(
+                    "border-t border-line transition-colors hover:bg-subtle/50",
+                    !r.scenarios.length && "bg-danger-soft/40",
+                  )}
+                >
+                  <td className="px-5 py-2.5">
+                    <Badge tone={r.scenarios.length ? "ok" : "danger"}>
+                      {r.factor.code}
+                    </Badge>{" "}
+                    {r.factor.name}
+                  </td>
+                  <td className="px-4 py-2.5 text-muted">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "h-1.5 w-1.5 shrink-0 rounded-full",
+                          toneOf(r.factor.group).dot,
+                        )}
+                      />
+                      {r.factor.group}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    {r.scenarios.length ? (
+                      r.scenarios.map((x, i) => (
+                        <span key={x.id}>
+                          {i > 0 && ", "}
+                          <Link
+                            href={`/app/builder/${x.id}`}
+                            className="text-brand hover:underline"
+                          >
+                            {x.title}
+                          </Link>
+                        </span>
+                      ))
+                    ) : (
+                      <span className="font-medium text-danger">
+                        Gap: no simulation trains this yet
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
     </div>
   );

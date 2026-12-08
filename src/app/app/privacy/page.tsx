@@ -1,10 +1,29 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Download, Eye, FileCheck2, ShieldCheck, Trash2 } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import {
+  AlertTriangle,
+  Database,
+  Download,
+  Eye,
+  FileCheck2,
+  FlaskConical,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { useStore } from "@/lib/store";
 import { CONSENT_VERSION, type AccessEntry } from "@/lib/types";
-import { Badge, Button, Card, Input, PageHeader, cn } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  IconTile,
+  Input,
+  PageHeader,
+  TILE,
+  cn,
+} from "@/components/ui";
 import { PrivacyNotice, currentConsent } from "@/components/ConsentGate";
 import { fmtDateTime } from "@/lib/format";
 import { useT } from "@/lib/i18n";
@@ -153,27 +172,81 @@ export default function PrivacyPage() {
         .includes(needle),
   );
 
+  const heroStats = staff
+    ? [
+        {
+          label: t("Learners with results"),
+          value: stats.learners,
+          icon: <Users />,
+        },
+        {
+          label: t("Agreed to the notice"),
+          value: stats.agreed,
+          icon: <FileCheck2 />,
+        },
+        {
+          label: t("Allow research use"),
+          value: stats.research,
+          icon: <FlaskConical />,
+        },
+        {
+          label: t("Learners without consent"),
+          value: (
+            <span className={stats.noConsent ? "text-warn" : undefined}>
+              {stats.noConsent}
+            </span>
+          ),
+          icon: <AlertTriangle />,
+        },
+      ]
+    : [
+        { label: t("Saved results"), value: mine.length, icon: <Database /> },
+        {
+          label: t("Research use"),
+          value: consent?.research ? t("Allowed") : t("Not allowed"),
+          icon: <FlaskConical />,
+        },
+        {
+          label: t("Views by others"),
+          value: aboutMe.length,
+          icon: <Eye />,
+        },
+      ];
+
   return (
     <div className="space-y-6">
       <PageHeader
+        tone="emerald"
+        icon={<ShieldCheck />}
         eyebrow={t("Privacy")}
         title={admin ? t("Data & privacy") : t("My data")}
         subtitle={t(
           "Your consent, a copy of everything we keep about you, and who has looked at your results.",
         )}
+        stats={heroStats}
       />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-muted">
+        <section className="flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5">
+          <div className="flex items-start gap-3">
+            <IconTile tone="emerald" size={40}>
+              <FileCheck2 size={19} />
+            </IconTile>
+            <div className="min-w-0 flex-1">
+              <div className="text-[12px] font-semibold tracking-[0.06em] text-muted uppercase">
                 {t("Your consent")}
               </div>
-              <div className="mt-1 text-[16px] font-semibold">
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[16px] font-semibold text-ink">
                 {consent
                   ? t("You agreed to the notice")
                   : t("Not answered yet")}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    consent ? "bg-emerald-500" : "bg-amber-500",
+                  )}
+                />
               </div>
               {consent && (
                 <div className="mt-0.5 text-[12.5px] text-muted">
@@ -188,12 +261,11 @@ export default function PrivacyPage() {
                 </div>
               )}
             </div>
-            <FileCheck2 className="text-brand" size={22} />
           </div>
           {consent && (
-            <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-line p-3.5">
+            <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl bg-subtle px-4 py-3.5">
               <div>
-                <div className="text-[13.5px] font-medium">
+                <div className="text-[13.5px] font-medium text-ink">
                   {t("Research use of my results")}
                 </div>
                 <div className="text-[12.5px] text-muted">
@@ -208,8 +280,8 @@ export default function PrivacyPage() {
                 aria-label={t("Research use of my results")}
                 onClick={toggleResearch}
                 className={cn(
-                  "relative h-6 w-11 shrink-0 rounded-full transition-colors",
-                  consent.research ? "bg-brand" : "bg-line-strong",
+                  "relative h-6 w-11 shrink-0 rounded-full shadow-inner transition-colors",
+                  consent.research ? "bg-emerald-500" : "bg-line-strong",
                 )}
               >
                 <span
@@ -222,56 +294,72 @@ export default function PrivacyPage() {
             </div>
           )}
           <button
-            className="mt-3 text-[13px] text-brand hover:underline"
+            className="mt-3 self-start text-[13px] font-medium text-brand hover:underline"
             onClick={() => setShowNotice((v) => !v)}
           >
             {showNotice ? t("Hide the notice") : t("Read the notice again")}
           </button>
           {showNotice && (
-            <div className="mt-3">
+            <div className="mt-3 rounded-2xl border border-line bg-subtle/40 p-4">
               <PrivacyNotice role={session.role} />
             </div>
           )}
-        </Card>
+        </section>
 
-        <Card className="p-5">
-          <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-muted">
-            {t("Your rights")}
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5">
+          <div className="flex-1 p-5">
+            <div className="flex items-start gap-3">
+              <IconTile tone="blue" size={40}>
+                <Download size={19} />
+              </IconTile>
+              <div className="min-w-0 flex-1">
+                <div className="text-[12px] font-semibold tracking-[0.06em] text-muted uppercase">
+                  {t("Your rights")}
+                </div>
+                <div className="mt-0.5 text-[16px] font-semibold text-ink">
+                  {t("Copy and delete")}
+                </div>
+              </div>
+            </div>
+            <p className="mt-3 text-[13px] text-muted">
+              {t.n(
+                mine.length,
+                "You have {n} result saved. The download includes your results with transcripts and feedback, your consent and the access log.",
+                "You have {n} results saved. The download includes your results with transcripts and feedback, your consent and the access log.",
+              )}
+            </p>
+            <p className="mt-3 text-[12px] text-muted">
+              {t(
+                "To close your account completely, ask your course admin. Data is kept until the end of the project unless you delete it sooner.",
+              )}
+            </p>
           </div>
-          <div className="mt-1 text-[16px] font-semibold">
-            {t("Copy and delete")}
-          </div>
-          <p className="mt-1 text-[13px] text-muted">
-            {t.n(
-              mine.length,
-              "You have {n} result saved. The download includes your results with transcripts and feedback, your consent and the access log.",
-              "You have {n} results saved. The download includes your results with transcripts and feedback, your consent and the access log.",
-            )}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="primary" onClick={downloadAll}>
+          <div className="flex flex-wrap gap-2 border-t border-line bg-subtle/40 px-5 py-3">
+            <Button
+              variant="primary"
+              className="shadow-md shadow-brand/25"
+              onClick={downloadAll}
+            >
               <Download size={15} /> {t("Download my data")}
             </Button>
             <Button
               onClick={deleteMine}
               disabled={!mine.length}
-              className="text-danger"
+              className="text-danger hover:bg-danger-soft"
             >
               <Trash2 size={15} /> {t("Delete my results")}
             </Button>
           </div>
-          <p className="mt-3 text-[12px] text-muted">
-            {t(
-              "To close your account completely, ask your course admin. Data is kept until the end of the project unless you delete it sooner.",
-            )}
-          </p>
-        </Card>
+        </section>
       </div>
 
-      <Card className="overflow-hidden p-0">
-        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-          <div>
-            <div className="text-[15px] font-semibold">
+      <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+        <div className="flex items-center gap-3 border-b border-line bg-subtle/40 px-5 py-3.5">
+          <IconTile tone="violet" size={36}>
+            <Eye size={17} />
+          </IconTile>
+          <div className="min-w-0">
+            <div className="text-[15px] font-semibold text-ink">
               {t("Who looked at your results")}
             </div>
             <div className="text-[12.5px] text-muted">
@@ -280,71 +368,95 @@ export default function PrivacyPage() {
               )}
             </div>
           </div>
-          <Eye size={18} className="shrink-0 text-muted" />
         </div>
         {aboutMe.length === 0 ? (
-          <div className="px-5 py-8 text-center text-[13px] text-muted">
+          <EmptyRow icon={<Eye size={20} />}>
             {t("Nobody else has opened your results yet.")}
-          </div>
+          </EmptyRow>
         ) : (
           <LogTable rows={aboutMe} showLearner={false} />
         )}
-      </Card>
-
-      {staff && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {[
-            { label: t("Learners with results"), value: stats.learners },
-            { label: t("Agreed to the notice"), value: stats.agreed },
-            { label: t("Allow research use"), value: stats.research },
-            {
-              label: t("Learners without consent"),
-              value: stats.noConsent,
-            },
-          ].map((s) => (
-            <div
-              key={s.label}
-              className="rounded-2xl border border-line bg-surface px-4 py-3.5"
-            >
-              <div className="font-mono text-[24px] leading-none font-semibold">
-                {s.value}
-              </div>
-              <div className="mt-1.5 text-[12px] text-muted">{s.label}</div>
-            </div>
-          ))}
-        </div>
-      )}
+      </section>
 
       {admin && (
-        <Card className="overflow-hidden p-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-            <div>
-              <div className="flex items-center gap-2 text-[15px] font-semibold">
-                <ShieldCheck size={16} /> {t("Access log")}
-              </div>
-              <div className="text-[12.5px] text-muted">
-                {t(
-                  "All views, marks, approvals, exports, deletions and consent changes. Entries cannot be edited.",
-                )}
+        <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-subtle/40 px-5 py-3.5">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <IconTile tone="emerald" size={36}>
+                <ShieldCheck size={17} />
+              </IconTile>
+              <div className="min-w-0">
+                <div className="text-[15px] font-semibold text-ink">
+                  {t("Access log")}
+                </div>
+                <div className="text-[12.5px] text-muted">
+                  {t(
+                    "All views, marks, approvals, exports, deletions and consent changes. Entries cannot be edited.",
+                  )}
+                </div>
               </div>
             </div>
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={t("Search the log…")}
-              aria-label={t("Search the access log")}
-              className="h-9 w-full sm:w-64"
-            />
+            <div className="relative w-full sm:w-64">
+              <Search
+                size={15}
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+              />
+              <Input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={t("Search the log…")}
+                aria-label={t("Search the access log")}
+                className="h-9 w-full rounded-xl pl-9"
+              />
+            </div>
           </div>
           {log.length === 0 ? (
-            <div className="px-5 py-8 text-center text-[13px] text-muted">
+            <EmptyRow icon={<ShieldCheck size={20} />}>
               {t("No entries yet.")}
-            </div>
+            </EmptyRow>
           ) : (
             <LogTable rows={log.slice(0, 300)} showLearner />
           )}
-        </Card>
+        </section>
       )}
+    </div>
+  );
+}
+
+/** Colour of the dot next to each kind of access-log entry. */
+const ACTION_DOT: Record<AccessEntry["action"], string> = {
+  viewed: "bg-sky-500",
+  assessed: "bg-indigo-500",
+  approved: "bg-emerald-500",
+  exported: "bg-violet-500",
+  deleted: "bg-rose-500",
+  consent: "bg-teal-500",
+  override: "bg-amber-500",
+  reopened: "bg-amber-500",
+  user: "bg-slate-400",
+  imported: "bg-sky-500",
+  retention: "bg-rose-400",
+};
+
+function EmptyRow({
+  icon,
+  children,
+}: {
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2.5 px-5 py-10 text-center text-[13px] text-muted">
+      <span
+        className={cn(
+          "inline-flex h-11 w-11 items-center justify-center rounded-2xl",
+          TILE.emerald,
+        )}
+      >
+        {icon}
+      </span>
+      {children}
     </div>
   );
 }
@@ -360,7 +472,7 @@ function LogTable({
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[560px] text-left text-[13px]">
-        <thead className="text-[11px] uppercase tracking-[0.06em] text-muted">
+        <thead className="bg-subtle/60 text-[11px] tracking-[0.06em] text-muted uppercase">
           <tr className="border-b border-line">
             <th className="px-5 py-2.5 font-semibold">{t("When")}</th>
             <th className="px-3 py-2.5 font-semibold">{t("Who")}</th>
@@ -373,15 +485,30 @@ function LogTable({
         </thead>
         <tbody className="divide-y divide-line">
           {rows.map((e) => (
-            <tr key={e.id}>
+            <tr key={e.id} className="transition-colors hover:bg-brand/[0.035]">
               <td className="px-5 py-2.5 whitespace-nowrap text-muted">
                 {fmt(e.at)}
               </td>
               <td className="px-3 py-2.5">
-                {e.by} <Badge tone="neutral">{e.role}</Badge>
+                <span className="inline-flex flex-wrap items-center gap-1.5 text-ink">
+                  {e.by} <Badge tone="neutral">{e.role}</Badge>
+                </span>
               </td>
-              <td className="px-3 py-2.5">{t(ACTION_LABEL[e.action])}</td>
-              {showLearner && <td className="px-3 py-2.5">{e.learner}</td>}
+              <td className="px-3 py-2.5">
+                <span className="inline-flex items-center gap-2 text-ink-2">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "h-2 w-2 shrink-0 rounded-full",
+                      ACTION_DOT[e.action] ?? "bg-slate-400",
+                    )}
+                  />
+                  {t(ACTION_LABEL[e.action])}
+                </span>
+              </td>
+              {showLearner && (
+                <td className="px-3 py-2.5 text-ink-2">{e.learner}</td>
+              )}
               <td className="px-5 py-2.5 text-muted">{e.detail ?? "–"}</td>
             </tr>
           ))}

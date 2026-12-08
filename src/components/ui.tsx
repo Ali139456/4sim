@@ -82,7 +82,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "card-shadow rounded-xl border border-line bg-surface",
+        "card-shadow rounded-2xl border border-line bg-surface",
         className,
       )}
     >
@@ -389,12 +389,64 @@ export function Empty({
 export type BandTone =
   "teal" | "violet" | "blue" | "amber" | "emerald" | "slate" | "rose";
 
-/** Page title block in the dashboard style: small mono eyebrow, title, muted subtitle. */
+const HERO: Record<BandTone, { bg: string; dot: string; pill: string }> = {
+  blue: {
+    bg: "from-indigo-50 via-white to-sky-50 dark:from-indigo-950/50 dark:via-zinc-900 dark:to-sky-950/30",
+    dot: "rgb(99_102_241/0.18)",
+    pill: "text-indigo-600 ring-indigo-500/20 dark:text-indigo-300",
+  },
+  violet: {
+    bg: "from-violet-50 via-white to-fuchsia-50 dark:from-violet-950/50 dark:via-zinc-900 dark:to-fuchsia-950/25",
+    dot: "rgb(139_92_246/0.18)",
+    pill: "text-violet-600 ring-violet-500/20 dark:text-violet-300",
+  },
+  teal: {
+    bg: "from-teal-50 via-white to-emerald-50 dark:from-teal-950/45 dark:via-zinc-900 dark:to-emerald-950/25",
+    dot: "rgb(20_184_166/0.2)",
+    pill: "text-teal-700 ring-teal-500/20 dark:text-teal-300",
+  },
+  amber: {
+    bg: "from-amber-50 via-white to-orange-50 dark:from-amber-950/40 dark:via-zinc-900 dark:to-orange-950/20",
+    dot: "rgb(245_158_11/0.2)",
+    pill: "text-amber-700 ring-amber-500/25 dark:text-amber-300",
+  },
+  emerald: {
+    bg: "from-emerald-50 via-white to-lime-50 dark:from-emerald-950/45 dark:via-zinc-900 dark:to-lime-950/20",
+    dot: "rgb(16_185_129/0.2)",
+    pill: "text-emerald-700 ring-emerald-500/20 dark:text-emerald-300",
+  },
+  rose: {
+    bg: "from-rose-50 via-white to-pink-50 dark:from-rose-950/40 dark:via-zinc-900 dark:to-pink-950/20",
+    dot: "rgb(244_63_94/0.18)",
+    pill: "text-rose-600 ring-rose-500/20 dark:text-rose-300",
+  },
+  slate: {
+    bg: "from-slate-100 via-white to-zinc-50 dark:from-slate-900 dark:via-zinc-900 dark:to-zinc-900",
+    dot: "rgb(100_116_139/0.2)",
+    pill: "text-slate-700 ring-slate-500/20 dark:text-slate-300",
+  },
+};
+
+export interface HeroStat {
+  label: string;
+  value: ReactNode;
+  /** Optional small icon shown before the label. */
+  icon?: ReactNode;
+}
+
+/**
+ * Page title block: a soft tinted hero with a pill eyebrow, a large title, the subtitle, the page
+ * actions on the right and optional stat tiles underneath.
+ */
 export function PageHeader({
   title,
   subtitle,
   actions,
   eyebrow,
+  icon,
+  tone = "blue",
+  stats,
+  children,
 }: {
   title: string;
   subtitle?: ReactNode;
@@ -402,24 +454,69 @@ export function PageHeader({
   icon?: ReactNode;
   tone?: BandTone;
   eyebrow?: string;
+  stats?: HeroStat[];
+  /** Extra content under the stats (filters, tabs) that belongs to the hero. */
+  children?: ReactNode;
 }) {
+  const h = HERO[tone] ?? HERO.blue;
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 sm:gap-5">
-      <div className="min-w-0">
-        {eyebrow && (
-          <p className="font-mono text-[12px] text-muted">{eyebrow}</p>
-        )}
-        <h1 className="mt-1 text-[22px] font-semibold tracking-tight sm:text-[26px]">
-          {title}
-        </h1>
-        {subtitle && (
-          <p className="mt-1 max-w-2xl text-[14px] text-muted">{subtitle}</p>
+    <section
+      data-page-hero
+      className={cn(
+        "relative overflow-hidden rounded-3xl border border-line bg-gradient-to-br p-5 sm:p-7",
+        h.bg,
+      )}
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-60 [background-size:22px_22px] [mask-image:linear-gradient(to_left,black,transparent_70%)]"
+        style={{ backgroundImage: `radial-gradient(circle at 1px 1px, ${h.dot.replace(/_/g, " ")} 1px, transparent 0)` }}
+      />
+      <div className="relative flex flex-wrap items-end justify-between gap-5">
+        <div className="min-w-0 max-w-2xl">
+          {(eyebrow || icon) && (
+            <p
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-1 text-[12.5px] font-medium shadow-sm ring-1 backdrop-blur dark:bg-zinc-900/70 [&_svg]:size-[14px]",
+                h.pill,
+              )}
+            >
+              {icon}
+              {eyebrow}
+            </p>
+          )}
+          <h1 className="mt-3 text-[26px] font-semibold tracking-tight text-ink sm:text-[30px]">
+            {title}
+          </h1>
+          {subtitle && (
+            <p className="mt-1.5 text-[14.5px] leading-relaxed text-ink-2">{subtitle}</p>
+          )}
+        </div>
+        {actions && (
+          <div className="flex flex-wrap items-center gap-2 [&_button]:shadow-sm">{actions}</div>
         )}
       </div>
-      {actions && (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      {stats && stats.length > 0 && (
+        <dl
+          className="relative mt-5 grid gap-3"
+          style={{ gridTemplateColumns: `repeat(auto-fit, minmax(140px, 1fr))`, maxWidth: stats.length * 200 }}
+        >
+          {stats.map((x) => (
+            <div
+              key={x.label}
+              className="rounded-2xl bg-white/80 px-4 py-3 shadow-sm ring-1 ring-line backdrop-blur dark:bg-zinc-900/60"
+            >
+              <dt className="flex items-center gap-1.5 text-[12.5px] text-muted [&_svg]:size-[13px]">
+                {x.icon}
+                {x.label}
+              </dt>
+              <dd className="mt-0.5 text-[22px] font-semibold tabular-nums text-ink">{x.value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
-    </div>
+      {children && <div className="relative mt-5">{children}</div>}
+    </section>
   );
 }
 

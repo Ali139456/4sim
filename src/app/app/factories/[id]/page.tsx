@@ -6,7 +6,8 @@
 
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Eye, Grid3x3, Minus, MousePointer2, Plus, Redo2, Square, Undo2, UserPlus, Crosshair, Upload } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Boxes, CheckCircle2, Crosshair, Eye, Grid3x3, LayoutGrid, ListTree, Minus, MousePointer2, Plus, Redo2, Ruler, Square, Undo2, Upload, UserPlus, Wrench } from "lucide-react";
+import { FactoryThumb } from "@/components/factory/FactoryThumb";
 import { Badge, Button, cn } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { useHydrated, useStore } from "@/lib/store";
@@ -221,73 +222,116 @@ function Editor({ initial }: { initial: Factory }) {
       aria-pressed={tool === value}
       onClick={() => setTool(value)}
       data-tool-button={value}
-      className={cn("flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 text-[13px] font-medium", tool === value ? "border-brand bg-brand-soft text-ink" : "border-line text-ink-2 hover:bg-subtle")}
+      className={cn(
+        "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-medium transition",
+        tool === value ? "bg-surface text-brand shadow-sm ring-1 ring-brand/30" : "text-ink-2 hover:text-ink",
+      )}
     >
       <Icon size={15} aria-hidden /> {label}
     </button>
   );
+  const hazards = f.hotspots.filter((x) => x.kind === "hazard").length;
+  const problems = checks.filter((c) => c.level === "error").reduce((n, c) => n + c.problems.length, 0);
+  const panel = "flex w-full shrink-0 flex-col gap-5 overflow-y-auto rounded-2xl border border-line bg-surface p-4 shadow-sm";
+  const heading = (Icon: typeof Square, tone: string) => (
+    <span className={cn("inline-flex h-7 w-7 items-center justify-center rounded-lg", tone)} aria-hidden>
+      <Icon size={14} />
+    </span>
+  );
 
   return (
     <div className="flex flex-col gap-3 px-4 py-4 lg:h-[calc(100dvh-64px)]" data-factory-editor={f.id}>
-      <header className="flex flex-wrap items-center gap-2">
-        <Link href="/app/factories" className="inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-[13.5px] text-ink-2 hover:bg-subtle">
-          <ArrowLeft size={16} /> {t("Factories")}
-        </Link>
-        <h1 className="min-w-0 truncate text-[20px] font-semibold text-ink">{f.name}</h1>
-        <span data-publish-state>
-          {unpublished ? (
-            <Badge tone="warn">{latest ? t("Draft changes since version {n}", { n: latest }) : t("Draft, not published yet")}</Badge>
-          ) : (
-            <Badge tone="ok">{t("Version {n} published", { n: latest })}</Badge>
-          )}
-        </span>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button className="h-11" onClick={doUndo} disabled={!h.past.length} aria-label={t("Undo")} title={t("Undo (Ctrl+Z)")}>
-            <Undo2 size={16} />
-          </Button>
-          <Button className="h-11" onClick={doRedo} disabled={!h.future.length} aria-label={t("Redo")} title={t("Redo (Ctrl+Y)")}>
-            <Redo2 size={16} />
-          </Button>
-          <div role="group" aria-label={t("View")} className="inline-flex rounded-lg border border-line p-0.5">
-            {(
-              [
-                ["grid", t("Grid"), Grid3x3],
-                ["preview", t("Preview"), Eye],
-              ] as const
-            ).map(([v, label, Icon]) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={view === v}
-                onClick={() => setView(v)}
-                className={cn("inline-flex h-10 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium", view === v ? "bg-brand-soft text-ink" : "text-muted hover:text-ink")}
-              >
-                <Icon size={15} aria-hidden /> {label}
-              </button>
-            ))}
+      <header className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-r from-indigo-50 via-white to-sky-50 px-3 py-2.5 shadow-sm dark:from-indigo-950/50 dark:via-zinc-900 dark:to-sky-950/30">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-50 [background-image:radial-gradient(circle_at_1px_1px,rgb(99_102_241/0.18)_1px,transparent_0)] [background-size:20px_20px] [mask-image:linear-gradient(to_left,black,transparent_60%)]"
+        />
+        <div className="relative flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Link
+            href="/app/factories"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-white/70 px-3 text-[13.5px] text-ink-2 ring-1 ring-line hover:text-ink dark:bg-zinc-900/60"
+          >
+            <ArrowLeft size={16} /> {t("Factories")}
+          </Link>
+          <div aria-hidden className="hidden h-12 w-16 shrink-0 overflow-hidden rounded-xl bg-white/70 ring-1 ring-line sm:block dark:bg-zinc-900/60">
+            <FactoryThumb factory={f} className="h-full w-full p-0.5" />
           </div>
-          <Button variant="primary" className="h-11" onClick={publish} data-publish>
-            <Upload size={16} /> {t("Publish version")}
-          </Button>
+          <div className="min-w-0">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h1 className="min-w-0 truncate text-[19px] font-semibold tracking-tight text-ink">{f.name}</h1>
+              <span data-publish-state>
+                {unpublished ? (
+                  <Badge tone="warn">{latest ? t("Draft changes since version {n}", { n: latest }) : t("Draft, not published yet")}</Badge>
+                ) : (
+                  <Badge tone="ok">{t("Version {n} published", { n: latest })}</Badge>
+                )}
+              </span>
+            </div>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px] text-muted" data-editor-stats>
+              <span className="inline-flex items-center gap-1"><Ruler size={12} aria-hidden /> {t("{w} × {h} m", { w: f.grid.w, h: f.grid.h })}</span>
+              <span className="inline-flex items-center gap-1"><LayoutGrid size={12} aria-hidden className="text-indigo-500" /> {t.n(f.zones.length, "{n} zone", "{n} zones")}</span>
+              <span className="inline-flex items-center gap-1"><Boxes size={12} aria-hidden className="text-sky-500" /> {t.n(f.assets.length, "{n} asset", "{n} assets")}</span>
+              <span className="inline-flex items-center gap-1"><AlertTriangle size={12} aria-hidden className="text-amber-500" /> {t.n(hazards, "{n} hazard", "{n} hazards")}</span>
+              <span className={cn("inline-flex items-center gap-1 font-medium", ready ? "text-emerald-600 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>
+                {ready ? <CheckCircle2 size={12} aria-hidden /> : <AlertTriangle size={12} aria-hidden />}
+                {ready ? t("Ready") : t.n(problems, "{n} problem", "{n} problems")}
+              </span>
+            </p>
+          </div>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl bg-white/70 p-0.5 ring-1 ring-line dark:bg-zinc-900/60">
+              <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle disabled:opacity-40" onClick={doUndo} disabled={!h.past.length} aria-label={t("Undo")} title={t("Undo (Ctrl+Z)")}>
+                <Undo2 size={16} />
+              </button>
+              <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-2 hover:bg-subtle disabled:opacity-40" onClick={doRedo} disabled={!h.future.length} aria-label={t("Redo")} title={t("Redo (Ctrl+Y)")}>
+                <Redo2 size={16} />
+              </button>
+            </div>
+            <div role="group" aria-label={t("View")} className="inline-flex rounded-xl bg-white/70 p-0.5 ring-1 ring-line dark:bg-zinc-900/60">
+              {(
+                [
+                  ["grid", t("Grid"), Grid3x3],
+                  ["preview", t("Preview"), Eye],
+                ] as const
+              ).map(([v, label, Icon]) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  className={cn(
+                    "inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition",
+                    view === v ? "bg-brand text-white shadow-sm shadow-brand/30" : "text-muted hover:text-ink",
+                  )}
+                >
+                  <Icon size={15} aria-hidden /> {label}
+                </button>
+              ))}
+            </div>
+            <Button variant="primary" className="h-11 rounded-xl shadow-md shadow-brand/25" onClick={publish} data-publish>
+              <Upload size={16} /> {t("Publish version")}
+            </Button>
+          </div>
         </div>
       </header>
       {msg && (
-        <p role="status" className="rounded-lg bg-subtle px-3 py-2 text-[13.5px] text-ink" data-editor-msg>
+        <p role="status" className="rounded-xl border border-brand/20 bg-brand-soft/60 px-3.5 py-2 text-[13.5px] text-ink" data-editor-msg>
           {msg}
         </p>
       )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
-        <aside className="flex w-full shrink-0 flex-col gap-4 overflow-y-auto rounded-xl border border-line bg-surface p-3 lg:w-[270px]">
+        <aside className={cn(panel, "lg:w-[280px]")}>
           <section aria-labelledby="tools-h" className="space-y-2">
-            <h2 id="tools-h" className="text-[14px] font-semibold text-ink">
+            <h2 id="tools-h" className="flex items-center gap-2 text-[14px] font-semibold text-ink">
+              {heading(Wrench, "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400")}
               {t("Tools")}
             </h2>
-            <div className="flex gap-1.5">
+            <div className="flex gap-1 rounded-xl bg-subtle p-1">
               {toolBtn("select", t("Select"), MousePointer2)}
               {toolBtn("zone", t("Draw zone"), Square)}
             </div>
-            <Button className="h-11 w-full" onClick={() => placeZone()} data-add-zone>
+            <Button className="h-11 w-full rounded-xl" onClick={() => placeZone()} data-add-zone>
               <Plus size={15} /> {t("Add a zone")}
             </Button>
             <div className="flex gap-1.5">
@@ -295,7 +339,7 @@ function Editor({ initial }: { initial: Factory }) {
                 aria-label={t("Person to add")}
                 value={newPerson}
                 onChange={(e) => setNewPerson(e.target.value)}
-                className="h-11 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 text-[13px]"
+                className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface px-2.5 text-[13px]"
               >
                 <option value={GENERIC_WORKER}>{t("Generic worker")}</option>
                 {agents.map((a) => (
@@ -304,40 +348,42 @@ function Editor({ initial }: { initial: Factory }) {
                   </option>
                 ))}
               </select>
-              <Button className="h-11" onClick={placePerson} disabled={!f.zones.length} aria-label={t("Add person")} title={t("Add person")} data-add-person>
+              <Button className="h-11 rounded-xl" onClick={placePerson} disabled={!f.zones.length} aria-label={t("Add person")} title={t("Add person")} data-add-person>
                 <UserPlus size={16} />
               </Button>
             </div>
-            <Button className="h-11 w-full" onClick={placeHotspot} disabled={!f.zones.length} data-add-hotspot>
+            <Button className="h-11 w-full rounded-xl" onClick={placeHotspot} disabled={!f.zones.length} data-add-hotspot>
               <Crosshair size={15} /> {selection?.kind === "asset" ? t("Add a hotspot on this asset") : t("Add a hotspot")}
             </Button>
           </section>
           <AssetPalette onAdd={placeAsset} disabled={!f.zones.length} />
           <section aria-labelledby="items-h" className="space-y-2">
-            <h2 id="items-h" className="text-[14px] font-semibold text-ink">
+            <h2 id="items-h" className="flex items-center gap-2 text-[14px] font-semibold text-ink">
+              {heading(ListTree, "bg-teal-500/12 text-teal-600 dark:text-teal-400")}
               {t("On the floor")}
             </h2>
             <ItemList factory={f} selection={selection} onSelect={setSelection} nameOf={nameOf} />
           </section>
         </aside>
 
-        <main className="flex min-h-[360px] min-w-0 flex-1 flex-col gap-2 rounded-xl border border-line bg-surface p-3">
+        <main className="relative flex min-h-[360px] min-w-0 flex-1 flex-col gap-3 overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-slate-50 via-white to-indigo-50/40 p-3 shadow-sm dark:from-zinc-900 dark:via-zinc-900 dark:to-indigo-950/30">
           {view === "grid" ? (
             <>
               <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
-                <span>
+                <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5 ring-1 ring-line dark:bg-zinc-900/70">
+                  {tool === "zone" ? <Square size={13} aria-hidden className="shrink-0 text-brand" /> : <MousePointer2 size={13} aria-hidden className="shrink-0 text-brand" />}
                   {tool === "zone"
                     ? t("Drag on the grid to draw a zone.")
                     : t("Click to select, drag to move (half-metre steps). Arrow keys move, R turns, Delete removes.")}
                 </span>
-                <span className="ml-auto inline-flex items-center gap-1">
-                  <Button className="h-11 w-11 px-0" aria-label={t("Zoom out")} onClick={() => setCell((c) => Math.max(8, c - 4))}>
+                <span className="ml-auto inline-flex items-center gap-0.5 rounded-xl bg-white/80 p-0.5 ring-1 ring-line dark:bg-zinc-900/70 [&_button]:border-0 [&_button]:bg-transparent [&_button]:shadow-none">
+                  <Button className="h-10 w-10 px-0" aria-label={t("Zoom out")} onClick={() => setCell((c) => Math.max(8, c - 4))}>
                     <Minus size={16} />
                   </Button>
-                  <Button className="h-11 w-11 px-0" aria-label={t("Zoom in")} onClick={() => setCell((c) => Math.min(48, c + 4))}>
+                  <Button className="h-10 w-10 px-0" aria-label={t("Zoom in")} onClick={() => setCell((c) => Math.min(48, c + 4))}>
                     <Plus size={16} />
                   </Button>
-                  <Button className="h-11 px-3" aria-pressed={zoom === null} onClick={() => setZoom(null)}>
+                  <Button className={cn("h-10 px-3", zoom === null && "!bg-brand-soft text-brand")} aria-pressed={zoom === null} onClick={() => setZoom(null)}>
                     {t("Fit")}
                   </Button>
                 </span>
@@ -367,11 +413,11 @@ function Editor({ initial }: { initial: Factory }) {
               className="min-h-0 flex-1"
             />
           ) : (
-            <p className="text-[14px] text-muted">{t("Draw a zone to see the preview.")}</p>
+            <p className="m-auto text-[14px] text-muted">{t("Draw a zone to see the preview.")}</p>
           )}
         </main>
 
-        <aside className="flex w-full shrink-0 flex-col gap-5 overflow-y-auto rounded-xl border border-line bg-surface p-3 lg:w-[330px]">
+        <aside className={cn(panel, "lg:w-[340px]")}>
           <Inspector factory={f} selection={selection} onChange={change} agents={agents} knowledge={knowledge} onRemove={remove} onRotate={rotate} />
           <ReadyPanel checks={checks} onPick={(s) => { setView("grid"); setSelection(s); }} />
         </aside>

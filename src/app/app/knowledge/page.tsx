@@ -12,12 +12,14 @@ import {
   FileUp,
   FolderOpen,
   Loader2,
+  PenLine,
   Plus,
   Search,
   ShieldCheck,
   StickyNote,
   Table2,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -27,7 +29,6 @@ import { KNOWLEDGE_KINDS, type Agent, type KnowledgeDoc } from "@/lib/types";
 import {
   Avatar,
   Button,
-  Card,
   Empty,
   Field,
   IconButton,
@@ -106,7 +107,67 @@ export default function KnowledgePage() {
             <Plus size={16} /> Add knowledge
           </Button>
         }
-      />
+        stats={[
+          { label: "Documents", value: knowledge.length, icon: <FileText /> },
+          {
+            label: "Approved for AI",
+            value: approvedCount,
+            icon: <ShieldCheck />,
+          },
+          {
+            label: "Drafts",
+            value: knowledge.length - approvedCount,
+            icon: <PenLine />,
+          },
+          { label: "Agent links", value: links, icon: <Users /> },
+        ]}
+      >
+        {knowledge.length > 0 && (
+          <div className="flex flex-col gap-2.5 rounded-2xl bg-white/80 p-3 shadow-sm ring-1 ring-line backdrop-blur lg:flex-row lg:items-center dark:bg-zinc-900/60">
+            <div className="relative w-full lg:max-w-sm">
+              <Search
+                size={15}
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+              />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search titles and content…"
+                aria-label="Search knowledge"
+                className="h-10 pl-9"
+              />
+            </div>
+            <div
+              role="tablist"
+              aria-label="Filter by type"
+              className="flex w-full flex-wrap gap-1 rounded-xl border border-line bg-surface p-1 lg:w-auto"
+            >
+              {(["All", ...kindsPresent] as const).map((k) => (
+                <button
+                  key={k}
+                  role="tab"
+                  aria-selected={kind === k}
+                  onClick={() => setKind(k)}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+                    kind === k
+                      ? "bg-brand-soft text-brand-strong shadow-sm"
+                      : "text-muted hover:text-ink",
+                  )}
+                >
+                  {k !== "All" && (
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ background: KIND_COLOR[k] }}
+                    />
+                  )}
+                  {k}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </PageHeader>
 
       {adding && (
         <AddKnowledge
@@ -131,7 +192,11 @@ export default function KnowledgePage() {
 
       {knowledge.length === 0 ? (
         <Empty
-          icon={<BookOpen size={28} />}
+          icon={
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-amber-500/14 text-amber-600 dark:text-amber-400">
+              <BookOpen size={22} />
+            </span>
+          }
           title="No documents yet"
           text="Add an SOP or standard to get started."
           action={
@@ -142,90 +207,14 @@ export default function KnowledgePage() {
         />
       ) : (
         <>
-          {/* Overview */}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {[
-              {
-                label: "Documents",
-                value: knowledge.length,
-                color: "var(--brand)",
-              },
-              {
-                label: "Approved for AI",
-                value: approvedCount,
-                color: "var(--ok)",
-              },
-              {
-                label: "Drafts",
-                value: knowledge.length - approvedCount,
-                color: "var(--warn)",
-              },
-              { label: "Agent links", value: links, color: "var(--ai)" },
-            ].map((s) => (
-              <div
-                key={s.label}
-                className="relative overflow-hidden rounded-2xl border border-line bg-surface px-4 py-3.5"
-              >
-                <span
-                  className="absolute inset-x-0 top-0 h-[2px]"
-                  style={{ background: s.color }}
-                />
-                <div className="font-mono text-[26px] leading-none font-semibold">
-                  {s.value}
-                </div>
-                <div className="mt-1.5 text-[12px] text-muted">{s.label}</div>
-              </div>
-            ))}
-          </div>
-
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             {/* Search, filters and document cards */}
             <div className="space-y-3 xl:order-2">
-              <div className="flex flex-col gap-2.5">
-                <div className="relative">
-                  <Search
-                    size={15}
-                    className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
-                  />
-                  <Input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search titles and content…"
-                    aria-label="Search knowledge"
-                    className="h-10 pl-9"
-                  />
-                </div>
-                <div
-                  role="tablist"
-                  aria-label="Filter by type"
-                  className="flex w-full flex-wrap gap-1 rounded-xl border border-line bg-surface p-1"
-                >
-                  {(["All", ...kindsPresent] as const).map((k) => (
-                    <button
-                      key={k}
-                      role="tab"
-                      aria-selected={kind === k}
-                      onClick={() => setKind(k)}
-                      className={cn(
-                        "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors",
-                        kind === k
-                          ? "bg-subtle text-ink shadow-sm"
-                          : "text-muted hover:text-ink",
-                      )}
-                    >
-                      {k !== "All" && (
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ background: KIND_COLOR[k] }}
-                        />
-                      )}
-                      {k}
-                    </button>
-                  ))}
-                </div>
-              </div>
               {shown.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-line px-6 py-12 text-center text-[13.5px] text-muted">
+                <div className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-line px-6 py-12 text-center text-[13.5px] text-muted">
+                  <span className="grid h-12 w-12 place-items-center rounded-2xl bg-amber-500/14 text-amber-600 dark:text-amber-400">
+                    <Search size={22} />
+                  </span>
                   No documents match. Try another search or type.
                 </div>
               ) : (
@@ -243,10 +232,10 @@ export default function KnowledgePage() {
                           setMode("read");
                         }}
                         className={cn(
-                          "group relative flex flex-col overflow-hidden rounded-2xl border bg-surface text-left transition-all hover:-translate-y-0.5 hover:shadow-lg",
+                          "group relative flex flex-col overflow-hidden rounded-3xl border bg-surface text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-brand/5",
                           active
                             ? "border-transparent shadow-lg"
-                            : "border-line",
+                            : "border-line hover:border-brand/40",
                         )}
                         style={
                           active
@@ -256,42 +245,49 @@ export default function KnowledgePage() {
                             : undefined
                         }
                       >
-                        <span
-                          className="h-1 w-full"
+                        <div
+                          className="flex items-center justify-between gap-2 px-4 pt-4 pb-3"
                           style={{
-                            background: color,
+                            background: `linear-gradient(135deg, color-mix(in srgb, ${color} 14%, transparent), transparent 75%)`,
                           }}
-                        />
-                        <div className="flex flex-1 flex-col p-4">
-                          <div className="flex items-center justify-between gap-2">
+                        >
+                          <span
+                            className="flex min-w-0 items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.06em]"
+                            style={{ color }}
+                          >
                             <span
-                              className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.06em]"
-                              style={{ color }}
+                              className="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-white shadow-sm"
+                              style={{ background: color }}
                             >
-                              <Icon size={13} /> {d.kind}
+                              <Icon size={15} />
                             </span>
+                            <span className="truncate">{d.kind}</span>
+                          </span>
+                          <span
+                            className={cn(
+                              "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium ring-1",
+                              d.approved
+                                ? "bg-emerald-50/90 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:ring-emerald-800"
+                                : "bg-amber-50/90 text-amber-800 ring-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:ring-amber-800",
+                            )}
+                          >
                             <span
                               className={cn(
-                                "flex items-center gap-1 text-[11.5px] font-medium",
-                                d.approved ? "text-ok" : "text-warn",
+                                "h-2 w-2 rounded-full",
+                                d.approved ? "bg-emerald-500" : "bg-amber-500",
                               )}
-                            >
-                              <span
-                                className={cn(
-                                  "h-1.5 w-1.5 rounded-full",
-                                  d.approved ? "bg-ok" : "bg-warn",
-                                )}
-                              />
-                              {d.approved ? "Approved" : "Draft"}
-                            </span>
-                          </div>
-                          <div className="mt-2 line-clamp-2 text-[14.5px] leading-snug font-semibold">
+                            />
+                            {d.approved ? "Approved" : "Draft"}
+                          </span>
+                        </div>
+                        <div className="flex flex-1 flex-col px-4 pb-4">
+                          <div className="mt-1 line-clamp-2 text-[15px] leading-snug font-semibold tracking-tight text-ink">
                             {d.title}
                           </div>
-                          <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-muted">
+                          <p className="mt-1.5 mb-4 line-clamp-2 text-[12.5px] leading-relaxed text-muted">
                             {d.content.replace(/\s+/g, " ").slice(0, 180)}
                           </p>
-                          <div className="mt-auto flex items-center justify-between pt-4">
+                          <div className="-mx-4 mt-auto -mb-4 flex items-center justify-between border-t border-line bg-subtle/40 px-4 py-2.5">
                             <div className="flex items-center">
                               {linked.length ? (
                                 <>
@@ -331,11 +327,16 @@ export default function KnowledgePage() {
 
             {/* Reader */}
             {doc && (
-              <Card className="overflow-hidden p-0 xl:order-1">
-                <div className="relative px-6 pt-6 pb-5">
+              <div className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm xl:order-1">
+                <div
+                  className="relative px-6 pt-6 pb-5"
+                  style={{
+                    background: `linear-gradient(135deg, color-mix(in srgb, ${KIND_COLOR[doc.kind] ?? "var(--brand)"} 12%, transparent), transparent 70%)`,
+                  }}
+                >
                   <div className="flex items-start justify-between gap-3">
                     <span
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-lg"
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-lg"
                       style={{
                         background: KIND_COLOR[doc.kind] ?? "var(--brand)",
                       }}
@@ -541,7 +542,7 @@ export default function KnowledgePage() {
                     })}
                   </div>
                 </div>
-              </Card>
+              </div>
             )}
           </div>
         </>

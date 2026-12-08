@@ -15,6 +15,7 @@ import {
   UserCheck,
   UserPlus,
   UserX,
+  Users,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -186,6 +187,9 @@ export default function UsersPage() {
   };
 
   const activeCount = rows.filter((r) => r.active).length;
+  const invitedCount = rows.filter((r) =>
+    r.source.startsWith("Invited"),
+  ).length;
   const list = rows.filter(
     (r) =>
       (role === "all" || r.role === role) &&
@@ -196,12 +200,25 @@ export default function UsersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        tone="rose"
+        icon={<Users />}
         eyebrow="Admin console"
         title="Users & roles"
         subtitle="Everyone who can sign in to this workspace, their role and their activity."
+        stats={[
+          { label: "People", value: rows.length, icon: <Users /> },
+          { label: "Active", value: activeCount, icon: <UserCheck /> },
+          {
+            label: "Staff",
+            value: rows.filter((r) => r.role !== "learner").length,
+            icon: <ShieldCheck />,
+          },
+          { label: "Invited", value: invitedCount, icon: <Mail /> },
+        ]}
         actions={
           <Button
             variant="primary"
+            className="h-11 shadow-md shadow-brand/25"
             onClick={() => (setFormErrors([]), setAdding(true))}
           >
             <UserPlus size={15} /> Add user
@@ -271,7 +288,7 @@ export default function UsersPage() {
       </Modal>
 
       {/* Role overview: also the filter */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
         {ROLES.map((x) => {
           const Icon = ROLE_ICON[x];
           const n = rows.filter((r) => r.role === x).length;
@@ -283,7 +300,7 @@ export default function UsersPage() {
               onClick={() => setRole(on ? "all" : x)}
               aria-pressed={on}
               className={cn(
-                "group relative overflow-hidden rounded-2xl border bg-surface p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md",
+                "group relative overflow-hidden rounded-3xl border bg-surface p-4 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-xl sm:p-5",
                 on ? "shadow-md" : "border-line",
               )}
               style={
@@ -297,7 +314,7 @@ export default function UsersPage() {
             >
               <div className="relative flex items-start justify-between">
                 <span
-                  className="flex h-9 w-9 items-center justify-center rounded-xl"
+                  className="flex h-10 w-10 items-center justify-center rounded-2xl"
                   style={{
                     background: `color-mix(in srgb, ${color} 14%, transparent)`,
                     color,
@@ -328,10 +345,10 @@ export default function UsersPage() {
         })}
       </div>
 
-      <Card className="overflow-hidden rounded-2xl">
+      <Card className="overflow-hidden rounded-3xl">
         {/* Toolbar */}
-        <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 sm:px-5">
-          <div className="relative min-w-[220px] flex-1 sm:max-w-sm">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line bg-subtle/40 px-4 py-3.5 sm:px-5">
+          <div className="relative w-full min-w-0 flex-1 sm:w-auto sm:max-w-sm sm:min-w-[220px]">
             <Search
               size={15}
               className="absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"
@@ -341,7 +358,7 @@ export default function UsersPage() {
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search people…"
               aria-label="Search people"
-              className="h-10 rounded-xl bg-subtle/60 pl-10"
+              className="h-10 rounded-xl bg-surface pl-10"
             />
             {q && (
               <button
@@ -353,17 +370,19 @@ export default function UsersPage() {
               </button>
             )}
           </div>
-          <Segmented
-            value={role}
-            onChange={setRole}
-            items={[
-              { value: "all", label: `All ${rows.length}` },
-              ...ROLES.map((r) => ({
-                value: r,
-                label: `${ROLE_META[r].label} ${rows.filter((x) => x.role === r).length}`,
-              })),
-            ]}
-          />
+          <div className="flex max-w-full overflow-x-auto">
+            <Segmented
+              value={role}
+              onChange={setRole}
+              items={[
+                { value: "all", label: `All ${rows.length}` },
+                ...ROLES.map((r) => ({
+                  value: r,
+                  label: `${ROLE_META[r].label} ${rows.filter((x) => x.role === r).length}`,
+                })),
+              ]}
+            />
+          </div>
           <div className="ml-auto flex items-center gap-3 text-[12.5px] text-muted">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-ok" /> {activeCount}{" "}
@@ -378,9 +397,9 @@ export default function UsersPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="max-h-[75vh] overflow-auto">
           <table className="w-full min-w-[820px] text-[13px]">
-            <thead className="text-left text-[11.5px] font-semibold tracking-[0.06em] text-muted uppercase">
+            <thead className="sticky top-0 z-10 bg-surface/95 text-left text-[11.5px] font-semibold tracking-[0.06em] text-muted uppercase backdrop-blur">
               <tr className="border-b border-line">
                 <th className="px-5 py-3 font-semibold">Person</th>
                 <th className="px-3 py-3 font-semibold">Role</th>
@@ -618,8 +637,8 @@ export default function UsersPage() {
       </Card>
       <Pager {...paged} onPage={paged.setPage} className="" />
 
-      <div className="flex items-start gap-3 rounded-2xl border border-line bg-subtle/50 p-4 text-[12.5px] leading-relaxed text-muted">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+      <div className="flex items-start gap-3 rounded-3xl border border-line bg-subtle/50 p-4 text-[12.5px] leading-relaxed text-muted sm:p-5">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400">
           <ShieldCheck size={16} />
         </span>
         <p>

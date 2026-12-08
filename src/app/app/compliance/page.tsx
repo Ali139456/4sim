@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { nanoid } from "nanoid";
 import {
   AlarmClock,
@@ -8,11 +8,14 @@ import {
   Bell,
   CheckCircle2,
   Clock,
+  FileText,
   Mail,
   Play,
   Plus,
   Scale,
   Server,
+  ShieldAlert,
+  Timer,
   Trash2,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -33,12 +36,14 @@ import {
   type RetentionRules,
 } from "@/lib/types";
 import {
-  Badge,
   Button,
   Card,
+  IconTile,
   Input,
   PageHeader,
+  Progress,
   Select,
+  TILE,
   Tabs,
   Textarea,
   cn,
@@ -72,19 +77,67 @@ export default function CompliancePage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        tone="slate"
+        icon={<Scale />}
         eyebrow="Admin"
         title="Privacy & compliance"
         subtitle="Records of processing, data protection impact assessments, the breach log, retention rules and the sub-processors this platform uses."
-      />
+        stats={[
+          {
+            label: "Processing records",
+            value: ropa.length,
+            icon: <FileText />,
+          },
+          {
+            label: "Open breaches",
+            value: (
+              <span className={open.length ? "text-danger" : undefined}>
+                {open.length}
+              </span>
+            ),
+            icon: <AlarmClock />,
+          },
+          { label: "DPIA risks", value: dpia.length, icon: <ShieldAlert /> },
+          {
+            label: "Sub-processors",
+            value: processorRows(ai).length,
+            icon: <Server />,
+          },
+        ]}
+      >
+        <div className="max-w-full overflow-x-auto [&_[role=tablist]]:rounded-2xl [&_[role=tablist]]:bg-white/70 [&_[role=tablist]]:p-1 [&_[role=tablist]]:shadow-sm [&_[role=tablist]]:backdrop-blur dark:[&_[role=tablist]]:bg-zinc-900/60 [&_[role=tab]]:h-8 [&_[role=tab]]:rounded-xl [&_[role=tab][aria-selected=true]]:bg-brand [&_[role=tab][aria-selected=true]]:text-white [&_[role=tab][aria-selected=true]]:ring-0 [&_[role=tab][aria-selected=true]_span]:text-white/80">
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            items={[
+              {
+                value: "breaches",
+                label: "Breach log",
+                count: breaches.length,
+              },
+              {
+                value: "ropa",
+                label: "Records of processing",
+                count: ropa.length,
+              },
+              { value: "dpia", label: "DPIA register", count: dpia.length },
+              { value: "retention", label: "Retention" },
+              { value: "processors", label: "Sub-processors" },
+            ]}
+          />
+        </div>
+      </PageHeader>
       {(alerts.length > 0 || open.length > 0) && (
         <div className="grid gap-3 md:grid-cols-2">
           {alerts.length > 0 && (
             <button
               onClick={() => setTab("breaches")}
-              className="flex items-center gap-3 rounded-2xl border border-warn/40 bg-warn-soft px-4 py-3 text-left"
+              className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white px-4 py-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl dark:border-amber-900 dark:from-amber-950/40 dark:to-zinc-900"
             >
-              <Bell size={18} className="shrink-0 text-warn" />
-              <span className="text-[13.5px]">
+              <IconTile tone="amber" size={38}>
+                <Bell size={18} />
+              </IconTile>
+              <span className="text-[13.5px] text-ink">
                 <b>{alerts.length}</b> possible breach
                 {alerts.length === 1 ? "" : "es"} detected automatically. Review
                 and decide.
@@ -94,10 +147,12 @@ export default function CompliancePage() {
           {open.length > 0 && (
             <button
               onClick={() => setTab("breaches")}
-              className="flex items-center gap-3 rounded-2xl border border-danger/40 bg-danger-soft px-4 py-3 text-left"
+              className="flex items-center gap-3 rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50 to-white px-4 py-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl dark:border-rose-900 dark:from-rose-950/40 dark:to-zinc-900"
             >
-              <AlarmClock size={18} className="shrink-0 text-danger" />
-              <span className="text-[13.5px]">
+              <IconTile tone="rose" size={38}>
+                <AlarmClock size={18} />
+              </IconTile>
+              <span className="text-[13.5px] text-ink">
                 <b>{open.length}</b> open breach{open.length === 1 ? "" : "es"}{" "}
                 · next deadline{" "}
                 {fmtLeft(Math.min(...open.map((b) => timeLeft(b))))}
@@ -106,17 +161,6 @@ export default function CompliancePage() {
           )}
         </div>
       )}
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        items={[
-          { value: "breaches", label: "Breach log", count: breaches.length },
-          { value: "ropa", label: "Records of processing", count: ropa.length },
-          { value: "dpia", label: "DPIA register", count: dpia.length },
-          { value: "retention", label: "Retention" },
-          { value: "processors", label: "Sub-processors" },
-        ]}
-      />
       {tab === "breaches" && <Breaches breaches={breaches} alerts={alerts} />}
       {tab === "ropa" && <Ropa rows={ropa} ai={ai} />}
       {tab === "dpia" && <Dpia rows={dpia} />}
@@ -168,22 +212,37 @@ function Breaches({
 
   return (
     <div className="space-y-5">
-      <Card className="p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <Card className="overflow-hidden p-0">
+        <div className="flex flex-wrap items-start justify-between gap-5 p-5">
           <div className="max-w-2xl">
-            <div className="text-[15px] font-semibold">Breach procedure</div>
-            <p className="mt-1 text-[13px] text-muted">
+            <div className="flex items-center gap-3">
+              <IconTile tone="rose" size={36}>
+                <ShieldAlert size={17} />
+              </IconTile>
+              <div className="text-[15px] font-semibold text-ink">
+                Breach procedure
+              </div>
+            </div>
+            <p className="mt-2 text-[13px] text-muted">
               The 72-hour clock starts when a breach is detected. The platform
               tells the data controller; the controller decides whether to
               notify the supervisory authority and the people affected.
             </p>
-            <ol className="mt-3 list-decimal space-y-0.5 pl-5 text-[13px] text-ink-2">
-              {BREACH_STEPS.map((s) => (
-                <li key={s.id}>{s.label}</li>
+            <ol className="mt-3 space-y-1.5 text-[13px] text-ink-2">
+              {BREACH_STEPS.map((s, i) => (
+                <li key={s.id} className="flex items-start gap-2.5">
+                  <span
+                    aria-hidden
+                    className="mt-px inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-subtle text-[11px] font-semibold text-ink-2 ring-1 ring-line"
+                  >
+                    {i + 1}
+                  </span>
+                  {s.label}
+                </li>
               ))}
             </ol>
           </div>
-          <div className="w-full max-w-xs">
+          <div className="w-full rounded-2xl bg-subtle px-4 py-3.5 sm:max-w-xs">
             <label
               htmlFor="controller"
               className="text-[12px] font-medium text-muted"
@@ -198,7 +257,7 @@ function Breaches({
               className="mt-1"
             />
             <Button
-              className="mt-3 w-full justify-center"
+              className="mt-3 w-full justify-center shadow-md shadow-brand/25"
               variant="primary"
               onClick={() => create()}
             >
@@ -210,18 +269,21 @@ function Breaches({
 
       {alerts.length > 0 && (
         <Card className="overflow-hidden p-0">
-          <div className="flex items-center gap-2 border-b border-line px-5 py-3 text-[14px] font-semibold">
-            <Bell size={16} className="text-warn" /> Detected automatically
+          <div className="flex items-center gap-3 border-b border-line bg-subtle/40 px-5 py-3 text-[14px] font-semibold text-ink">
+            <IconTile tone="amber" size={32}>
+              <Bell size={16} />
+            </IconTile>
+            Detected automatically
           </div>
           <ul className="divide-y divide-line">
             {alerts.map((a) => (
               <li
                 key={a.key}
-                className="flex flex-wrap items-center gap-3 px-5 py-3"
+                className="flex flex-wrap items-center gap-3 px-5 py-3 transition-colors hover:bg-subtle/40"
               >
-                <Badge tone={a.severity === "high" ? "danger" : "warn"}>
+                <Pill tone={a.severity === "high" ? "rose" : "amber"}>
                   {a.severity}
-                </Badge>
+                </Pill>
                 <div className="min-w-0 flex-1">
                   <div className="text-[13.5px] font-medium">{a.title}</div>
                   <div className="text-[12.5px] text-muted">
@@ -238,9 +300,9 @@ function Breaches({
       )}
 
       {sorted.length === 0 ? (
-        <p className="py-8 text-center text-[13px] text-muted">
+        <EmptyNote icon={<CheckCircle2 size={20} />} tone="emerald">
           No breaches recorded.
-        </p>
+        </EmptyNote>
       ) : (
         sorted.map((b) => (
           <BreachCard key={b.id} b={b} controller={controller} />
@@ -275,7 +337,19 @@ function BreachCard({ b, controller }: { b: BreachEntry; controller: string }) {
   const mailto = `mailto:${encodeURIComponent(controller)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
   return (
-    <Card className={cn("p-5", closed && "opacity-75")}>
+    <Card
+      className={cn(
+        "relative overflow-hidden p-5 transition hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5",
+        closed && "opacity-75",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "absolute inset-y-0 left-0 w-1",
+          closed ? "bg-emerald-500" : left < 0 ? "bg-rose-600" : "bg-amber-500",
+        )}
+      />
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <Input
@@ -286,9 +360,9 @@ function BreachCard({ b, controller }: { b: BreachEntry; controller: string }) {
           />
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
             <span>Detected {fmtDateTime(b.detectedAt)}</span>
-            <Badge tone="neutral">
+            <Pill tone="slate">
               {b.source === "automatic" ? "detected automatically" : "reported"}
-            </Badge>
+            </Pill>
             <span className="w-32">
               <Select
                 value={b.severity}
@@ -305,9 +379,9 @@ function BreachCard({ b, controller }: { b: BreachEntry; controller: string }) {
           </div>
         </div>
         {closed ? (
-          <Badge tone="ok">
+          <Pill tone="emerald">
             <CheckCircle2 size={12} /> Closed {fmtDateTime(b.closedAt!)}
-          </Badge>
+          </Pill>
         ) : (
           <span
             className={cn(
@@ -352,9 +426,12 @@ function BreachCard({ b, controller }: { b: BreachEntry; controller: string }) {
           />
         </label>
       </div>
-      <div className="mt-4 space-y-1.5">
+      <div className="mt-4 space-y-1 rounded-2xl bg-subtle/60 p-3">
         {BREACH_STEPS.map((s) => (
-          <div key={s.id} className="flex flex-wrap items-center gap-2">
+          <div
+            key={s.id}
+            className="flex flex-wrap items-center gap-2 rounded-xl px-2 py-1 transition-colors hover:bg-surface"
+          >
             <input
               type="checkbox"
               id={`${b.id}-${s.id}`}
@@ -389,7 +466,7 @@ function BreachCard({ b, controller }: { b: BreachEntry; controller: string }) {
           </div>
         ))}
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+      <div className="-mx-5 mt-4 -mb-5 flex flex-wrap items-center gap-2 border-t border-line bg-subtle/40 px-5 py-3">
         <a
           href={controller ? mailto : undefined}
           aria-disabled={!controller}
@@ -468,13 +545,20 @@ function Stamp({
     <button
       onClick={() => onSet(at ? undefined : now())}
       className={cn(
-        "rounded-full border px-2.5 py-1 text-[12px]",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition",
         at
-          ? "border-ok/40 bg-ok-soft text-ok"
-          : "border-line text-muted hover:text-ink",
+          ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+          : "border-line bg-surface text-muted hover:border-brand/40 hover:text-ink",
       )}
       title={at ? "Click to clear" : "Click when done"}
     >
+      <span
+        aria-hidden
+        className={cn(
+          "h-1.5 w-1.5 rounded-full",
+          at ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600",
+        )}
+      />
       {at ? `${label} ${fmtDateTime(at)}` : `${label}?`}
     </button>
   );
@@ -510,7 +594,11 @@ function Ropa({ rows, ai }: { rows: ProcessingRecord[]; ai: AiStatus | null }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" onClick={() => save(blank())}>
+        <Button
+          variant="primary"
+          className="shadow-md shadow-brand/25"
+          onClick={() => save(blank())}
+        >
           <Plus size={15} /> Add a processing activity
         </Button>
         {rows.length === 0 && (
@@ -527,13 +615,24 @@ function Ropa({ rows, ai }: { rows: ProcessingRecord[]; ai: AiStatus | null }) {
         )}
       </div>
       {rows.length === 0 && (
-        <p className="py-6 text-center text-[13px] text-muted">
+        <EmptyNote icon={<FileText size={20} />} tone="slate">
           No records yet. Start from what the platform does, then adjust to your
           institution.
-        </p>
+        </EmptyNote>
       )}
       {rows.map((r) => (
-        <Card key={r.id} className="p-5">
+        <Card
+          key={r.id}
+          className="overflow-hidden p-5 transition hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5"
+        >
+          <div className="mb-4 flex items-center gap-3">
+            <IconTile tone="slate" size={34}>
+              <FileText size={16} />
+            </IconTile>
+            <span className="truncate text-[14.5px] font-semibold text-ink">
+              {r.purpose || "Processing activity"}
+            </span>
+          </div>
           <div className="grid gap-3 md:grid-cols-2">
             {ROPA_FIELDS.map(([k, label]) => (
               <label
@@ -554,8 +653,10 @@ function Ropa({ rows, ai }: { rows: ProcessingRecord[]; ai: AiStatus | null }) {
               </label>
             ))}
           </div>
-          <div className="mt-3 flex items-center justify-between text-[12px] text-muted">
-            <span>Updated {fmtDateTime(r.updatedAt)}</span>
+          <div className="-mx-5 mt-4 -mb-5 flex items-center justify-between border-t border-line bg-subtle/40 px-5 py-2.5 text-[12px] text-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <Clock size={12} /> Updated {fmtDateTime(r.updatedAt)}
+            </span>
             <Button
               size="sm"
               variant="ghost"
@@ -599,22 +700,29 @@ function Dpia({ rows }: { rows: DpiaEntry[] }) {
     });
   return (
     <div className="space-y-4">
-      <Button variant="primary" onClick={add}>
+      <Button
+        variant="primary"
+        className="shadow-md shadow-brand/25"
+        onClick={add}
+      >
         <Plus size={15} /> Add a risk
       </Button>
       {rows.length === 0 && (
-        <p className="py-6 text-center text-[13px] text-muted">
+        <EmptyNote icon={<ShieldAlert size={20} />} tone="slate">
           No risks recorded yet.
-        </p>
+        </EmptyNote>
       )}
       {rows.map((r) => {
         const score = r.likelihood * r.impact;
         const set = (p: Partial<DpiaEntry>) =>
           save({ ...r, ...p, updatedAt: now() });
         return (
-          <Card key={r.id} className="p-5">
+          <Card
+            key={r.id}
+            className="overflow-hidden p-5 transition hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5"
+          >
             <div className="flex flex-wrap items-start gap-3">
-              <label className="min-w-[240px] flex-1 text-[12px] font-medium text-muted">
+              <label className="min-w-0 flex-1 basis-[220px] text-[12px] font-medium text-muted">
                 Risk to the people concerned
                 <Textarea
                   value={r.risk}
@@ -623,12 +731,24 @@ function Dpia({ rows }: { rows: DpiaEntry[] }) {
                   className="mt-1"
                 />
               </label>
-              <Badge
-                tone={score >= 6 ? "danger" : score >= 3 ? "warn" : "ok"}
-                className="mt-5"
-              >
-                Risk {score}/9
-              </Badge>
+              <div className="mt-5 flex w-28 flex-col items-end gap-1.5">
+                <Pill
+                  tone={score >= 6 ? "rose" : score >= 3 ? "amber" : "emerald"}
+                >
+                  Risk {score}/9
+                </Pill>
+                <Progress
+                  value={(score / 9) * 100}
+                  color={
+                    score >= 6
+                      ? "var(--danger, #dc2626)"
+                      : score >= 3
+                        ? "var(--warn, #d97706)"
+                        : "var(--ok)"
+                  }
+                  className="w-full"
+                />
+              </div>
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-4">
               <label className="text-[12px] font-medium text-muted">
@@ -705,7 +825,7 @@ function Dpia({ rows }: { rows: DpiaEntry[] }) {
                 />
               </label>
             </div>
-            <div className="mt-3 flex justify-end">
+            <div className="-mx-5 mt-4 -mb-5 flex justify-end border-t border-line bg-subtle/40 px-5 py-2.5">
               <Button
                 size="sm"
                 variant="ghost"
@@ -770,17 +890,25 @@ function Retention() {
   return (
     <Card className="p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="text-[15px] font-semibold">Retention rules</div>
-          <p className="mt-1 max-w-2xl text-[13px] text-muted">
-            Data older than these periods is deleted automatically once a day,
-            when staff use the platform. 0 days means keep. Each sweep is
-            written to the access log.
-          </p>
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <IconTile tone="teal" size={36}>
+            <Timer size={17} />
+          </IconTile>
+          <div className="min-w-0">
+            <div className="text-[15px] font-semibold text-ink">
+              Retention rules
+            </div>
+            <p className="mt-1 max-w-2xl text-[13px] text-muted">
+              Data older than these periods is deleted automatically once a day,
+              when staff use the platform. 0 days means keep. Each sweep is
+              written to the access log.
+            </p>
+          </div>
         </div>
         <div className="text-right">
           <Button
             variant="primary"
+            className="shadow-md shadow-brand/25"
             onClick={() => {
               const r = runNow(session.name);
               setResult(
@@ -796,14 +924,17 @@ function Retention() {
         </div>
       </div>
       {result && (
-        <p className="mt-3 rounded-lg bg-ok-soft px-3 py-2 text-[13px] text-ok">
+        <p className="mt-3 rounded-xl bg-ok-soft px-3.5 py-2.5 text-[13px] text-ok">
           {result}
         </p>
       )}
-      <div className="mt-4 divide-y divide-line rounded-xl border border-line">
+      <div className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line">
         {RETENTION_FIELDS.map(([k, label, hint]) => (
-          <div key={k} className="flex flex-wrap items-center gap-3 px-4 py-3">
-            <div className="min-w-[220px] flex-1">
+          <div
+            key={k}
+            className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-subtle/40"
+          >
+            <div className="min-w-0 flex-1 basis-[200px]">
               <div className="text-[13.5px] font-medium">{label}</div>
               <div className="text-[12px] text-muted">{hint}</div>
             </div>
@@ -821,7 +952,14 @@ function Retention() {
                 className="h-9 text-right"
               />
             </div>
-            <span className="w-24 text-[12.5px] text-muted">
+            <span
+              className={cn(
+                "w-28 text-[12.5px]",
+                rules[k]
+                  ? "text-muted"
+                  : "font-medium text-emerald-600 dark:text-emerald-400",
+              )}
+            >
               {rules[k] ? `days (~${(rules[k] / 365).toFixed(1)} y)` : "keep"}
             </span>
             {rules[k] !== DEFAULT_RETENTION[k] && (
@@ -841,9 +979,9 @@ function Retention() {
 
 // ------------------------------------------------------------------ sub-processors (PRD G06)
 
-function Processors({ ai }: { ai: AiStatus | null }) {
+function processorRows(ai: AiStatus | null) {
   const gemini = !ai?.provider || ai.provider === "gemini";
-  const rows = [
+  return [
     {
       name: "Vercel Inc.",
       role: "Hosting of the web app and API",
@@ -888,31 +1026,37 @@ function Processors({ ai }: { ai: AiStatus | null }) {
     where: string;
     terms: string;
   }[];
+}
+
+function Processors({ ai }: { ai: AiStatus | null }) {
+  const rows = processorRows(ai);
   return (
     <div className="space-y-4">
       <Card className="flex flex-wrap items-center gap-3 p-4">
-        <Server size={18} className="text-muted" />
-        <span className="text-[13.5px]">
+        <IconTile tone={ai?.eu ? "emerald" : "slate"} size={36}>
+          <Server size={17} />
+        </IconTile>
+        <span className="text-[13.5px] text-ink">
           AI provider: <b>{ai?.provider ?? "…"}</b>
           {ai?.region ? ` · region ${ai.region}` : ""}
         </span>
         {ai && (
-          <Badge tone={ai.eu ? "ok" : "warn"}>
+          <Pill tone={ai.eu ? "emerald" : "amber"}>
             {ai.eu ? "EU endpoint" : "Not an EU endpoint"}
-          </Badge>
+          </Pill>
         )}
-        {ai?.euOnly && <Badge tone="ok">EU-only mode on</Badge>}
+        {ai?.euOnly && <Pill tone="emerald">EU-only mode on</Pill>}
         {ai && !ai.eu && (
-          <span className="flex items-center gap-1.5 text-[12.5px] text-warn">
-            <AlertTriangle size={13} /> Set AI_REGION, GOOGLE_CLOUD_PROJECT and
-            GOOGLE_SERVICE_ACCOUNT_JSON to use Vertex AI in the EU, and
-            AI_EU_ONLY=on to refuse anything else.
+          <span className="flex basis-full items-start gap-1.5 rounded-xl bg-warn-soft px-3 py-2 text-[12.5px] text-warn">
+            <AlertTriangle size={13} className="mt-0.5 shrink-0" /> Set
+            AI_REGION, GOOGLE_CLOUD_PROJECT and GOOGLE_SERVICE_ACCOUNT_JSON to
+            use Vertex AI in the EU, and AI_EU_ONLY=on to refuse anything else.
           </span>
         )}
       </Card>
       <Card className="overflow-x-auto p-0">
-        <table className="w-full text-left text-[13px]">
-          <thead className="border-b border-line bg-subtle/50 text-[12px] text-muted">
+        <table className="w-full min-w-[640px] text-left text-[13px]">
+          <thead className="border-b border-line bg-subtle/60 text-[11px] tracking-[0.06em] text-muted uppercase">
             <tr>
               {[
                 "Sub-processor",
@@ -921,7 +1065,7 @@ function Processors({ ai }: { ai: AiStatus | null }) {
                 "Where",
                 "Terms",
               ].map((h) => (
-                <th key={h} className="px-4 py-2.5 font-medium">
+                <th key={h} className="px-4 py-2.5 font-semibold">
                   {h}
                 </th>
               ))}
@@ -929,8 +1073,24 @@ function Processors({ ai }: { ai: AiStatus | null }) {
           </thead>
           <tbody className="divide-y divide-line">
             {rows.map((r) => (
-              <tr key={r.name}>
-                <td className="px-4 py-3 font-medium">{r.name}</td>
+              <tr
+                key={r.name}
+                className="align-top transition-colors hover:bg-brand/[0.035]"
+              >
+                <td className="px-4 py-3 font-medium text-ink">
+                  <span className="flex items-center gap-2">
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
+                        TILE.slate,
+                      )}
+                    >
+                      <Server size={13} />
+                    </span>
+                    {r.name}
+                  </span>
+                </td>
                 <td className="px-4 py-3 text-ink-2">{r.role}</td>
                 <td className="px-4 py-3 text-ink-2">{r.data}</td>
                 <td className="px-4 py-3 text-ink-2">{r.where}</td>
@@ -940,6 +1100,68 @@ function Processors({ ai }: { ai: AiStatus | null }) {
           </tbody>
         </table>
       </Card>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ small UI pieces
+
+type PillTone = "emerald" | "amber" | "rose" | "slate";
+
+const PILL: Record<PillTone, { box: string; dot: string }> = {
+  emerald: {
+    box: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800",
+    dot: "bg-emerald-500",
+  },
+  amber: {
+    box: "bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-800",
+    dot: "bg-amber-500",
+  },
+  rose: {
+    box: "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:ring-rose-800",
+    dot: "bg-rose-500",
+  },
+  slate: { box: "bg-subtle text-ink-2 ring-line", dot: "bg-slate-400" },
+};
+
+/** Status pill with a coloured dot. */
+function Pill({ tone, children }: { tone: PillTone; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-medium ring-1",
+        PILL[tone].box,
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn("h-1.5 w-1.5 rounded-full", PILL[tone].dot)}
+      />
+      {children}
+    </span>
+  );
+}
+
+function EmptyNote({
+  icon,
+  tone,
+  children,
+}: {
+  icon: ReactNode;
+  tone: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-dashed border-line-strong px-6 py-10 text-center text-[13px] text-muted">
+      <span
+        className={cn(
+          "inline-flex h-11 w-11 items-center justify-center rounded-2xl",
+          TILE[tone] ?? TILE.slate,
+        )}
+      >
+        {icon}
+      </span>
+      <p className="max-w-md">{children}</p>
     </div>
   );
 }

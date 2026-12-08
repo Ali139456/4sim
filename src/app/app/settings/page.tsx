@@ -13,6 +13,8 @@ import {
   Medal,
   PenLine,
   RotateCcw,
+  Settings2,
+  Building2,
   Sparkles,
   Wand2,
   type LucideIcon,
@@ -46,9 +48,9 @@ function Section({
   return (
     <section
       id={id}
-      className="scroll-mt-6 rounded-3xl border border-line bg-surface p-6 sm:p-7"
+      className="scroll-mt-6 rounded-3xl border border-line bg-surface p-5 shadow-sm transition-shadow hover:shadow-md sm:p-7"
     >
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-4 border-b border-line pb-5">
         <span
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
           style={{
@@ -59,7 +61,9 @@ function Section({
           <Icon size={20} />
         </span>
         <div className="min-w-0">
-          <h2 className="text-[17px] font-semibold tracking-tight">{title}</h2>
+          <h2 className="text-[17px] font-semibold tracking-tight text-ink">
+            {title}
+          </h2>
           {text && (
             <p className="mt-0.5 text-[13px] leading-relaxed text-muted">
               {text}
@@ -67,7 +71,7 @@ function Section({
           )}
         </div>
       </div>
-      <div className="mt-6">{children}</div>
+      <div className="mt-5">{children}</div>
     </section>
   );
 }
@@ -100,10 +104,58 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        tone="slate"
+        icon={<Settings2 />}
         eyebrow="Workspace"
         title={t("settings")}
         subtitle="Language, AI connection and demo data."
-      />
+        stats={[
+          {
+            label: "Language",
+            value: LANGS.find((l) => l.code === lang)?.native ?? lang,
+            icon: <Globe />,
+          },
+          {
+            label: "AI",
+            value:
+              ai === null ? "…" : ai.configured ? "Connected" : "Not connected",
+            icon: <Sparkles />,
+          },
+          ...(staff
+            ? [
+                {
+                  label: "Data",
+                  value: synced ? "Shared" : "This browser",
+                  icon: synced ? <Cloud /> : <HardDrive />,
+                },
+              ]
+            : []),
+        ]}
+      >
+        <nav aria-label="Settings sections" className="flex flex-wrap gap-1.5">
+          {[
+            { href: "#language", label: "Language", icon: Globe },
+            ...(staff
+              ? [{ href: "#grading", label: "Grading", icon: Medal }]
+              : []),
+            ...(session.role === "admin"
+              ? [{ href: "#site", label: "Site profile", icon: Building2 }]
+              : []),
+            { href: "#ai", label: "AI", icon: Sparkles },
+            ...(staff
+              ? [{ href: "#data", label: "Data", icon: Database }]
+              : []),
+          ].map((x) => (
+            <a
+              key={x.href}
+              href={x.href}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/80 px-3.5 text-[13px] font-medium text-ink-2 shadow-sm ring-1 ring-line backdrop-blur transition hover:-translate-y-0.5 hover:text-ink hover:ring-brand/40 dark:bg-zinc-900/60"
+            >
+              <x.icon size={14} aria-hidden /> {x.label}
+            </a>
+          ))}
+        </nav>
+      </PageHeader>
 
       <div className="min-w-0 space-y-6">
         <Section
@@ -235,9 +287,11 @@ export default function SettingsPage() {
                 ].map((f) => (
                   <div
                     key={f.title}
-                    className="rounded-2xl border border-line p-4"
+                    className="rounded-2xl border border-line bg-subtle/40 p-4 transition duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-md"
                   >
-                    <f.icon size={17} className="text-ai" />
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-ai-soft text-ai">
+                      <f.icon size={17} />
+                    </span>
                     <div className="mt-2 text-[13.5px] font-semibold">
                       {f.title}
                     </div>

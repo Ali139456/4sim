@@ -111,15 +111,20 @@ export function GridCanvas({
       aria-label={t("Factory floor grid, {w} × {h} m", { w: f.grid.w, h: f.grid.h })}
       data-editor-grid
       data-tool={tool}
-      className="block touch-none select-none rounded-lg bg-white dark:bg-zinc-900"
+      className="mx-auto block touch-none select-none rounded-2xl bg-white shadow-sm ring-1 ring-line dark:bg-zinc-950"
       style={{ cursor: tool === "zone" ? "crosshair" : "default" }}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
     >
+      <defs>
+        <filter id="fe-shadow" x="-20%" y="-20%" width="140%" height="160%">
+          <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" floodColor="#0F172A" floodOpacity="0.25" />
+        </filter>
+      </defs>
       {/* Tile grid */}
-      <g stroke="#94A3B8" strokeOpacity={0.35} strokeWidth={1}>
+      <g className="stroke-slate-400 dark:stroke-slate-600" strokeOpacity={0.35} strokeWidth={1}>
         {Array.from({ length: f.grid.w + 1 }, (_, i) => (
           <line key={`v${i}`} x1={i * cell} y1={0} x2={i * cell} y2={H} strokeOpacity={i % 5 === 0 ? 0.6 : 0.3} />
         ))}
@@ -138,13 +143,30 @@ export function GridCanvas({
               y={z.rect.y * cell}
               width={z.rect.w * cell}
               height={z.rect.h * cell}
-              fill={z.restricted ? "#FEF3C7" : "#EEF2FF"}
-              fillOpacity={0.55}
-              stroke={sel ? selRing : "#6366F1"}
+              rx={6}
+              className={
+                z.restricted
+                  ? "fill-amber-100/70 stroke-amber-500 dark:fill-amber-400/10"
+                  : "fill-indigo-50/80 stroke-indigo-400 dark:fill-indigo-400/10 dark:stroke-indigo-400/70"
+              }
+              style={sel ? { stroke: selRing } : undefined}
               strokeWidth={sel ? 3 : 1.5}
               strokeDasharray={z.restricted ? "6 4" : undefined}
             />
-            <text x={z.rect.x * cell + 6} y={z.rect.y * cell + 16} fontSize={13} fontWeight={600} fill="#312E81">
+            <text
+              x={z.rect.x * cell + 8}
+              y={z.rect.y * cell + 18}
+              fontSize={13}
+              fontWeight={650}
+              paintOrder="stroke"
+              strokeWidth={4}
+              strokeLinejoin="round"
+              className={
+                z.restricted
+                  ? "fill-amber-800 stroke-amber-50 dark:fill-amber-300 dark:stroke-zinc-950"
+                  : "fill-indigo-900 stroke-indigo-50 dark:fill-indigo-200 dark:stroke-zinc-950"
+              }
+            >
               {z.name}
               {z.restricted ? ` (${t("restricted")})` : ""}
             </text>
@@ -172,9 +194,9 @@ export function GridCanvas({
           rot === 0 ? [x, y + h, x + w, y + h] : rot === 90 ? [x, y, x, y + h] : rot === 180 ? [x, y, x + w, y] : [x + w, y, x + w, y + h];
         return (
           <g key={a.id} data-editor-asset={a.id} onPointerDown={(e) => grab(e, { kind: "asset", id: a.id })} style={{ cursor: tool === "select" ? "move" : undefined }}>
-            <rect x={x} y={y} width={w} height={h} rx={3} fill={a.type === "exit_door" ? "#86EFAC" : CATEGORY_FILL[r.spec.category] ?? "#E5E7EB"} stroke={warn ? "#DC2626" : sel ? selRing : "#334155"} strokeWidth={sel || warn ? 2.5 : 1} strokeDasharray={warn ? "4 3" : undefined} />
-            <line x1={front[0]} y1={front[1]} x2={front[2]} y2={front[3]} stroke="#0F172A" strokeWidth={3} />
-            <text x={x + 4} y={y + Math.min(h - 4, 15)} fontSize={Math.max(10, Math.min(12, cell * 0.45))} fill="#0F172A">
+            <rect x={x} y={y} width={w} height={h} rx={5} filter="url(#fe-shadow)" fill={a.type === "exit_door" ? "#86EFAC" : CATEGORY_FILL[r.spec.category] ?? "#E5E7EB"} stroke={warn ? "#DC2626" : sel ? selRing : "#475569"} strokeOpacity={warn || sel ? 1 : 0.55} strokeWidth={sel || warn ? 2.5 : 1} strokeDasharray={warn ? "4 3" : undefined} />
+            <line x1={front[0]} y1={front[1]} x2={front[2]} y2={front[3]} stroke="#1E293B" strokeWidth={3} strokeLinecap="round" />
+            <text x={x + 5} y={y + Math.min(h - 4, 15)} fontSize={Math.max(10, Math.min(12, cell * 0.45))} fontWeight={500} fill="#0F172A">
               {warn ? "! " : ""}
               {a.label.length > Math.max(4, (w / 6.5) | 0) ? `${a.label.slice(0, Math.max(3, (w / 6.5) | 0) - 1)}…` : a.label}
             </text>
@@ -190,7 +212,7 @@ export function GridCanvas({
         return (
           <g key={hs.id} data-editor-hotspot={hs.id} onPointerDown={(e) => grab(e, { kind: "hotspot", id: hs.id })}>
             <circle cx={hs.area.x * cell} cy={hs.area.y * cell} r={hs.area.r * cell} fill={k.stroke} fillOpacity={0.08} stroke={sel ? selRing : k.stroke} strokeWidth={sel ? 3 : 1.5} strokeDasharray="5 4" />
-            <circle cx={hs.area.x * cell} cy={hs.area.y * cell} r={9} fill="#fff" stroke={k.stroke} strokeWidth={2} />
+            <circle cx={hs.area.x * cell} cy={hs.area.y * cell} r={10} fill="#fff" stroke={k.stroke} strokeWidth={2} filter="url(#fe-shadow)" />
             <text x={hs.area.x * cell} y={hs.area.y * cell + 4} textAnchor="middle" fontSize={11} fontWeight={700} fill={k.stroke}>
               {k.letter}
             </text>
@@ -210,7 +232,7 @@ export function GridCanvas({
           .toUpperCase();
         return (
           <g key={`${p.agentId}-${i}`} data-editor-person={i} onPointerDown={(e) => grab(e, { kind: "person", index: i })}>
-            <circle cx={p.x * cell} cy={p.y * cell} r={Math.max(10, cell * 0.38)} fill="#0F766E" stroke={sel ? selRing : "#fff"} strokeWidth={sel ? 3 : 2} />
+            <circle cx={p.x * cell} cy={p.y * cell} r={Math.max(10, cell * 0.38)} fill="#0D9488" stroke={sel ? selRing : "#fff"} strokeWidth={sel ? 3 : 2} filter="url(#fe-shadow)" />
             <text x={p.x * cell} y={p.y * cell + 4} textAnchor="middle" fontSize={11} fontWeight={700} fill="#fff">
               {initials}
             </text>

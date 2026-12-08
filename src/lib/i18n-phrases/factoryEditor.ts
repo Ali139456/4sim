@@ -4,6 +4,8 @@ import type { PhraseGroup } from "./types";
 
 export const factoryEditor: PhraseGroup = {
   fi: {
+    "{n} hazard": "{n} vaara",
+    "{n} hazards": "{n} vaaraa",
     "Assets": "Kohteet",
     "Hazards": "Vaarat",
     "Virtual factory": "Virtuaalitehdas",
@@ -179,6 +181,8 @@ export const factoryEditor: PhraseGroup = {
     "…and {n} more": "…ja {n} muuta",
   },
   el: {
+    "{n} hazard": "{n} κίνδυνος",
+    "{n} hazards": "{n} κίνδυνοι",
     "Assets": "Στοιχεία",
     "Hazards": "Κίνδυνοι",
     "Virtual factory": "Εικονικό εργοστάσιο",
@@ -354,6 +358,8 @@ export const factoryEditor: PhraseGroup = {
     "…and {n} more": "…και {n} ακόμη",
   },
   it: {
+    "{n} hazard": "{n} pericolo",
+    "{n} hazards": "{n} pericoli",
     "Assets": "Elementi",
     "Hazards": "Pericoli",
     "Virtual factory": "Fabbrica virtuale",
@@ -529,6 +535,8 @@ export const factoryEditor: PhraseGroup = {
     "…and {n} more": "…e altri {n}",
   },
   sr: {
+    "{n} hazard": "{n} opasnost",
+    "{n} hazards": "{n} opasnosti",
     "Assets": "Objekti",
     "Hazards": "Opasnosti",
     "Virtual factory": "Virtuelna fabrika",
@@ -704,6 +712,8 @@ export const factoryEditor: PhraseGroup = {
     "…and {n} more": "…i još {n}",
   },
   pt: {
+    "{n} hazard": "{n} perigo",
+    "{n} hazards": "{n} perigos",
     "Assets": "Elementos",
     "Hazards": "Perigos",
     "Virtual factory": "Fábrica virtual",

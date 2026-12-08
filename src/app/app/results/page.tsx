@@ -2,7 +2,7 @@
 
 import { Pager, usePaged } from "@/components/Pager";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   BarChart3,
   CheckCircle2,
@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   FilePen,
   Gauge,
+  Hourglass,
   ShieldAlert,
   Trash2,
 } from "lucide-react";
@@ -20,13 +21,12 @@ import { approvePatch, canBulkApprove, unmarkedAnswers } from "@/lib/review";
 import { fmtDateTime } from "@/lib/format";
 import { KPI_KEYS, type Run } from "@/lib/types";
 import {
-  Badge,
   Button,
-  Card,
   Empty,
   IconButton,
   IconTile,
   PageHeader,
+  TILE,
   cn,
 } from "@/components/ui";
 import {
@@ -242,9 +242,50 @@ export default function ResultsPage() {
   const avg = learner
     ? learnerStats.average
     : list.length
-      ? Math.round(list.reduce((a, r) => a + (scoreOf(r) ?? 0), 0) / list.length)
+      ? Math.round(
+          list.reduce((a, r) => a + (scoreOf(r) ?? 0), 0) / list.length,
+        )
       : null;
   const gated = list.filter((r) => r.safetyGate).length;
+  const awaiting = learner
+    ? list.filter((r) => r.review === "pending").length
+    : pendingRuns.length;
+
+  const heroStats = [
+    {
+      label: t("Completed runs"),
+      value: list.length,
+      icon: <CheckCircle2 />,
+    },
+    ...(researcher
+      ? []
+      : [
+          {
+            label: learner ? t("Awaiting trainer") : t("To review"),
+            value: awaiting,
+            icon: <Hourglass />,
+          },
+        ]),
+    {
+      label: t("Average score"),
+      value: (
+        <span className="flex flex-wrap items-baseline gap-x-2">
+          {avg ?? "–"}
+          {learner && (
+            <span className="text-[11.5px] font-normal text-muted">
+              {confirmedLabel(t, learnerStats)}
+            </span>
+          )}
+        </span>
+      ),
+      icon: <Gauge />,
+    },
+    {
+      label: t("Safety gate triggered"),
+      value: gated,
+      icon: <ShieldAlert />,
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -264,10 +305,14 @@ export default function ResultsPage() {
                   "Scores wait for your review: check AI-marked answers, add feedback, then approve.",
                 )
         }
+        stats={heroStats}
         actions={
           learner ? (
             <>
-              <Button onClick={downloadMyData}>
+              <Button
+                onClick={downloadMyData}
+                className="bg-white/80 backdrop-blur dark:bg-zinc-900/70"
+              >
                 <Download size={16} /> {t("Download my data")}
               </Button>
               <Button
@@ -284,11 +329,12 @@ export default function ResultsPage() {
               {staff && bulkRuns.length > 0 && (
                 <Button
                   onClick={approveAll}
+                  className="bg-white/80 backdrop-blur dark:bg-zinc-900/70"
                   title={t(
                     "Runs whose written answers all have a mark: yours, or the AI's to accept.",
                   )}
                 >
-                  <CheckCircle2 size={15} />{" "}
+                  <CheckCircle2 size={15} className="text-emerald-500" />{" "}
                   {t("Approve with AI marks ({n})", { n: bulkRuns.length })}
                 </Button>
               )}
@@ -326,6 +372,7 @@ export default function ResultsPage() {
               />
               <Button
                 variant="primary"
+                className="shadow-md shadow-brand/25"
                 disabled={!list.length}
                 onClick={() => (
                   logRuns(list, "exported", "Excel export"),
@@ -344,249 +391,363 @@ export default function ResultsPage() {
             </>
           )
         }
-      />
-
-      <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
-        {[
-          {
-            label: t("Completed runs"),
-            value: list.length,
-            tone: "blue",
-            icon: CheckCircle2,
-          },
-          {
-            label: t("Average score"),
-            value: avg ?? "–",
-            sub: learner ? confirmedLabel(t, learnerStats) : "",
-            tone: "teal",
-            icon: Gauge,
-          },
-          {
-            label: t("Safety gate triggered"),
-            value: gated,
-            tone: "rose",
-            icon: ShieldAlert,
-          },
-        ].map((s) => (
-          <Card key={s.label} className="flex items-center gap-4 p-5">
-            <IconTile tone={s.tone} size={46}>
-              <s.icon size={22} />
-            </IconTile>
-            <div>
-              <div className="text-[13px] text-muted">{s.label}</div>
-              <div className="font-mono text-[28px] font-semibold leading-tight">
-                {s.value}
-              </div>
-              {s.sub && <div className="text-[11.5px] text-muted">{s.sub}</div>}
-            </div>
-          </Card>
-        ))}
-      </div>
-
-      {!learner && (
-        <div className="flex flex-wrap gap-1.5">
-          {(staff
-            ? (["all", "pending", "approved", "test"] as const)
-            : (["all", "pending", "approved"] as const)
-          ).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={cn(
-                "h-8 rounded-full border px-3 text-[13px] capitalize",
-                filter === f
-                  ? "border-brand bg-brand-soft text-brand"
-                  : "border-line bg-surface text-ink-2",
-              )}
-            >
-              {f === "pending"
-                ? staff
-                  ? t("Needs my review {n}", { n: pendingRuns.length })
-                  : t("Awaiting review")
-                : f === "test"
-                  ? t("Test runs {n}", { n: testRuns.length })
-                  : f === "all"
-                    ? t("All")
-                    : t("Approved")}
-            </button>
-          ))}
-        </div>
-      )}
+      >
+        {!learner && (
+          <div
+            className="inline-flex max-w-full flex-wrap gap-1 rounded-2xl bg-white/70 p-1 shadow-sm ring-1 ring-line backdrop-blur dark:bg-zinc-900/60"
+            data-results-filter
+          >
+            {(staff
+              ? (["all", "pending", "approved", "test"] as const)
+              : (["all", "pending", "approved"] as const)
+            ).map((f) => (
+              <button
+                key={f}
+                onClick={() => setFilter(f)}
+                aria-pressed={filter === f}
+                className={cn(
+                  "inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium capitalize transition",
+                  filter === f
+                    ? "bg-brand text-white shadow-sm shadow-brand/30"
+                    : "text-ink-2 hover:bg-subtle hover:text-ink",
+                )}
+              >
+                {f !== "all" && (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      filter === f
+                        ? "bg-white"
+                        : f === "pending"
+                          ? "bg-amber-500"
+                          : f === "approved"
+                            ? "bg-emerald-500"
+                            : "bg-slate-400",
+                    )}
+                  />
+                )}
+                {f === "pending"
+                  ? staff
+                    ? t("Needs my review {n}", { n: pendingRuns.length })
+                    : t("Awaiting review")
+                  : f === "test"
+                    ? t("Test runs {n}", { n: testRuns.length })
+                    : f === "all"
+                      ? t("All")
+                      : t("Approved")}
+              </button>
+            ))}
+          </div>
+        )}
+      </PageHeader>
 
       {list.length === 0 ? (
         <Empty
-          icon={<BarChart3 size={28} />}
+          icon={
+            <span
+              className={cn(
+                "inline-flex h-14 w-14 items-center justify-center rounded-2xl",
+                TILE.blue,
+              )}
+            >
+              <BarChart3 size={26} />
+            </span>
+          }
           title={t("No results yet")}
           text={t("Completed simulations appear here.")}
         />
       ) : (
-        <Card className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-[13.5px]">
-            <thead className="bg-subtle text-left text-[12px] text-muted">
-              <tr>
-                <th className="px-5 py-2.5 font-medium">{t("Simulation")}</th>
-                <th className="px-3 py-2.5 font-medium">
-                  {researcher ? t("Participant") : t("Learner")}
-                </th>
-                <th className="px-3 py-2.5 font-medium">{t("Date")}</th>
-                <th className="px-3 py-2.5 font-medium">{t("Outcome")}</th>
-                <th className="px-3 py-2.5 text-right font-medium">
-                  {t("Score")}
-                </th>
-                <th className="px-5 py-2.5 font-medium">{t("Review")}</th>
-                {staff && (
-                  <th className="px-5 py-2.5 text-right font-medium">
-                    {t("Actions")}
+        <section
+          className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm"
+          data-results-table
+        >
+          <div className="flex items-center gap-3 border-b border-line bg-subtle/40 px-5 py-3">
+            <IconTile tone="blue" size={32}>
+              <BarChart3 size={16} />
+            </IconTile>
+            <p className="text-[14px] font-semibold text-ink">
+              {t.n(list.length, "{n} result", "{n} results")}
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] text-[13.5px]">
+              <thead className="bg-subtle/60 text-left text-[11.5px] font-semibold tracking-wide text-muted uppercase">
+                <tr>
+                  <th className="px-5 py-2.5 font-semibold">
+                    {t("Simulation")}
                   </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {paged.items.map((r) => {
-                const s = scenarios.find((x) => x.id === r.scenarioId);
-                const v = s
-                  ? verdictFor(
-                      scoreOf(r) ?? 0,
-                      scoreRun(s, r).safetyGate && !r.scoreChange,
-                    )
-                  : null;
-                return (
-                  <tr
-                    key={r.id}
-                    className="border-t border-line hover:bg-subtle/50"
-                  >
-                    <td className="px-5 py-3">
-                      {researcher ? (
-                        <span className="font-medium">
-                          {s?.title ?? t("Deleted simulation")}
-                        </span>
-                      ) : (
-                        <Link
-                          href={`/app/results/${r.id}`}
-                          className="font-medium hover:text-brand"
-                        >
-                          {s?.title ?? t("Deleted simulation")}
-                        </Link>
-                      )}
-                    </td>
-                    <td className="px-3 py-3 text-ink-2">{who(r.learner)}</td>
-                    <td className="px-3 py-3 text-muted">
-                      {fmtDateTime(r.startedAt, lang)}
-                    </td>
-                    <td className="px-3 py-3">
-                      <Badge
-                        tone={
-                          r.outcome === "success"
-                            ? "ok"
-                            : r.outcome === "fail"
-                              ? "danger"
-                              : "warn"
-                        }
-                      >
-                        {r.outcome ? t(OUTCOME_LABEL[r.outcome]) : ""}
-                      </Badge>
-                    </td>
-                    <td className="px-3 py-3 text-right">
-                      <span className="font-mono font-semibold">{scoreOf(r)}</span>
-                      <span className="block text-[11px] text-muted">
-                        {t(r.assessment?.grade ?? v ?? "")}
-                        {r.scoreChange ? ` · ${t("adjusted")}` : ""}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3">
-                      <span className="flex flex-wrap items-center gap-1">
-                        {r.review === "approved" ? (
-                          <Badge tone="ok">{t("Approved")}</Badge>
-                        ) : (
-                          <Badge tone="warn">
-                            {learner ? t("Awaiting trainer") : t("To review")}
-                          </Badge>
-                        )}
-                        {isTestRun(r) && <Badge>{t("test")}</Badge>}
-                      </span>
-                    </td>
-                    {staff && (
+                  <th className="px-3 py-2.5 font-semibold">
+                    {researcher ? t("Participant") : t("Learner")}
+                  </th>
+                  <th className="px-3 py-2.5 font-semibold">{t("Date")}</th>
+                  <th className="px-3 py-2.5 font-semibold">{t("Outcome")}</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">
+                    {t("Score")}
+                  </th>
+                  <th className="px-5 py-2.5 font-semibold">{t("Review")}</th>
+                  {staff && (
+                    <th className="px-5 py-2.5 text-right font-semibold">
+                      {t("Actions")}
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {paged.items.map((r) => {
+                  const s = scenarios.find((x) => x.id === r.scenarioId);
+                  const v = s
+                    ? verdictFor(
+                        scoreOf(r) ?? 0,
+                        scoreRun(s, r).safetyGate && !r.scoreChange,
+                      )
+                    : null;
+                  const score = scoreOf(r);
+                  const name = who(r.learner);
+                  return (
+                    <tr
+                      key={r.id}
+                      data-run-row={r.id}
+                      className="border-t border-line transition-colors hover:bg-brand/[0.035]"
+                    >
                       <td className="px-5 py-3">
-                        <span className="flex items-center justify-end gap-1">
-                          <Link
-                            href={`/app/results/${r.id}`}
-                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-line-strong hover:text-ink"
+                        <span className="flex items-center gap-2.5">
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:inline-flex",
+                              TILE.blue,
+                            )}
                           >
-                            <FilePen size={13} />{" "}
-                            {r.review === "pending" ? t("Assess") : t("Open")}
-                          </Link>
-                          {r.review === "pending" &&
-                            s &&
-                            (() => {
-                              const left = unmarkedAnswers(s, r).filter(
-                                (k) => !r.assessment?.ai?.[k],
-                              ).length;
-                              return canBulkApprove(s, r) ? (
-                                <Button
-                                  size="sm"
-                                  title={
-                                    unmarkedAnswers(s, r).length
-                                      ? t(
-                                          "Accepts the AI's marks for answers you haven't marked",
-                                        )
-                                      : undefined
-                                  }
-                                  onClick={() => {
-                                    const p = approvePatch(s, r, session.name);
-                                    updateRun(r.id, p);
-                                    logRuns(
-                                      [r],
-                                      "approved",
-                                      `Score ${p.score}`,
-                                    );
-                                  }}
-                                >
-                                  <CheckCircle2 size={13} /> {t("Approve")}
-                                </Button>
-                              ) : (
-                                <span className="text-[11.5px] text-warn">
-                                  {left
-                                    ? t.n(
-                                        left,
-                                        "Mark {n} answer first",
-                                        "Mark {n} answers first",
-                                      )
-                                    : t("AI checking…")}
-                                </span>
-                              );
-                            })()}
-                          <IconButton
-                            label={t("Delete result")}
-                            className="h-8 w-8 text-muted hover:bg-danger-soft hover:text-danger"
-                            onClick={async () =>
-                              (await confirmDialog({
-                                title: t("Delete this result?"),
-                                message: t(
-                                  '"{title}" for {learner}. This cannot be undone.',
-                                  {
-                                    title: s?.title ?? t("simulation"),
-                                    learner: r.learner,
-                                  },
-                                ),
-                                tone: "danger",
-                                confirmLabel: t("Delete"),
-                              })) &&
-                              (logRuns([r], "deleted"), deleteRuns([r.id]))
-                            }
-                          >
-                            <Trash2 size={15} />
-                          </IconButton>
+                            <BarChart3 size={15} />
+                          </span>
+                          {researcher ? (
+                            <span className="font-medium text-ink">
+                              {s?.title ?? t("Deleted simulation")}
+                            </span>
+                          ) : (
+                            <Link
+                              href={`/app/results/${r.id}`}
+                              className="font-medium text-ink hover:text-brand"
+                            >
+                              {s?.title ?? t("Deleted simulation")}
+                            </Link>
+                          )}
                         </span>
                       </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </Card>
+                      <td className="px-3 py-3 text-ink-2">
+                        <span className="flex items-center gap-2">
+                          <span
+                            aria-hidden
+                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500/15 to-sky-500/15 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300"
+                          >
+                            {initials(name)}
+                          </span>
+                          <span className="truncate">{name}</span>
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap text-muted">
+                        {fmtDateTime(r.startedAt, lang)}
+                      </td>
+                      <td className="px-3 py-3">
+                        {r.outcome && (
+                          <Pill tone={OUTCOME_TONE[r.outcome]}>
+                            {t(OUTCOME_LABEL[r.outcome])}
+                          </Pill>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        <span className="inline-flex flex-col items-end gap-1">
+                          <span
+                            className={cn(
+                              "inline-flex min-w-[2.75rem] justify-center rounded-lg px-2 py-0.5 font-mono text-[13.5px] font-semibold ring-1",
+                              scoreTone(score),
+                            )}
+                          >
+                            {score}
+                          </span>
+                          <span className="block text-[11px] text-muted">
+                            {t(r.assessment?.grade ?? v ?? "")}
+                            {r.scoreChange ? ` · ${t("adjusted")}` : ""}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="px-5 py-3">
+                        <span className="flex flex-wrap items-center gap-1">
+                          {r.review === "approved" ? (
+                            <Pill tone="emerald">{t("Approved")}</Pill>
+                          ) : (
+                            <Pill tone="amber">
+                              {learner ? t("Awaiting trainer") : t("To review")}
+                            </Pill>
+                          )}
+                          {isTestRun(r) && (
+                            <Pill tone="slate">{t("test")}</Pill>
+                          )}
+                        </span>
+                      </td>
+                      {staff && (
+                        <td className="px-5 py-3">
+                          <span className="flex items-center justify-end gap-1.5">
+                            <Link
+                              href={`/app/results/${r.id}`}
+                              className={cn(
+                                "inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-[12.5px] font-medium transition",
+                                r.review === "pending"
+                                  ? "bg-brand text-white shadow-sm shadow-brand/30 hover:opacity-90"
+                                  : "border border-line text-ink-2 hover:border-brand/40 hover:text-brand",
+                              )}
+                            >
+                              <FilePen size={13} />{" "}
+                              {r.review === "pending" ? t("Assess") : t("Open")}
+                            </Link>
+                            {r.review === "pending" &&
+                              s &&
+                              (() => {
+                                const left = unmarkedAnswers(s, r).filter(
+                                  (k) => !r.assessment?.ai?.[k],
+                                ).length;
+                                return canBulkApprove(s, r) ? (
+                                  <Button
+                                    size="sm"
+                                    className="rounded-xl"
+                                    title={
+                                      unmarkedAnswers(s, r).length
+                                        ? t(
+                                            "Accepts the AI's marks for answers you haven't marked",
+                                          )
+                                        : undefined
+                                    }
+                                    onClick={() => {
+                                      const p = approvePatch(
+                                        s,
+                                        r,
+                                        session.name,
+                                      );
+                                      updateRun(r.id, p);
+                                      logRuns(
+                                        [r],
+                                        "approved",
+                                        `Score ${p.score}`,
+                                      );
+                                    }}
+                                  >
+                                    <CheckCircle2
+                                      size={13}
+                                      className="text-emerald-500"
+                                    />{" "}
+                                    {t("Approve")}
+                                  </Button>
+                                ) : (
+                                  <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[11.5px] text-warn">
+                                    {left
+                                      ? t.n(
+                                          left,
+                                          "Mark {n} answer first",
+                                          "Mark {n} answers first",
+                                        )
+                                      : t("AI checking…")}
+                                  </span>
+                                );
+                              })()}
+                            <IconButton
+                              label={t("Delete result")}
+                              className="h-8 w-8 rounded-xl text-muted hover:bg-danger-soft hover:text-danger"
+                              onClick={async () =>
+                                (await confirmDialog({
+                                  title: t("Delete this result?"),
+                                  message: t(
+                                    '"{title}" for {learner}. This cannot be undone.',
+                                    {
+                                      title: s?.title ?? t("simulation"),
+                                      learner: r.learner,
+                                    },
+                                  ),
+                                  tone: "danger",
+                                  confirmLabel: t("Delete"),
+                                })) &&
+                                (logRuns([r], "deleted"), deleteRuns([r.id]))
+                              }
+                            >
+                              <Trash2 size={15} />
+                            </IconButton>
+                          </span>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
       <Pager {...paged} onPage={paged.setPage} />
     </div>
   );
+}
+
+type PillTone = "emerald" | "amber" | "rose" | "slate";
+
+const PILL: Record<PillTone, { box: string; dot: string }> = {
+  emerald: {
+    box: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800",
+    dot: "bg-emerald-500",
+  },
+  amber: {
+    box: "bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-800",
+    dot: "bg-amber-500",
+  },
+  rose: {
+    box: "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:ring-rose-800",
+    dot: "bg-rose-500",
+  },
+  slate: {
+    box: "bg-subtle text-ink-2 ring-line",
+    dot: "bg-slate-400",
+  },
+};
+
+const OUTCOME_TONE: Record<"success" | "partial" | "fail", PillTone> = {
+  success: "emerald",
+  partial: "amber",
+  fail: "rose",
+};
+
+/** Status pill with a coloured dot. */
+function Pill({ tone, children }: { tone: PillTone; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-medium ring-1",
+        PILL[tone].box,
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn("h-1.5 w-1.5 rounded-full", PILL[tone].dot)}
+      />
+      {children}
+    </span>
+  );
+}
+
+function scoreTone(score: number | null | undefined) {
+  if (score == null) return "bg-subtle text-muted ring-line";
+  if (score >= 75)
+    return "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800";
+  if (score >= 50)
+    return "bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-800";
+  return "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:ring-rose-800";
+}
+
+function initials(name: string) {
+  return name
+    .replace(/\(.*?\)/g, "")
+    .trim()
+    .split(/\s+/)
+    .map((p) => p[0] ?? "")
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 }

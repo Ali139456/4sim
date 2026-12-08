@@ -4,7 +4,9 @@ import { Pager, useGridPageSize, usePaged } from "@/components/Pager";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  BookOpen,
   Camera,
+  Clapperboard,
   Copy,
   LayoutGrid,
   List,
@@ -13,6 +15,7 @@ import {
   Search,
   ShieldAlert,
   Trash2,
+  UserX,
   Users,
   X,
 } from "lucide-react";
@@ -229,37 +232,20 @@ function Agents() {
             <Plus size={16} /> New agent
           </Button>
         }
-      />
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[
-          { label: "Characters", value: agents.length, color: "var(--brand)" },
+        stats={[
+          { label: "Characters", value: agents.length, icon: <Users /> },
           {
             label: "Cast in simulations",
             value: castSlots,
-            color: "var(--ai)",
+            icon: <Clapperboard />,
           },
-          { label: "Knowledge links", value: links, color: "var(--ok)" },
-          { label: "Not cast yet", value: counts.uncast, color: "var(--warn)" },
-        ].map((s) => (
-          <div
-            key={s.label}
-            className="relative overflow-hidden rounded-2xl border border-line bg-surface px-4 py-3.5"
-          >
-            <span
-              className="absolute inset-x-0 top-0 h-[2px]"
-              style={{ background: s.color }}
-            />
-            <div className="font-mono text-[26px] leading-none font-semibold">
-              {s.value}
-            </div>
-            <div className="mt-1.5 text-[12px] text-muted">{s.label}</div>
-          </div>
-        ))}
-      </div>
+          { label: "Knowledge links", value: links, icon: <BookOpen /> },
+          { label: "Not cast yet", value: counts.uncast, icon: <UserX /> },
+        ]}
+      />
 
       {/* Toolbar */}
-      <div className="sticky top-3 z-20 space-y-3 rounded-2xl border border-line bg-surface/85 p-3 backdrop-blur">
+      <div className="sticky top-3 z-20 space-y-3 rounded-2xl border border-line bg-surface/90 p-3 shadow-sm backdrop-blur">
         <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
           <div className="relative flex-1">
             <Search
@@ -341,13 +327,16 @@ function Agents() {
       </div>
 
       {list.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line px-6 py-14 text-center text-[13.5px] text-muted">
+        <div className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-line px-6 py-14 text-center text-[13.5px] text-muted">
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-500/12 text-violet-600 dark:text-violet-400">
+            <Users size={22} />
+          </span>
           No characters match. Try another search or filter.
         </div>
       ) : view === "grid" ? (
         <div
           ref={grid.ref}
-          className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3"
+          className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-4"
         >
           {paged.items.map((a) => {
             const used = usedBy(a.id);
@@ -356,8 +345,10 @@ function Agents() {
               <div
                 key={a.id}
                 className={cn(
-                  "group relative flex flex-col overflow-hidden rounded-2xl border bg-surface transition-all hover:-translate-y-0.5 hover:shadow-lg",
-                  open === a.id ? "border-transparent" : "border-line",
+                  "group relative flex flex-col overflow-hidden rounded-3xl border bg-surface shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-brand/5",
+                  open === a.id
+                    ? "border-transparent"
+                    : "border-line hover:border-brand/40",
                 )}
                 style={
                   open === a.id
@@ -365,6 +356,16 @@ function Agents() {
                     : undefined
                 }
               >
+                {/* Soft header tinted with the character's colour */}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[72px]"
+                  style={{
+                    background: `linear-gradient(135deg, color-mix(in srgb, ${a.color} 22%, transparent), color-mix(in srgb, ${a.color} 6%, transparent))`,
+                  }}
+                >
+                  <div className="absolute inset-0 opacity-60 [background-image:radial-gradient(circle_at_1px_1px,rgb(139_92_246/0.18)_1px,transparent_0)] [background-size:16px_16px]" />
+                </div>
                 {/* Quick actions */}
                 <div className="absolute top-2 right-2 z-10 flex gap-0.5 rounded-lg border border-line bg-surface/90 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                   <QuickAction
@@ -390,7 +391,7 @@ function Agents() {
 
                 <button
                   onClick={() => setOpen(a.id)}
-                  className="relative flex flex-col items-center px-4 pt-6 text-center"
+                  className="relative flex flex-col items-center px-4 pt-7 text-center"
                   aria-label={`Open ${a.name}`}
                 >
                   <span
@@ -401,33 +402,48 @@ function Agents() {
                   >
                     <Avatar agent={a} size={64} />
                   </span>
-                  <span className="mt-3 w-full truncate text-[14px] font-semibold">
+                  <span className="mt-3 w-full truncate text-[15px] font-semibold tracking-tight text-ink">
                     {a.name || "Unnamed character"}
                   </span>
                   <span className="w-full truncate text-[12px] text-muted">
                     {a.title || "No job title"}
                   </span>
-                  <span className="mt-3 flex w-full items-center justify-center gap-3 text-[11.5px] text-muted">
-                    <span>
-                      <span className="font-mono font-semibold text-ink-2">
-                        {used}
+                  <span className="mt-3.5 grid w-full grid-cols-2 gap-2 text-[11.5px] text-muted">
+                    <span className="rounded-2xl bg-subtle px-2 py-2">
+                      <span className="flex items-center justify-center gap-1">
+                        <span
+                          className={cn(
+                            "h-2 w-2 rounded-full",
+                            used ? "bg-violet-500" : "bg-slate-400",
+                          )}
+                        />
+                        <span className="text-[16px] font-semibold tabular-nums text-ink">
+                          {used}
+                        </span>
                       </span>{" "}
                       {used === 1 ? "sim" : "sims"}
                     </span>
-                    <span className="h-3 w-px bg-line" />
-                    <span>
-                      <span className="font-mono font-semibold text-ink-2">
-                        {docs}
+                    <span className="rounded-2xl bg-subtle px-2 py-2">
+                      <span className="flex items-center justify-center gap-1">
+                        <span
+                          className={cn(
+                            "h-2 w-2 rounded-full",
+                            docs ? "bg-emerald-500" : "bg-slate-400",
+                          )}
+                        />
+                        <span className="text-[16px] font-semibold tabular-nums text-ink">
+                          {docs}
+                        </span>
                       </span>{" "}
                       {docs === 1 ? "doc" : "docs"}
                     </span>
                   </span>
                 </button>
 
-                <div className="relative mt-4 border-t border-line p-2.5">
+                <div className="relative mt-4 border-t border-line bg-subtle/40 p-3">
                   <button
                     onClick={() => setOpen(a.id)}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-line py-1.5 text-[12.5px] font-medium text-ink-2 transition-colors group-hover:text-white"
+                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-line bg-surface text-[12.5px] font-medium text-ink-2 transition-colors group-hover:text-white"
                     onMouseEnter={(e) =>
                       (e.currentTarget.style.background = a.color)
                     }
@@ -447,7 +463,7 @@ function Agents() {
           })}
         </div>
       ) : (
-        <Card className="overflow-hidden p-0">
+        <Card className="overflow-hidden p-0 shadow-sm">
           <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,2fr)_60px_60px_112px] gap-4 border-b border-line px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted md:grid">
             <span>Character</span>
             <span>Traits</span>

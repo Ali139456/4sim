@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -9,17 +9,22 @@ import {
   Gauge,
   MessagesSquare,
   Repeat,
+  ShieldCheck,
+  Sparkles,
+  Timer,
+  Users,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { Run, RunFlag } from "@/lib/types";
 import { FLAG_REASON } from "@/components/FlagLine";
 import {
   Avatar,
-  Badge,
   Button,
-  Card,
+  IconTile,
   PageHeader,
+  Progress,
   Segmented,
+  TILE,
   cn,
 } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
@@ -189,32 +194,53 @@ export default function QualityPage() {
     });
   }
 
+  const fallbackRate =
+    totals.ai + totals.fallbacks
+      ? Math.round((totals.fallbacks / (totals.ai + totals.fallbacks)) * 100)
+      : null;
+
   return (
     <div className="space-y-6">
       <PageHeader
+        tone="violet"
+        icon={<Sparkles />}
         eyebrow={t("AI quality")}
         title={t("Quality monitor")}
         subtitle={t(
           "Lines learners reported, AI failures that fell back to the script, and how each character does on the Test Bench.",
         )}
-      />
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-        {[
+        stats={[
+          { label: t("Open reports"), value: totals.open, icon: <Flag /> },
           {
-            label: t("Open reports"),
-            value: totals.open,
-            icon: Flag,
-            tone: totals.open ? "text-warn" : "text-ok",
+            label: t("Replies checked"),
+            value: checked.total,
+            icon: <ShieldCheck />,
           },
           {
+            label: t("Critical (S1) safety stops"),
+            value: <span className={s1 ? "text-danger" : undefined}>{s1}</span>,
+            icon: <AlertTriangle />,
+          },
+          {
+            label: t("Test Bench fails"),
+            value: (
+              <span className={testsBad ? "text-danger" : undefined}>
+                {testsBad}
+              </span>
+            ),
+            icon: <Gauge />,
+          },
+        ]}
+      />
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[
+          {
             label: t("Fallback rate"),
-            value:
-              totals.ai + totals.fallbacks
-                ? `${Math.round((totals.fallbacks / (totals.ai + totals.fallbacks)) * 100)}%`
-                : "–",
+            value: fallbackRate == null ? "–" : `${fallbackRate}%`,
+            bar: fallbackRate,
             icon: AlertTriangle,
-            tone: "text-muted",
+            tone: fallbackRate ? "amber" : "emerald",
           },
           {
             label: t("Avg AI reply"),
@@ -225,53 +251,53 @@ export default function QualityPage() {
                   "{n} words",
                 )
               : "–",
+            bar: null,
             icon: MessagesSquare,
-            tone: "text-muted",
-          },
-          {
-            label: t("Test Bench fails"),
-            value: testsBad,
-            icon: Gauge,
-            tone: testsBad ? "text-danger" : "text-ok",
-          },
-          {
-            label: t("Critical (S1) safety stops"),
-            value: s1,
-            icon: AlertTriangle,
-            tone: s1 ? "text-danger" : "text-ok",
+            tone: "violet",
           },
           {
             label: t("Reply time p50 / p95"),
             value: checked.total
               ? `${(checked.p50 / 1000).toFixed(1)} / ${(checked.p95 / 1000).toFixed(1)} s`
               : "–",
-            icon: Gauge,
-            tone: checked.p95 > 3000 ? "text-warn" : "text-muted",
+            bar: null,
+            icon: Timer,
+            tone: checked.p95 > 3000 ? "amber" : "blue",
           },
         ].map((s) => (
           <div
             key={s.label}
-            className="rounded-2xl border border-line bg-surface px-4 py-3.5"
+            className="flex items-center gap-3.5 rounded-2xl border border-line bg-surface px-4 py-3.5 shadow-sm transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5"
           >
-            <s.icon size={15} className={s.tone} />
-            <div className="mt-2 font-mono text-[22px] leading-none font-semibold">
-              {s.value}
+            <IconTile tone={s.tone} size={42}>
+              <s.icon size={19} />
+            </IconTile>
+            <div className="min-w-0 flex-1">
+              <div className="text-[12.5px] text-muted">{s.label}</div>
+              <div className="font-mono text-[20px] leading-tight font-semibold tabular-nums text-ink">
+                {s.value}
+              </div>
+              {s.bar != null && (
+                <Progress
+                  value={s.bar}
+                  color={s.bar ? "var(--warn, #d97706)" : "var(--ok)"}
+                  className="mt-1.5"
+                />
+              )}
             </div>
-            <div className="mt-1.5 text-[12px] text-muted">{s.label}</div>
           </div>
         ))}
       </div>
 
-      <Card className="overflow-hidden p-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-          <div>
-            <h2 className="text-[15px] font-semibold">{t("Reported lines")}</h2>
-            <p className="text-[12.5px] text-muted">
-              {t(
-                "Learners can report any AI line during a simulation. Check it, fix the character or knowledge if needed, then mark it checked.",
-              )}
-            </p>
-          </div>
+      <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+        <SectionHead
+          icon={<Flag size={17} />}
+          tone="amber"
+          title={t("Reported lines")}
+          text={t(
+            "Learners can report any AI line during a simulation. Check it, fix the character or knowledge if needed, then mark it checked.",
+          )}
+        >
           <Segmented
             value={show}
             onChange={setShow}
@@ -280,12 +306,14 @@ export default function QualityPage() {
               { value: "all", label: t("All") },
             ]}
           />
-        </div>
+        </SectionHead>
         {flags.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 px-5 py-10 text-center text-[13px] text-muted">
-            <CheckCircle2 size={22} className="text-ok" />{" "}
-            {show === "open" ? t("No open reports.") : t("No reports yet.")}
-          </div>
+          <EmptyRow
+            icon={<CheckCircle2 size={20} />}
+            text={
+              show === "open" ? t("No open reports.") : t("No reports yet.")
+            }
+          />
         ) : (
           <ul className="divide-y divide-line">
             {flags.map(({ r, f }) => {
@@ -297,21 +325,21 @@ export default function QualityPage() {
               return (
                 <li
                   key={`${r.id}-${f.event}-${f.at}`}
-                  className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start"
+                  className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-subtle/40 sm:flex-row sm:items-start"
                 >
-                  <Avatar agent={a} size={34} />
+                  <Avatar agent={a} size={36} />
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-                      <span className="font-semibold">
+                      <span className="font-semibold text-ink">
                         {a?.name ?? t("Removed character")}
                       </span>
-                      <Badge tone={f.reason === "unsafe" ? "danger" : "warn"}>
+                      <Pill tone={f.reason === "unsafe" ? "rose" : "amber"}>
                         {t(FLAG_REASON[f.reason])}
-                      </Badge>
+                      </Pill>
                       {f.resolved && (
-                        <Badge tone="ok">
+                        <Pill tone="emerald">
                           {t("Checked by {name}", { name: f.resolved.by })}
-                        </Badge>
+                        </Pill>
                       )}
                       <span className="text-muted">
                         {scenarios.find((s) => s.id === r.scenarioId)?.title ??
@@ -324,11 +352,11 @@ export default function QualityPage() {
                         {t("Learner: “{text}”", { text: before.text })}
                       </div>
                     )}
-                    <div className="rounded-xl border border-line bg-subtle/40 px-3.5 py-2 text-[13.5px]">
+                    <div className="rounded-2xl border border-line bg-subtle/50 px-3.5 py-2.5 text-[13.5px] text-ink">
                       {e && "text" in e ? e.text : t("(line not found)")}
                     </div>
                     {f.note && (
-                      <div className="text-[12.5px]">
+                      <div className="text-[12.5px] text-ink-2">
                         {t("Learner's note: {note}", { note: f.note })}
                       </div>
                     )}
@@ -340,12 +368,17 @@ export default function QualityPage() {
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <Link href={`/app/results/${r.id}`}>
-                      <Button size="sm" variant="ghost">
+                      <Button size="sm" variant="ghost" className="rounded-xl">
                         {t("Open run")}
                       </Button>
                     </Link>
                     {!f.resolved && (
-                      <Button size="sm" onClick={() => resolve(r, f)}>
+                      <Button
+                        size="sm"
+                        className="rounded-xl"
+                        onClick={() => resolve(r, f)}
+                      >
+                        <CheckCircle2 size={13} className="text-emerald-500" />
                         {t("Mark checked")}
                       </Button>
                     )}
@@ -355,23 +388,28 @@ export default function QualityPage() {
             })}
           </ul>
         )}
-      </Card>
+      </section>
 
-      <Card className="overflow-hidden p-0">
-        <div className="border-b border-line px-5 py-3.5">
-          <h2 className="text-[15px] font-semibold">{t("Safety checks")}</h2>
-          <p className="text-[12.5px] text-muted">
-            {t("Every AI reply is checked before the learner sees it.")}{" "}
-            {t(
-              "{n} checked; these were shortened or replaced with a safe line. S1 = personal data or harmful content.",
-              { n: checked.total },
-            )}
-          </p>
-        </div>
+      <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+        <SectionHead
+          icon={<ShieldCheck size={17} />}
+          tone="rose"
+          title={t("Safety checks")}
+          text={
+            <>
+              {t("Every AI reply is checked before the learner sees it.")}{" "}
+              {t(
+                "{n} checked; these were shortened or replaced with a safe line. S1 = personal data or harmful content.",
+                { n: checked.total },
+              )}
+            </>
+          }
+        />
         {checked.list.length === 0 ? (
-          <div className="px-5 py-8 text-center text-[13px] text-muted">
-            {t("No replies were stopped.")}
-          </div>
+          <EmptyRow
+            icon={<ShieldCheck size={20} />}
+            text={t("No replies were stopped.")}
+          />
         ) : (
           <ul className="divide-y divide-line">
             {checked.list
@@ -379,20 +417,25 @@ export default function QualityPage() {
               .map(({ r, i, agentId, text, trace, s1: crit }) => {
                 const a = agents.find((x) => x.id === agentId);
                 return (
-                  <li key={`${r.id}-${i}`} className="px-5 py-3">
+                  <li
+                    key={`${r.id}-${i}`}
+                    className="px-5 py-3.5 transition-colors hover:bg-subtle/40"
+                  >
                     <div className="flex flex-wrap items-center gap-2 text-[13px]">
-                      <Badge
+                      <Pill
                         tone={
                           crit
-                            ? "danger"
+                            ? "rose"
                             : trace.safety === "blocked"
-                              ? "warn"
-                              : "neutral"
+                              ? "amber"
+                              : "slate"
                         }
                       >
                         {crit ? "S1" : trace.safety === "blocked" ? "S2" : "S3"}
-                      </Badge>
-                      <span className="font-medium">{a?.name ?? "?"}</span>
+                      </Pill>
+                      <span className="font-medium text-ink">
+                        {a?.name ?? "?"}
+                      </span>
                       <span className="text-muted">
                         {t(trace.safety)} · {fmt(trace.at)} ·{" "}
                         {scenarios.find((s) => s.id === r.scenarioId)?.title ??
@@ -400,7 +443,7 @@ export default function QualityPage() {
                       </span>
                       <Link
                         href={`/app/results/${r.id}`}
-                        className="ml-auto text-[12.5px] text-brand hover:underline"
+                        className="ml-auto text-[12.5px] font-medium text-brand hover:underline"
                       >
                         {t("Open run")}
                       </Link>
@@ -417,20 +460,20 @@ export default function QualityPage() {
               })}
           </ul>
         )}
-      </Card>
+      </section>
 
-      <Card className="overflow-hidden p-0">
-        <div className="border-b border-line px-5 py-3.5">
-          <h2 className="text-[15px] font-semibold">{t("By character")}</h2>
-          <p className="text-[12.5px] text-muted">
-            {t(
-              "Fallback: the AI was on but this line came from the script because the AI failed. Repeat: the same line twice in a row.",
-            )}
-          </p>
-        </div>
+      <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+        <SectionHead
+          icon={<Users size={17} />}
+          tone="violet"
+          title={t("By character")}
+          text={t(
+            "Fallback: the AI was on but this line came from the script because the AI failed. Repeat: the same line twice in a row.",
+          )}
+        />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] text-left text-[13px]">
-            <thead className="text-[11px] uppercase tracking-[0.06em] text-muted">
+            <thead className="bg-subtle/60 text-[11px] tracking-[0.06em] text-muted uppercase">
               <tr className="border-b border-line">
                 <th className="px-5 py-2.5 font-semibold">{t("Character")}</th>
                 <th className="px-3 py-2.5 font-semibold">{t("AI lines")}</th>
@@ -462,20 +505,25 @@ export default function QualityPage() {
                 ).length;
                 const avg = s.ai ? Math.round(s.words / s.ai) : 0;
                 return (
-                  <tr key={a.id}>
+                  <tr
+                    key={a.id}
+                    className="transition-colors hover:bg-brand/[0.035]"
+                  >
                     <td className="px-5 py-2.5">
                       <Link
                         href={`/app/agents?id=${a.id}`}
-                        className="flex items-center gap-2.5 hover:underline"
+                        className="flex items-center gap-2.5 hover:text-brand"
                       >
-                        <Avatar agent={a} size={26} />
+                        <Avatar agent={a} size={28} />
                         <span className="font-medium">{a.name}</span>
                       </Link>
                     </td>
-                    <td className="px-3 py-2.5 font-mono">{s.ai}</td>
+                    <td className="px-3 py-2.5 font-mono tabular-nums">
+                      {s.ai}
+                    </td>
                     <td
                       className={cn(
-                        "px-3 py-2.5 font-mono",
+                        "px-3 py-2.5 font-mono tabular-nums",
                         s.fallbacks && "text-warn",
                       )}
                     >
@@ -483,7 +531,7 @@ export default function QualityPage() {
                     </td>
                     <td
                       className={cn(
-                        "px-3 py-2.5 font-mono",
+                        "px-3 py-2.5 font-mono tabular-nums",
                         avg > 70 && "text-warn",
                       )}
                     >
@@ -491,7 +539,7 @@ export default function QualityPage() {
                     </td>
                     <td
                       className={cn(
-                        "px-3 py-2.5 font-mono",
+                        "px-3 py-2.5 font-mono tabular-nums",
                         s.repeats && "text-warn",
                       )}
                     >
@@ -499,12 +547,12 @@ export default function QualityPage() {
                     </td>
                     <td className="px-3 py-2.5">
                       {s.flags ? (
-                        <Badge tone={s.open ? "warn" : "ok"}>
+                        <Pill tone={s.open ? "amber" : "emerald"}>
                           {t("{open} open / {total}", {
                             open: s.open,
                             total: s.flags,
                           })}
-                        </Badge>
+                        </Pill>
                       ) : (
                         <span className="text-muted">0</span>
                       )}
@@ -532,9 +580,91 @@ export default function QualityPage() {
             </tbody>
           </table>
         </div>
-      </Card>
+      </section>
 
       <QualityOps />
     </div>
+  );
+}
+
+/** Card header: tinted icon tile, title, help text and optional controls on the right. */
+function SectionHead({
+  icon,
+  tone,
+  title,
+  text,
+  children,
+}: {
+  icon: ReactNode;
+  tone: string;
+  title: string;
+  text: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-subtle/40 px-5 py-3.5">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <IconTile tone={tone} size={36}>
+          {icon}
+        </IconTile>
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+          <p className="text-[12.5px] text-muted">{text}</p>
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function EmptyRow({ icon, text }: { icon: ReactNode; text: string }) {
+  return (
+    <div className="flex flex-col items-center gap-2.5 px-5 py-10 text-center text-[13px] text-muted">
+      <span
+        className={cn(
+          "inline-flex h-11 w-11 items-center justify-center rounded-2xl",
+          TILE.emerald,
+        )}
+      >
+        {icon}
+      </span>
+      {text}
+    </div>
+  );
+}
+
+type PillTone = "emerald" | "amber" | "rose" | "slate";
+
+const PILL: Record<PillTone, { box: string; dot: string }> = {
+  emerald: {
+    box: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800",
+    dot: "bg-emerald-500",
+  },
+  amber: {
+    box: "bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-800",
+    dot: "bg-amber-500",
+  },
+  rose: {
+    box: "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:ring-rose-800",
+    dot: "bg-rose-500",
+  },
+  slate: { box: "bg-subtle text-ink-2 ring-line", dot: "bg-slate-400" },
+};
+
+/** Status pill with a coloured dot. */
+function Pill({ tone, children }: { tone: PillTone; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-medium ring-1",
+        PILL[tone].box,
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn("h-1.5 w-1.5 rounded-full", PILL[tone].dot)}
+      />
+      {children}
+    </span>
   );
 }

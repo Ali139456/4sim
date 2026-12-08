@@ -4,7 +4,7 @@
 // floor (the keyboard way to select), the inspector for the selection and the Ready checks.
 
 import { useState, type ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, Plus, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, Boxes, CheckCircle2, Crosshair, Factory as FactoryIcon, LayoutGrid, Package, Plus, ShieldCheck, Trash2, User, XCircle, type LucideIcon } from "lucide-react";
 import { Button, cn, Input, Select, Textarea } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { registeredAssets } from "@/lib/factory/assets/registry";
@@ -46,6 +46,15 @@ const numOr = (s: string) => (s.trim() === "" ? undefined : Number(s));
 // ---------------------------------------------------------------------------------------------
 
 /** Asset palette with search and categories. Clicking adds the asset to the current zone. */
+/** Small tinted icon tile shown before a panel heading. */
+function HeadIcon({ icon: Icon, tone }: { icon: LucideIcon; tone: string }) {
+  return (
+    <span className={cn("inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg", tone)} aria-hidden>
+      <Icon size={14} />
+    </span>
+  );
+}
+
 export function AssetPalette({ onAdd, disabled }: { onAdd: (type: string) => void; disabled?: boolean }) {
   const t = useT();
   const [q, setQ] = useState("");
@@ -57,8 +66,9 @@ export function AssetPalette({ onAdd, disabled }: { onAdd: (type: string) => voi
   );
   return (
     <section aria-labelledby="palette-h" className="space-y-2" data-asset-palette>
-      <h2 id="palette-h" className="text-[14px] font-semibold text-ink">
-        {t("Add an asset")}
+      <h2 id="palette-h" className="flex items-center gap-2 text-[14px] font-semibold text-ink">
+        <HeadIcon icon={Boxes} tone="bg-sky-500/12 text-sky-600 dark:text-sky-400" />
+          {t("Add an asset")}
       </h2>
       <div className="grid grid-cols-2 gap-2">
         <Input aria-label={t("Search assets")} placeholder={t("Search…")} value={q} onChange={(e) => setQ(e.target.value)} className="h-11" />
@@ -175,7 +185,8 @@ export function Inspector({
   if (!selection) {
     return (
       <section aria-labelledby="insp-h" className="space-y-3" data-inspector="factory">
-        <h2 id="insp-h" className="text-[14px] font-semibold text-ink">
+        <h2 id="insp-h" className="flex items-center gap-2 text-[14px] font-semibold text-ink">
+          <HeadIcon icon={FactoryIcon} tone="bg-indigo-500/12 text-indigo-600 dark:text-indigo-400" />
           {t("Factory")}
         </h2>
         <Row label={t("Name")}>
@@ -201,7 +212,8 @@ export function Inspector({
     const props = z.props ?? {};
     return (
       <section aria-labelledby="insp-h" className="space-y-3" data-inspector="zone">
-        <h2 id="insp-h" className="text-[14px] font-semibold text-ink">
+        <h2 id="insp-h" className="flex items-center gap-2 text-[14px] font-semibold text-ink">
+          <HeadIcon icon={LayoutGrid} tone="bg-indigo-500/12 text-indigo-600 dark:text-indigo-400" />
           {t("Zone")} <code className="text-[12px] text-muted">{z.id}</code>
         </h2>
         <Row label={t("Name")}>
@@ -255,7 +267,8 @@ export function Inspector({
     const known = agents.some((x) => x.id === p.agentId) || p.agentId === GENERIC_WORKER;
     return (
       <section aria-labelledby="insp-h" className="space-y-3" data-inspector="person">
-        <h2 id="insp-h" className="text-[14px] font-semibold text-ink">
+        <h2 id="insp-h" className="flex items-center gap-2 text-[14px] font-semibold text-ink">
+          <HeadIcon icon={User} tone="bg-teal-500/12 text-teal-600 dark:text-teal-400" />
           {t("Person")}
         </h2>
         <Row label={t("Who")}>
@@ -331,8 +344,9 @@ function AssetInspector({
   const zone = f.zones.find((z) => z.id === a.zoneId);
   return (
     <section aria-labelledby="insp-h" className="space-y-3" data-inspector="asset">
-      <h2 id="insp-h" className="text-[14px] font-semibold text-ink">
-        {t(spec?.name ?? "Asset")} <code className="text-[12px] text-muted">{a.id}</code>
+      <h2 id="insp-h" className="flex items-center gap-2 text-[14px] font-semibold text-ink">
+        <HeadIcon icon={Package} tone="bg-sky-500/12 text-sky-600 dark:text-sky-400" />
+          {t(spec?.name ?? "Asset")} <code className="text-[12px] text-muted">{a.id}</code>
       </h2>
       <p className="text-[13px] text-muted">{t("In {zone}", { zone: zone?.name ?? a.zoneId })}</p>
       <Row label={t("Label")}>
@@ -446,8 +460,9 @@ function HotspotInspector({ factory: f, hotspot: h, onChange, remove }: { factor
   const levels = h.levels ?? [1, 2, 3];
   return (
     <section aria-labelledby="insp-h" className="space-y-3" data-inspector="hotspot">
-      <h2 id="insp-h" className="text-[14px] font-semibold text-ink">
-        {t("Hotspot")} <code className="text-[12px] text-muted">{h.id}</code>
+      <h2 id="insp-h" className="flex items-center gap-2 text-[14px] font-semibold text-ink">
+        <HeadIcon icon={Crosshair} tone="bg-orange-500/12 text-orange-600 dark:text-orange-400" />
+          {t("Hotspot")} <code className="text-[12px] text-muted">{h.id}</code>
       </h2>
       <p className="text-[12.5px] text-muted">{t("Learners never see hotspots during a hunt. They appear in the debrief.")}</p>
       <div className="grid grid-cols-2 gap-2">
@@ -581,8 +596,9 @@ export function ReadyPanel({ checks, onPick }: { checks: ReadyCheck[]; onPick: (
   const warnings = checks.filter((c) => c.level === "warning" && c.problems.length).length;
   return (
     <section aria-labelledby="ready-h" className="space-y-2" data-ready data-ready-ok={errors === 0 || undefined}>
-      <h2 id="ready-h" className="text-[14px] font-semibold text-ink">
-        {t("Ready checks")}
+      <h2 id="ready-h" className="flex items-center gap-2 text-[14px] font-semibold text-ink">
+        <HeadIcon icon={ShieldCheck} tone="bg-emerald-500/12 text-emerald-600 dark:text-emerald-400" />
+          {t("Ready checks")}
       </h2>
       <p role="status" className={cn("text-[13px]", errors ? "text-danger" : "text-ok")} data-ready-summary>
         {errors

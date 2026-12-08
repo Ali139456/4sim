@@ -120,10 +120,15 @@ export function LearnerHome() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div data-page-hero className="relative isolate flex flex-wrap items-end justify-between gap-4 overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-teal-50 via-white to-emerald-50 dark:from-teal-950/45 dark:via-zinc-900 dark:to-emerald-950/25 p-5 sm:p-7">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 -z-10 opacity-60 [background-size:22px_22px] [mask-image:linear-gradient(to_left,black,transparent_70%)]"
+          style={{ backgroundImage: "radial-gradient(circle at 1px 1px, rgb(20 184 166/0.2) 1px, transparent 0)" }}
+        />
         <div className="min-w-0">
-          <p className="font-mono text-[12px] text-muted">{today()}</p>
-          <h1 className="mt-1 text-[22px] font-semibold tracking-tight sm:text-[28px]">
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-1 text-[12.5px] font-medium shadow-sm ring-1 backdrop-blur dark:bg-zinc-900/70 text-teal-700 ring-teal-500/20 dark:text-teal-300">{today()}</p>
+          <h1 className="mt-3 text-[26px] font-semibold tracking-tight text-ink sm:text-[30px]">
             {greeting(t, session.name.split(" ")[0])}
           </h1>
           <p className="mt-1 max-w-xl text-[14px] text-muted">

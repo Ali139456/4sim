@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Suspense, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  CheckCircle2,
+  Clock,
   Copy,
   Download,
   LayoutGrid,
@@ -13,8 +15,10 @@ import {
   Play,
   Search,
   Sparkles,
+  Tags,
   Trash2,
   Upload,
+  Users,
   X,
 } from "lucide-react";
 import { Modal } from "@/components/Modal";
@@ -35,7 +39,6 @@ import {
   Avatar,
   Badge,
   Button,
-  Card,
   Empty,
   IconButton,
   Input,
@@ -83,7 +86,14 @@ function Library() {
 
   const exportOne = (s: Scenario) => {
     const body = JSON.stringify(
-      exportBundle(s, agents, knowledge, competencies, media, useStore.getState().factoryVersions),
+      exportBundle(
+        s,
+        agents,
+        knowledge,
+        competencies,
+        media,
+        useStore.getState().factoryVersions,
+      ),
       null,
       2,
     );
@@ -146,23 +156,58 @@ function Library() {
   const [status, setStatus] = useState<"all" | "published" | "draft">("all");
   const showNew = staff && params.get("new") === "1";
 
-  const list = useMemo(
+  // Learners see each simulation once, in their language when a published translation exists (T14).
+  const pool = useMemo(
     () =>
-      // Learners see each simulation once, in their language when a published translation exists (T14).
-      (staff
+      staff
         ? scenarios
         : pickForLanguage(
             scenarios.filter((s) => s.status === "published"),
             lang,
-          )
-      )
+          ),
+    [scenarios, staff, lang],
+  );
+  const list = useMemo(
+    () =>
+      pool
         .filter((s) => cat === "All" || s.category === cat)
         .filter((s) => status === "all" || s.status === status)
         .filter((s) =>
           `${s.title} ${s.summary}`.toLowerCase().includes(q.toLowerCase()),
         ),
-    [scenarios, staff, cat, status, q, lang],
+    [pool, cat, status, q],
   );
+  const publishedCount = pool.filter((s) => s.status === "published").length;
+  const stats = staff
+    ? [
+        {
+          label: t("Simulations"),
+          value: pool.length,
+          icon: <LayoutGrid />,
+        },
+        {
+          label: t("published"),
+          value: publishedCount,
+          icon: <CheckCircle2 />,
+        },
+        {
+          label: t("Drafts"),
+          value: pool.length - publishedCount,
+          icon: <Pencil />,
+        },
+      ]
+    : [
+        {
+          label: t("Simulations"),
+          value: pool.length,
+          icon: <LayoutGrid />,
+        },
+        {
+          label: t("Categories"),
+          value: new Set(pool.map((s) => s.category)).size,
+          icon: <Tags />,
+        },
+      ];
   const paged = usePaged(list, 6, `${cat}|${status}|${q}`);
 
   function startNew(withAi: boolean) {
@@ -209,7 +254,50 @@ function Library() {
             </div>
           )
         }
-      />
+        stats={stats}
+      >
+        <div className="flex flex-col gap-3 rounded-2xl bg-white/80 p-3 shadow-sm ring-1 ring-line backdrop-blur lg:flex-row lg:items-center dark:bg-zinc-900/60">
+          <div className="relative w-full lg:max-w-xs">
+            <Search
+              size={16}
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+            />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={`${t("search")}…`}
+              className="pl-9"
+            />
+          </div>
+          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 lg:flex-wrap lg:overflow-visible">
+            {CATS.map((c) => (
+              <button
+                key={c}
+                onClick={() => setCat(c)}
+                className={cn(
+                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors",
+                  cat === c
+                    ? "border-brand/50 bg-brand-soft text-brand-strong"
+                    : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink",
+                )}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+          {staff && (
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as typeof status)}
+              className="h-10 rounded-xl border border-line bg-surface px-3 text-[13px] text-ink-2 lg:ml-auto"
+            >
+              <option value="all">All statuses</option>
+              <option value="published">{t("published")}</option>
+              <option value="draft">{t("draft")}</option>
+            </select>
+          )}
+        </div>
+      </PageHeader>
 
       <Modal
         open={!!plan}
@@ -253,52 +341,14 @@ function Library() {
         )}
       </Modal>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full max-w-xs">
-          <Search
-            size={16}
-            className="absolute top-1/2 left-3 -translate-y-1/2 text-muted"
-          />
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={`${t("search")}…`}
-            className="pl-9"
-          />
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {CATS.map((c) => (
-            <button
-              key={c}
-              onClick={() => setCat(c)}
-              className={cn(
-                "h-8 rounded-lg border px-3 text-[13px] transition-colors",
-                cat === c
-                  ? "border-brand bg-brand-soft text-brand"
-                  : "border-line bg-surface text-ink-2 hover:border-line-strong",
-              )}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-        {staff && (
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as typeof status)}
-            className="ml-auto h-8 rounded-lg border border-line bg-surface px-2 text-[13px]"
-          >
-            <option value="all">All statuses</option>
-            <option value="published">{t("published")}</option>
-            <option value="draft">{t("draft")}</option>
-          </select>
-        )}
-      </div>
-
       {list.length === 0 ? (
         staff && scenarios.length === 0 ? (
           <Empty
-            icon={<LayoutGrid size={28} />}
+            icon={
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-teal-500/12 text-teal-600 dark:text-teal-400">
+                <LayoutGrid size={22} />
+              </span>
+            }
             title="Create your first simulation"
             text="1. Describe a situation to the Co-Builder (or attach an SOP). 2. Check the characters, blocks and scoring. 3. Test it, then publish it to learners."
             action={
@@ -312,7 +362,11 @@ function Library() {
           />
         ) : (
           <Empty
-            icon={<LayoutGrid size={28} />}
+            icon={
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-teal-500/12 text-teal-600 dark:text-teal-400">
+                <LayoutGrid size={22} />
+              </span>
+            }
             title={staff ? "No simulations match" : "No simulations yet"}
             text={
               staff
@@ -323,27 +377,27 @@ function Library() {
         )
       ) : (
         <>
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {paged.items.map((s) => (
-              <Card
+              <li
                 key={s.id}
-                className="group flex flex-col overflow-hidden transition-shadow hover:shadow-lg hover:shadow-black/5"
+                className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5"
               >
-                <div className="relative h-40">
+                <div className="relative h-44 overflow-hidden bg-gradient-to-br from-teal-50 via-white to-emerald-50 dark:from-teal-950/40 dark:via-zinc-900 dark:to-emerald-950/20">
                   <Cover
                     art={s.art}
                     image={s.image}
                     w={800}
-                    className="absolute inset-0 h-full w-full"
+                    className="absolute inset-0 h-full w-full transition duration-300 group-hover:scale-[1.04]"
                   />
-                  <div className="absolute inset-0 bg-black/15" />
-                  <div className="absolute top-3 left-3 flex gap-1.5">
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/5 to-black/10" />
+                  <div className="absolute inset-x-3 top-3 flex flex-wrap gap-1.5">
                     <Badge tone="overlay">{s.category}</Badge>
                     {staff && (
                       <Badge tone="overlay">
                         <span
                           className={cn(
-                            "h-1.5 w-1.5 rounded-full",
+                            "h-2 w-2 rounded-full",
                             s.status === "published"
                               ? "bg-emerald-400"
                               : "bg-amber-400",
@@ -354,21 +408,26 @@ function Library() {
                     )}
                     {staff && needsNativeReview(s) && (
                       <Badge tone="overlay">
-                        <span className="h-1.5 w-1.5 rounded-full bg-orange-400" />
+                        <span className="h-2 w-2 rounded-full bg-orange-400" />
                         {t("Needs native review")}
                       </Badge>
                     )}
                   </div>
-                  <div className="absolute right-3 bottom-3 rounded-md bg-black/50 px-2 py-0.5 text-[12px] text-white backdrop-blur">
-                    {s.minutes} min · Level {s.level}
+                  <div className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur">
+                    <Clock size={12} aria-hidden /> {s.minutes} min · Level{" "}
+                    {s.level}
                   </div>
                 </div>
-                <div className="flex flex-1 flex-col p-4">
-                  <h3 className="font-semibold">{s.title}</h3>
-                  <p className="mt-1 line-clamp-2 flex-1 text-[13px] text-muted">
-                    {s.summary || "No summary yet."}
-                  </p>
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-3 border-t border-line pt-3">
+                <div className="flex flex-1 flex-col gap-3 p-5">
+                  <div className="flex-1">
+                    <h3 className="text-[16.5px] leading-snug font-semibold tracking-tight text-ink">
+                      {s.title}
+                    </h3>
+                    <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-muted">
+                      {s.summary || "No summary yet."}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2.5">
                     <div className="flex shrink-0 items-center -space-x-1.5">
                       {s.cast.slice(0, 4).map((c) => (
                         <Avatar
@@ -383,70 +442,79 @@ function Library() {
                           +{s.cast.length - 4}
                         </span>
                       )}
-                      {s.cast.length === 0 && (
-                        <span className="text-[12px] text-muted">
-                          No cast yet
-                        </span>
-                      )}
                     </div>
-                    <div className="ml-auto flex shrink-0 items-center gap-1">
-                      {staff && (
-                        <>
-                          <IconButton
-                            label={t("Export scenario")}
-                            onClick={() => exportOne(s)}
-                          >
-                            <Download size={15} />
-                          </IconButton>
-                          <IconButton
-                            label="SCORM 1.2 package for an LMS"
-                            onClick={() => downloadScorm(s, passMark)}
-                          >
-                            <Package size={15} />
-                          </IconButton>
-                          <IconButton
-                            label="Duplicate"
-                            onClick={() => duplicateScenario(s.id)}
-                          >
-                            <Copy size={15} />
-                          </IconButton>
-                          <IconButton
-                            label="Delete"
-                            onClick={async () =>
-                              (await confirmDialog({
-                                title: `Delete "${s.title}"?`,
-                                message:
-                                  "The simulation and its drafts are removed. Results already played are kept.",
-                                tone: "danger",
-                                confirmLabel: "Delete",
-                              })) && deleteScenario(s.id)
-                            }
-                            className="hover:text-danger"
-                          >
-                            <Trash2 size={15} />
-                          </IconButton>
-                          <Link href={`/app/builder/${s.id}`}>
-                            <Button size="sm">
-                              <Pencil size={14} /> {t("edit")}
-                            </Button>
-                          </Link>
-                        </>
-                      )}
-                      <Link href={`/app/play/${s.id}`}>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          disabled={s.nodes.length < 2}
-                        >
-                          <Play size={14} /> {t("play")}
-                        </Button>
-                      </Link>
-                    </div>
+                    {s.cast.length === 0 ? (
+                      <span className="text-[12px] text-muted">
+                        No cast yet
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[12px] text-muted">
+                        <Users size={13} aria-hidden /> {s.cast.length}
+                      </span>
+                    )}
                   </div>
                 </div>
-              </Card>
+                <div className="flex flex-wrap items-center gap-x-1 gap-y-2 border-t border-line bg-subtle/40 px-4 py-3">
+                  {staff && (
+                    <span className="inline-flex items-center gap-0.5">
+                      <IconButton
+                        label={t("Export scenario")}
+                        onClick={() => exportOne(s)}
+                      >
+                        <Download size={15} />
+                      </IconButton>
+                      <IconButton
+                        label="SCORM 1.2 package for an LMS"
+                        onClick={() => downloadScorm(s, passMark)}
+                      >
+                        <Package size={15} />
+                      </IconButton>
+                      <IconButton
+                        label="Duplicate"
+                        onClick={() => duplicateScenario(s.id)}
+                      >
+                        <Copy size={15} />
+                      </IconButton>
+                      <IconButton
+                        label="Delete"
+                        onClick={async () =>
+                          (await confirmDialog({
+                            title: `Delete "${s.title}"?`,
+                            message:
+                              "The simulation and its drafts are removed. Results already played are kept.",
+                            tone: "danger",
+                            confirmLabel: "Delete",
+                          })) && deleteScenario(s.id)
+                        }
+                        className="hover:text-danger"
+                      >
+                        <Trash2 size={15} />
+                      </IconButton>
+                    </span>
+                  )}
+                  <span className="ml-auto inline-flex items-center gap-1.5">
+                    {staff && (
+                      <Link href={`/app/builder/${s.id}`}>
+                        <Button size="sm">
+                          <Pencil size={14} /> {t("edit")}
+                        </Button>
+                      </Link>
+                    )}
+                    <Link href={`/app/play/${s.id}`}>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        className="shadow-sm shadow-brand/30"
+                        disabled={s.nodes.length < 2}
+                      >
+                        <Play size={14} /> {t("play")}
+                      </Button>
+                    </Link>
+                  </span>
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
           <Pager {...paged} onPage={paged.setPage} />
         </>
       )}
@@ -457,7 +525,7 @@ function Library() {
           onClick={() => router.push("/app/library")}
         >
           <div
-            className="animate-rise w-full max-w-xl rounded-2xl bg-surface p-6 shadow-2xl"
+            className="animate-rise w-full max-w-xl rounded-3xl border border-line bg-surface p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between">
@@ -475,7 +543,7 @@ function Library() {
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <button
                 onClick={() => startNew(true)}
-                className="rounded-xl border border-ai/30 bg-ai-soft p-5 text-left transition hover:border-ai"
+                className="rounded-2xl border border-ai/30 bg-ai-soft p-5 text-left transition hover:-translate-y-0.5 hover:border-ai hover:shadow-lg"
               >
                 <Sparkles className="text-ai" size={22} />
                 <div className="mt-3 font-medium">With the Co-Builder</div>
@@ -486,7 +554,7 @@ function Library() {
               </button>
               <button
                 onClick={() => startNew(false)}
-                className="rounded-xl border border-line p-5 text-left transition hover:border-line-strong"
+                className="rounded-2xl border border-line bg-subtle/40 p-5 text-left transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-lg"
               >
                 <LayoutGrid className="text-ink-2" size={22} />
                 <div className="mt-3 font-medium">Blank canvas</div>

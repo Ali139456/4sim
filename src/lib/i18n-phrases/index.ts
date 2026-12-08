@@ -14,6 +14,9 @@ import { shared } from "./shared";
 import { staffClasses } from "./staffClasses";
 import { staffQuality } from "./staffQuality";
 import { staffResults } from "./staffResults";
+import { restyleA } from "./restyleA";
+import { restyleB } from "./restyleB";
+import { restyleC } from "./restyleC";
 import type { PhraseGroup } from "./types";
 
 export const PHRASE_GROUPS: PhraseGroup[] = [
@@ -33,4 +36,7 @@ export const PHRASE_GROUPS: PhraseGroup[] = [
   round6Scoring,
   factory,
   factoryEditor,
+  restyleA,
+  restyleB,
+  restyleC,
 ];
