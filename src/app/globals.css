@@ -427,3 +427,16 @@ select:not([multiple]):not([size]):focus-visible {
     animation: none;
   }
 }
+
+/* Delete and sign-out actions are red everywhere: the icon, and the word next to it when the
+   button has one. Buttons that are already filled red keep white text. */
+svg:is(.lucide-trash-2, .lucide-log-out) {
+  color: var(--danger);
+}
+:is(button, a, [role="button"], [role="menuitem"]):has(> svg:is(.lucide-trash-2, .lucide-log-out)) {
+  color: var(--danger);
+}
+.bg-danger svg:is(.lucide-trash-2, .lucide-log-out),
+:is(button, a, [role="button"]).bg-danger:has(> svg:is(.lucide-trash-2, .lucide-log-out)) {
+  color: #fff;
+}
