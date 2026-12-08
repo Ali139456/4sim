@@ -86,6 +86,8 @@ function eventText(e: RunEvent): string {
       return `score ${e.result.score}: ${e.result.hits.length}/${e.result.hazards} found, ${e.result.falseAlarms.length} false alarms`;
     case "factory_step_done":
       return `${e.step}: ${e.zones.length} zones, ${e.inspected.length} inspected, ${e.seconds} s`;
+    case "factory_set":
+      return e.sets.map((x) => `${x.assetId} ${JSON.stringify(x.state)}`).join("; ");
     default:
       return e.text;
   }
@@ -120,6 +122,14 @@ function eventFields(e: RunEvent) {
     safety_check: e.kind === "agent" ? (e.trace?.safety ?? "") : "",
     text: eventText(e),
     safety_critical: e.kind === "decision" ? (e.safetyCritical ? 1 : 0) : "",
+    zone_id:
+      e.kind === "factory_enter" || e.kind === "factory_inspect" || e.kind === "factory_mark"
+        ? e.zoneId
+        : e.kind === "factory_move"
+          ? e.to
+          : "",
+    asset_id: e.kind === "factory_inspect" ? e.assetId : e.kind === "factory_set" ? e.sets.map((x) => x.assetId).join(" ") : "",
+    hazard_ids: e.kind === "factory_hunt_done" ? e.result.hits.map((h) => h.hotspotId).join(" ") : "",
     ...Object.fromEntries(
       KPI_KEYS.map((k) => [
         `effect_${k}`,
@@ -402,6 +412,18 @@ export function codebook() {
         `Mean of ${MOTIVATION_ITEMS.length} motivation and self-efficacy items.`,
       ),
       v("survey_skipped", "0/1", "1 if the learner skipped the questionnaire."),
+      v("factory_id", "string", "Virtual factory the run used (empty if none)."),
+      v("factory_version", "integer", "Published factory version the scenario pinned, so the plant can be reproduced."),
+      v("factory_time_s", "integer", "Seconds spent in factory steps (walks and hunts)."),
+      v("n_zone_moves", "integer", "Moves between factory zones."),
+      v("n_inspections", "integer", "Things looked at closely in the factory."),
+      v("n_hunts", "integer", "Hazard hunts finished (latest result per hunt counted)."),
+      v("hunt_score", "number 0-100", "Mean rule-based hazard-hunt score."),
+      v("hunt_recall", "number 0-1", "Mean share of the hunt's hazards that were found."),
+      v("hunt_precision", "number 0-1", "Mean share of marks that were on a hazard."),
+      v("hunt_hazards_found", "integer", "Hazards found over all hunts."),
+      v("hunt_false_alarms", "integer", "Marks on no hazard over all hunts."),
+      v("hunt_critical_missed", "string", 'Ids of critical hazards missed, separated by spaces.'),
     ],
     events: [
       v("seq", "integer", "Order of the event in the run, from 1."),
@@ -416,8 +438,11 @@ export function codebook() {
         "kind",
         "enum",
         'Event type. "answer" is a written answer submitted at a question; "chat" a free message to a character.',
-        "narration | agent | chat | answer | decision | system | doc_open | reveal | test_order | hint | event | intent | advice | adapt",
+        "narration | agent | chat | answer | decision | system | doc_open | reveal | test_order | hint | event | intent | advice | adapt | factory_enter | factory_move | factory_inspect | factory_mark | factory_unmark | factory_hunt_done | factory_step_done | factory_set",
       ),
+      v("zone_id", "string", "Factory events: the zone entered, moved to, inspected in or marked in."),
+      v("asset_id", "string", "Factory events: the asset looked at, or the assets a decision or event changed."),
+      v("hazard_ids", "string", "Hazard hunt done: ids of the hazards found, separated by spaces."),
       v("block", "string", "Scenario step the event belongs to."),
       v(
         "agent",
@@ -601,7 +626,32 @@ function runRecord(r: Run, scenarios: Scenario[], o: ExportOpts) {
     reflection: (r.reflection ?? [])
       .map((x) => `${x.prompt}: ${x.text}`)
       .join(" || "),
+    ...factoryColumns(r),
     ...surveyColumns(r),
+  };
+}
+
+/** Factory columns of a run (virtual factory §8): pinned factory, time and moves, and the hunts. */
+export function factoryColumns(r: Run) {
+  const hunts = new Map<string, Extract<Run["events"][number], { kind: "factory_hunt_done" }>["result"]>();
+  for (const e of r.events) if (e.kind === "factory_hunt_done") hunts.set(e.blockId, e.result);
+  const hs = [...hunts.values()];
+  const mean = (f: (h: (typeof hs)[number]) => number) =>
+    hs.length ? Math.round((hs.reduce((a, h) => a + f(h), 0) / hs.length) * 100) / 100 : "";
+  const steps = r.events.filter((e) => e.kind === "factory_step_done");
+  return {
+    factory_id: r.factoryId ?? "",
+    factory_version: r.factoryVersion ?? "",
+    factory_time_s: steps.length ? steps.reduce((a, e) => a + (e.kind === "factory_step_done" ? e.seconds : 0), 0) : "",
+    n_zone_moves: r.events.filter((e) => e.kind === "factory_move").length,
+    n_inspections: r.events.filter((e) => e.kind === "factory_inspect").length,
+    n_hunts: hs.length,
+    hunt_score: mean((h) => h.score),
+    hunt_recall: mean((h) => h.recall),
+    hunt_precision: mean((h) => h.precision),
+    hunt_hazards_found: hs.length ? hs.reduce((a, h) => a + h.hits.length, 0) : "",
+    hunt_false_alarms: hs.length ? hs.reduce((a, h) => a + h.falseAlarms.length, 0) : "",
+    hunt_critical_missed: hs.flatMap((h) => h.criticalMissed).join(" "),
   };
 }
 
@@ -657,6 +707,8 @@ const VERB = {
   launched: "http://adlnet.gov/expapi/verbs/launched",
   responded: "http://adlnet.gov/expapi/verbs/responded",
   interacted: "http://adlnet.gov/expapi/verbs/interacted",
+  experienced: "http://adlnet.gov/expapi/verbs/experienced",
+  answered: "http://adlnet.gov/expapi/verbs/answered",
   completed: "http://adlnet.gov/expapi/verbs/completed",
   passed: "http://adlnet.gov/expapi/verbs/passed",
   failed: "http://adlnet.gov/expapi/verbs/failed",
@@ -704,8 +756,18 @@ export function xapiStatements(
     const context = {
       registration,
       platform: "4SiM",
-      extensions: { [`${origin}/xapi/run-id`]: runKey(r, o) },
+      extensions: {
+        [`${origin}/xapi/run-id`]: runKey(r, o),
+        ...(r.factoryId
+          ? { [`${origin}/xapi/factory-id`]: r.factoryId, [`${origin}/xapi/factory-version`]: r.factoryVersion ?? null }
+          : {}),
+      },
     };
+    const factoryObj = (kind: string, id: string, name: string) => ({
+      objectType: "Activity",
+      id: `${activity.id}/factory/${kind}/${id}`,
+      definition: { name: { en: name }, type: "http://adlnet.gov/expapi/activities/interaction" },
+    });
     const stmt = (
       n: number,
       verb: keyof typeof VERB,
@@ -765,6 +827,31 @@ export function xapiStatements(
           },
           { result: { response: e.text } },
         );
+      } else if (e.kind === "factory_enter" || e.kind === "factory_move") {
+        const zoneId = e.kind === "factory_enter" ? e.zoneId : e.to;
+        stmt(i + 1, "experienced", e.at, factoryObj("zone", zoneId, `Factory zone ${zoneId}`), {
+          result: { extensions: { [`${origin}/xapi/zone-id`]: zoneId } },
+        });
+      } else if (e.kind === "factory_inspect") {
+        stmt(i + 1, "interacted", e.at, factoryObj("asset", e.assetId, `Factory asset ${e.assetId}`), {
+          result: { extensions: { [`${origin}/xapi/asset-id`]: e.assetId, [`${origin}/xapi/zone-id`]: e.zoneId } },
+        });
+      } else if (e.kind === "factory_hunt_done") {
+        const h = e.result;
+        stmt(i + 1, "answered", e.at, factoryObj("hunt", e.blockId, `Hazard hunt ${e.blockId}`), {
+          result: {
+            score: { scaled: h.score / 100, raw: h.score, min: 0, max: 100 },
+            success: h.passed,
+            extensions: {
+              [`${origin}/xapi/hazard-hits`]: h.hits.map((x) => ({ hazardId: x.hotspotId, markId: x.markId, typeOk: x.typeOk })),
+              [`${origin}/xapi/hazard-missed`]: h.misses,
+              [`${origin}/xapi/false-alarms`]: h.falseAlarms.length,
+              [`${origin}/xapi/recall`]: h.recall,
+              [`${origin}/xapi/precision`]: h.precision,
+              [`${origin}/xapi/critical-missed`]: h.criticalMissed,
+            },
+          },
+        });
       }
     });
     if (r.finishedAt) {

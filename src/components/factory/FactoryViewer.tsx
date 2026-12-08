@@ -5,7 +5,7 @@
 // time (§3.2). Clicking a machine opens the inspect panel (§3.3); clicking a person asks them (§3.4).
 
 import { useRef, useState, type ReactNode } from "react";
-import { MapPin } from "lucide-react";
+import { MapPin, Siren } from "lucide-react";
 import { cn, Segmented } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme";
@@ -14,7 +14,7 @@ import { walkSeconds } from "@/lib/factory/plant";
 import { assetDocs, learnerAccess, peopleHere, type DocAccess } from "@/lib/factory/inspect";
 import type { Factory, PersonSlot, Zone } from "@/lib/factory/types";
 import type { KnowledgeDoc } from "@/lib/types";
-import { PlantView, type CastMember, type PlanMark, type PlantTarget } from "./PlantView";
+import { PlantView, type CastMember, type PlanAlert, type PlanMark, type PlantTarget } from "./PlantView";
 import { ListView } from "./ListView";
 import { InspectPanel } from "./InspectPanel";
 
@@ -44,8 +44,11 @@ export function FactoryViewer({
   allowedZones,
   hunt,
   side,
+  alerts = [],
   className,
 }: {
+  /** Story events happening on the plant (§3.5). */
+  alerts?: PlanAlert[];
   /** Zones the learner may enter in this step (empty or missing = all). */
   allowedZones?: string[];
   hunt?: HuntControls;
@@ -158,6 +161,15 @@ export function FactoryViewer({
           {zone.description}
         </p>
       )}
+      {alerts.length > 0 && (
+        <ul role="status" data-factory-alerts className="flex flex-wrap gap-2">
+          {alerts.map((al) => (
+            <li key={al.id} className="flex items-center gap-1.5 rounded-lg border border-danger/40 bg-danger-soft px-2.5 py-1 text-[14px] font-medium text-danger">
+              <Siren size={15} aria-hidden /> {al.label}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="relative flex min-h-0 flex-1 gap-3">
         <div className="min-w-0 flex-1">
           {mode === "plan" ? (
@@ -172,6 +184,7 @@ export function FactoryViewer({
               marks={hunt?.marks}
               onPlace={hunt && tool === "mark" ? hunt.onPlace : undefined}
               onPickMark={hunt?.onPickMark}
+              alerts={alerts}
             />
           ) : (
             <ListView

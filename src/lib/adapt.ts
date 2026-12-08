@@ -139,6 +139,7 @@ export const ADAPT_LABEL: Record<AdaptRule["when"], string> = {
   hints_used: "Hints used reach",
   good_streak: "Good decisions in a row reach",
   slow: "Minutes at one step exceed",
+  hunt_recall_below: "Hazards found in a hunt (%) below",
 };
 
 const ORDER: HintMode[] = ["none", "partial", "full"];
@@ -179,6 +180,10 @@ export function ruleMet(
         n++;
       }
       return n >= v;
+    }
+    case "hunt_recall_below": {
+      const last = [...run.events].reverse().find((e) => e.kind === "factory_hunt_done");
+      return !!last && last.kind === "factory_hunt_done" && last.result.recall * 100 < v;
     }
     case "slow": {
       const last = [...run.events]

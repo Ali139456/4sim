@@ -43,6 +43,15 @@ export interface PlanMark {
   label: string;
 }
 
+/** A story event happening on the plant (virtual factory §3.5): the zone or asset gets an alarm. */
+export interface PlanAlert {
+  id: string;
+  zoneId?: string;
+  assetId?: string;
+  /** Screen-reader name, e.g. "Alarm: Ammonia leak". */
+  label: string;
+}
+
 const PAN_STEP = 60;
 const ZOOM_STEP = 1.25;
 const DRAG_PX = 5;
@@ -79,12 +88,14 @@ export function PlantView({
   onMove,
   onInspect,
   marks = [],
+  alerts = [],
   onPlace,
   onPickMark,
   hereLabel,
   className,
 }: {
   marks?: PlanMark[];
+  alerts?: PlanAlert[];
   /** Mark mode: a click in the current zone places a marker there (tiles) instead of looking closer. */
   onPlace?: (x: number, y: number) => void;
   onPickMark?: (id: string) => void;
@@ -262,6 +273,9 @@ export function PlantView({
           .fi:hover .fi-ring, .fi:focus-visible .fi-ring { opacity: 1; }
           .fz { cursor: pointer; }
           [data-marking] .fi { cursor: crosshair; }
+          .fa-pulse { animation: fa-pulse 1.4s ease-in-out infinite; }
+          @keyframes fa-pulse { 50% { stroke-opacity: 0.2; } }
+          @media (prefers-reduced-motion: reduce) { .fa-pulse { animation: none; } }
         `}</style>
         <g transform={`translate(${v.tx.toFixed(1)} ${v.ty.toFixed(1)}) scale(${v.scale.toFixed(4)})`}>
           {/* Back walls along the north-west and north-east edges. */}
@@ -286,6 +300,17 @@ export function PlantView({
                 {!here && <polygon points={pts(zonePolygon(z))} fill="#0F172A" opacity={0.12} />}
               </g>
             );
+          })}
+          {/* Alarms from story events: a pulsing outline (static with reduced motion). */}
+          {alerts.map((al) => {
+            const a = al.assetId ? factory.assets.find((x) => x.id === al.assetId) : undefined;
+            const z = factory.zones.find((x) => x.id === (al.zoneId ?? a?.zoneId));
+            if (a) {
+              const fp = assetFootprint(a);
+              const ring = [iso(a.x - 0.3, a.y - 0.3), iso(a.x + fp.w + 0.3, a.y - 0.3), iso(a.x + fp.w + 0.3, a.y + fp.h + 0.3), iso(a.x - 0.3, a.y + fp.h + 0.3)] as [number, number][];
+              return <polygon key={`o-${al.id}`} className="fa-pulse" points={pts(ring)} fill={pal.danger} fillOpacity={0.12} stroke={pal.danger} strokeWidth={4} data-alert-outline={al.id} />;
+            }
+            return z ? <polygon key={`o-${al.id}`} className="fa-pulse" points={pts(zonePolygon(z))} fill={pal.danger} fillOpacity={0.08} stroke={pal.danger} strokeWidth={5} data-alert-outline={al.id} /> : null;
           })}
           {/* Assets and people, back to front. */}
           {scene.map((it) => {
@@ -402,6 +427,24 @@ export function PlantView({
               );
             })()}
         </g>
+        {alerts.length > 0 && (
+          <g data-alerts>
+            {alerts.map((al) => {
+              const a = al.assetId ? factory.assets.find((x) => x.id === al.assetId) : undefined;
+              const z = factory.zones.find((x) => x.id === (al.zoneId ?? a?.zoneId));
+              if (!a && !z) return null;
+              const at = a ? screen(iso(a.x + assetFootprint(a).w / 2, a.y + assetFootprint(a).h / 2, 3)) : screen(iso(z!.rect.x + z!.rect.w / 2, z!.rect.y + z!.rect.h / 2, 2.5));
+              return (
+                <g key={al.id} transform={`translate(${at[0].toFixed(1)} ${at[1].toFixed(1)})`} data-alert={al.id} role="img" aria-label={al.label}>
+                  <title>{al.label}</title>
+                  <path d="M-11 6 L-8 -8 Q0 -16 8 -8 L11 6 Z" fill={pal.danger} stroke="#fff" strokeWidth={2} />
+                  <rect x={-14} y={5} width={28} height={6} rx={2} fill="#1F2937" />
+                  <text y={2} textAnchor="middle" fontSize={13} fontWeight={800} fill="#fff">!</text>
+                </g>
+              );
+            })}
+          </g>
+        )}
         {marks.length > 0 && (
           <g data-marks>
             {marks.map((m) => {

@@ -3,6 +3,9 @@
 // assessor's suggestion until the trainer marks them.
 
 import { runFactoryFields } from "./factory/versions";
+import { latestHunt } from "./factory/hunt";
+import { assetStates } from "./factory/runtime";
+import type { Factory } from "./factory/types";
 import { nanoid } from "nanoid";
 import type {
   Block,
@@ -160,6 +163,8 @@ export function evaluateCondition(
   b: Block,
   run: Pick<Run, "kpis" | "vars" | "moods" | "events">,
   s?: Scenario,
+  /** The run's factory, for "asset" conditions (virtual factory §5.6). */
+  factory?: Factory,
 ): "yes" | "no" {
   const v = b.data.value ?? 50;
   const d = b.data;
@@ -185,10 +190,35 @@ export function evaluateCondition(
         (e) => e.kind === "decision" && e.optionId === d.optionRef,
       );
       break;
+    case "hunt": {
+      const r = latestHunt(run.events, d.huntBlock);
+      pass = !!r && compare(huntNumber(r, d.huntMetric), d.op, b.data.value ?? 0);
+      break;
+    }
+    case "asset":
+      pass = !!factory && assetStateMatches(factory, s, run, d);
+      break;
     default:
       pass = compare(run.kpis[d.kpi ?? "production"], d.op, v);
   }
   return pass ? "yes" : "no";
+}
+
+/** The number a "hunt" condition compares: hazards found, critical hazards missed, or recall in %. */
+export function huntNumber(r: { hits: unknown[]; criticalMissed: unknown[]; recall: number }, m: Block["data"]["huntMetric"]): number {
+  return m === "criticalMissed" ? r.criticalMissed.length : m === "recall" ? Math.round(r.recall * 100) : r.hits.length;
+}
+
+/** "asset" condition: the asset's state now (start state + factory.set so far). Numbers compare as numbers. */
+function assetStateMatches(f: Factory, s: Scenario | undefined, run: Pick<Run, "events">, d: Block["data"]): boolean {
+  const cur = assetStates(f, s, run)[d.assetId ?? ""]?.[d.stateKey ?? ""];
+  const want = d.stateValue ?? "";
+  if (d.op === "<" || d.op === ">=") {
+    const a = Number(cur);
+    const w = Number(want);
+    return Number.isFinite(a) && Number.isFinite(w) && compare(a, d.op, w);
+  }
+  return String(cur) === want;
 }
 
 /** Plain-language summary of a condition, for the canvas and debrief. */
@@ -210,6 +240,12 @@ export function describeCondition(
         .find((o) => o.id === d.optionRef);
       return `Chose "${opt ? (opt.label.length > 34 ? `${opt.label.slice(0, 34)}…` : opt.label) : "?"}"`;
     }
+    case "hunt": {
+      const what = d.huntMetric === "criticalMissed" ? "Critical hazards missed" : d.huntMetric === "recall" ? "Hazards found (%)" : "Hazards found";
+      return `${what} ${op} ${d.value ?? 0}`;
+    }
+    case "asset":
+      return `${d.assetId ?? "?"}.${d.stateKey ?? "?"} ${d.op === "==" || !d.op ? "=" : op} ${d.stateValue ?? ""}`;
     default:
       return `${d.kpi ?? "production"} ${op} ${d.value ?? 50}`;
   }
@@ -570,6 +606,24 @@ export function validateScenario(s: Scenario): Issue[] {
           text: `"${d.title}" checks a choice that no longer exists.`,
           blockId: n.id,
         });
+      if ((d.subject === "hunt" || d.subject === "asset") && !s.factory?.enabled)
+        issues.push({
+          level: "error",
+          text: `"${d.title}" checks the factory, but this scenario has no factory turned on.`,
+          blockId: n.id,
+        });
+      if (d.subject === "hunt" && d.huntBlock && !s.nodes.some((x) => x.id === d.huntBlock && x.type === "factory" && x.data.step === "hunt"))
+        issues.push({
+          level: "error",
+          text: `"${d.title}" checks a hazard hunt that no longer exists.`,
+          blockId: n.id,
+        });
+      if (d.subject === "asset" && (!d.assetId || !d.stateKey))
+        issues.push({
+          level: "error",
+          text: `"${d.title}" checks a machine, but no machine or state is chosen.`,
+          blockId: n.id,
+        });
     }
     for (const o of n.data.options ?? [])
       for (const c of o.sets ?? [])
@@ -898,7 +952,32 @@ export function indicatorMet(ind: Indicator, run: Run): boolean {
       return !run.events.some((e) => e.kind === "decision" && e.safetyCritical);
     case "hints_max":
       return run.events.filter((e) => e.kind === "hint").length <= r.value;
+    case "visited_zone": {
+      const limit = reachedAt(run, r.beforeBlock);
+      return run.events.some(
+        (e, i) =>
+          i < limit &&
+          ((e.kind === "factory_enter" && e.zoneId === r.zoneId) || (e.kind === "factory_move" && e.to === r.zoneId)),
+      );
+    }
+    case "inspected_asset": {
+      const limit = reachedAt(run, r.beforeBlock);
+      return run.events.some((e, i) => i < limit && e.kind === "factory_inspect" && e.assetId === r.assetId);
+    }
+    case "found_hazard":
+      return run.events.some((e) => e.kind === "factory_hunt_done" && e.result.hits.some((h) => h.hotspotId === r.hotspotId));
+    case "no_critical_missed": {
+      const hunts = latestHunts(run);
+      return hunts.length > 0 && hunts.every((h) => h.criticalMissed.length === 0);
+    }
   }
+}
+
+/** The latest result of each hunt block in a run. */
+function latestHunts(run: Pick<Run, "events">) {
+  const by = new Map<string, Extract<Run["events"][number], { kind: "factory_hunt_done" }>["result"]>();
+  for (const e of run.events) if (e.kind === "factory_hunt_done") by.set(e.blockId, e.result);
+  return [...by.values()];
 }
 
 export function evaluateIndicators(
@@ -916,6 +995,8 @@ export function describeIndicator(
   s: Scenario,
   agentName: (id?: string) => string = (id) => id ?? "?",
   docTitle: (id: string) => string = (id) => id,
+  /** Names of factory zones, assets and hazards. */
+  place: (id: string) => string = (id) => id,
 ): string {
   const r = ind.rule;
   const opt = (id: string) =>
@@ -940,5 +1021,13 @@ export function describeIndicator(
       return "No safety-critical choice";
     case "hints_max":
       return `Used at most ${r.value} hint${r.value === 1 ? "" : "s"}`;
+    case "visited_zone":
+      return `Visited ${place(r.zoneId)}${before(r.beforeBlock)}`;
+    case "inspected_asset":
+      return `Looked at ${place(r.assetId)}${before(r.beforeBlock)}`;
+    case "found_hazard":
+      return `Found the hazard ${place(r.hotspotId)}`;
+    case "no_critical_missed":
+      return "Missed no critical hazard";
   }
 }

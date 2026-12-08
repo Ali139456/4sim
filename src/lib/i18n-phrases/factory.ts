@@ -3,6 +3,7 @@ import type { PhraseGroup } from "./types";
 
 export const factory: PhraseGroup = {
   fi: {
+    "Alarm: {what}": "Hälytys: {what}",
     "Shown": "Näytetään",
     "Back to the factory": "Takaisin tehtaaseen",
     "Cancel move": "Peru siirto",
@@ -136,6 +137,7 @@ export const factory: PhraseGroup = {
     "The factory in this file is damaged: {error}.": "Tiedoston tehdas on vioittunut: {error}.",
   },
   el: {
+    "Alarm: {what}": "Συναγερμός: {what}",
     "Shown": "Εμφανίζεται",
     "Back to the factory": "Πίσω στο εργοστάσιο",
     "Cancel move": "Ακύρωση μετακίνησης",
@@ -269,6 +271,7 @@ export const factory: PhraseGroup = {
     "The factory in this file is damaged: {error}.": "Το εργοστάσιο σε αυτό το αρχείο είναι κατεστραμμένο: {error}.",
   },
   it: {
+    "Alarm: {what}": "Allarme: {what}",
     "Shown": "Mostrata",
     "Back to the factory": "Torna alla fabbrica",
     "Cancel move": "Annulla lo spostamento",
@@ -402,6 +405,7 @@ export const factory: PhraseGroup = {
     "The factory in this file is damaged: {error}.": "La fabbrica in questo file è danneggiata: {error}.",
   },
   sr: {
+    "Alarm: {what}": "Alarm: {what}",
     "Shown": "Prikazano",
     "Back to the factory": "Nazad u fabriku",
     "Cancel move": "Otkaži pomeranje",
@@ -535,6 +539,7 @@ export const factory: PhraseGroup = {
     "The factory in this file is damaged: {error}.": "Fabrika u ovoj datoteci je oštećena: {error}.",
   },
   pt: {
+    "Alarm: {what}": "Alarme: {what}",
     "Shown": "Mostrada",
     "Back to the factory": "Voltar à fábrica",
     "Cancel move": "Cancelar a deslocação",

@@ -154,6 +154,15 @@ export function huntResultOf(events: RunEvent[], blockId: string): HuntResult | 
   return undefined;
 }
 
+/** The latest hunt result in a run: of one hunt block, or of any hunt when no block is given. */
+export function latestHunt(events: RunEvent[], blockId?: string): HuntResult | undefined {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i];
+    if (e.kind === "factory_hunt_done" && (!blockId || e.blockId === blockId)) return e.result;
+  }
+  return undefined;
+}
+
 /** Whether "I'm done here" is unlocked on a walk (§5.1 continue rule), and what is still needed. */
 export function walkReady(
   d: BlockData,

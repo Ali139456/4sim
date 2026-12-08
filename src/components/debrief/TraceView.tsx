@@ -6,6 +6,8 @@ import { describeIndicator, evaluateIndicators } from "@/lib/engine";
 import { hintCount } from "@/lib/hints";
 import { Badge, Card, cn } from "@/components/ui";
 import { useT } from "@/lib/i18n";
+import { useStore } from "@/lib/store";
+import { runFactory } from "@/lib/factory/versions";
 
 /** "Why did X say this?" (PRD Q01): what went into one AI reply. Staff only. */
 export function TraceView({ name, trace }: { name: string; trace: AiTrace }) {
@@ -130,7 +132,17 @@ export function BehaviourCard({
   docTitle: (id: string) => string;
 }) {
   const t = useT();
+  const factoryVersions = useStore((s) => s.factoryVersions);
   const results = evaluateIndicators(scenario, run);
+  // Names of factory zones, assets and hazards for the factory indicators.
+  const plant = runFactory(run, scenario, factoryVersions);
+  const place = (id: string) =>
+    plant?.zones.find((z) => z.id === id)?.name ??
+    plant?.assets.find((a) => a.id === id)?.label ??
+    (() => {
+      const h = plant?.hotspots.find((x) => x.id === id);
+      return h ? (plant?.assets.find((a) => a.id === h.assetId)?.label ?? h.id) : id;
+    })();
   const hints = hintCount(run);
   const events = run.events.filter((e) => e.kind === "event");
   const intents = run.events.filter((e) => e.kind === "intent");
@@ -156,7 +168,7 @@ export function BehaviourCard({
               )}
               <span>
                 {indicator.label ||
-                  describeIndicator(indicator, scenario, agentName, docTitle)}
+                  describeIndicator(indicator, scenario, agentName, docTitle, place)}
                 {indicator.label && (
                   <span className="block text-[12px] text-muted">
                     {describeIndicator(
@@ -164,6 +176,7 @@ export function BehaviourCard({
                       scenario,
                       agentName,
                       docTitle,
+                      place,
                     )}
                   </span>
                 )}

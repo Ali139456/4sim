@@ -157,6 +157,7 @@ import {
 import { nanoid } from "nanoid";
 import { playDocAccess } from "@/lib/factory/inspect";
 import { FactoryViewer } from "@/components/factory/FactoryViewer";
+import type { PlanAlert } from "@/components/factory/PlantView";
 import {
   FactoryStepBar,
   FactorySummaryCard,
@@ -576,6 +577,8 @@ function Room({ scenario }: { scenario: Scenario }) {
           },
           applied,
         );
+        if (ev.factorySet?.length)
+          push({ kind: "factory_set", source: "event", ref: ev.id, sets: ev.factorySet, at: now() });
         if (ev.effects && Object.values(ev.effects).some(Boolean))
           setDelta(kpiChange(cur.kpis, applied.kpis));
         const line = eventLine(ev);
@@ -805,7 +808,12 @@ function Room({ scenario }: { scenario: Scenario }) {
         cur = nextId(
           scenario,
           b.id,
-          evaluateCondition(b, runRef.current!, scenario),
+          evaluateCondition(
+            b,
+            runRef.current!,
+            scenario,
+            runFactory(runRef.current!, scenario, useStore.getState().factoryVersions),
+          ),
         );
         continue;
       }
@@ -1060,6 +1068,8 @@ function Room({ scenario }: { scenario: Scenario }) {
       },
       applied,
     );
+    if (o.factorySet?.length)
+      push({ kind: "factory_set", source: "option", ref: o.id, sets: o.factorySet, at: now() });
     // The option's feedback, shown now or only in the debrief, by level (round 5, task 18).
     const fb = playFeedback(scenario, r, o);
     if (fb)
@@ -1789,6 +1799,18 @@ function Room({ scenario }: { scenario: Scenario }) {
       : undefined;
   const plantNow = plant ? runFactoryView(plant, scenario, run) : undefined;
   const zoneHere = plant ? currentZone(plant, run) : "";
+  // Story events that happen on the plant raise an alarm there (virtual factory §3.5).
+  const plantAlerts: PlanAlert[] = plant
+    ? [...new Set(run.events.flatMap((e) => (e.kind === "event" ? [e.eventId] : [])))].flatMap((id) => {
+        const ev = scenario.events?.find((x) => x.id === id);
+        const tg = ev?.factoryTarget;
+        if (!ev || !tg || (!tg.zoneId && !tg.assetId)) return [];
+        const where = tg.assetId
+          ? plant.assets.find((a) => a.id === tg.assetId)?.label
+          : plant.zones.find((z) => z.id === tg.zoneId)?.name;
+        return [{ id: ev.id, zoneId: tg.zoneId, assetId: tg.assetId, label: t("Alarm: {what}", { what: where ? `${ev.title} (${where})` : ev.title }) }];
+      })
+    : [];
   const factoryStep =
     plant && current?.type === "factory" ? current : undefined;
   const stepNow = factoryStep && plant ? stepSummary(plant, run.events, factoryStep.id) : null;
@@ -2131,6 +2153,7 @@ function Room({ scenario }: { scenario: Scenario }) {
                 docAccess={playDocAccess(scenario, run)}
                 onOpenDoc={openDocument}
                 allowedZones={factoryStep?.data.zones}
+                alerts={plantAlerts}
                 hunt={
                   isHunt
                     ? {
@@ -2955,7 +2978,8 @@ function EventView({
     e.kind === "factory_move" ||
     e.kind === "factory_inspect" ||
     e.kind === "factory_mark" ||
-    e.kind === "factory_unmark"
+    e.kind === "factory_unmark" ||
+    e.kind === "factory_set"
   )
     return null;
   if (e.kind === "factory_step_done") return <FactorySummaryCard e={e} t={t} />;

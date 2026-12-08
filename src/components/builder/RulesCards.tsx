@@ -12,6 +12,7 @@ import {
 import { useT } from "@/lib/i18n";
 import { scenarioDocIds } from "@/lib/docs";
 import { shuffleOn } from "@/lib/optionOrder";
+import { FactorySetEditor, FactoryTargetFields, useScenarioFactory } from "./FactoryFields";
 import {
   KPI_KEYS,
   type EventTrigger,
@@ -221,6 +222,7 @@ const TRIGGERS: { value: EventTrigger["kind"]; label: string }[] = [
 export function EventsCard({ scenario }: { scenario: Scenario }) {
   const agents = useStore((s) => s.agents);
   const updateScenario = useStore((s) => s.updateScenario);
+  const factory = useScenarioFactory(scenario);
   const events = scenario.events ?? [];
   const set = (next: StoryEvent[]) =>
     updateScenario(scenario.id, { events: next.length ? next : undefined });
@@ -496,6 +498,16 @@ export function EventsCard({ scenario }: { scenario: Scenario }) {
                       ))}
                     </Select>
                   </Field>
+                  {factory && (
+                    <>
+                      <Field label="Where on the plant (optional)" hint="The zone pulses and an alarm shows there.">
+                        <FactoryTargetFields factory={factory} value={ev.factoryTarget} onChange={(v) => patch(ev.id, { factoryTarget: v })} />
+                      </Field>
+                      <Field label="Changes in the factory (optional)">
+                        <FactorySetEditor factory={factory} value={ev.factorySet} onChange={(v) => patch(ev.id, { factorySet: v })} />
+                      </Field>
+                    </>
+                  )}
                 </div>
               </div>
               <div className="mt-3">
@@ -695,6 +707,13 @@ const RULES: { value: IndicatorRule["kind"]; label: string }[] = [
   { value: "no_safety_breach", label: "No safety-critical choice" },
   { value: "hints_max", label: "Used few hints" },
 ];
+/** Factory indicators (virtual factory §5.6), offered when the scenario has a factory. */
+const FACTORY_RULES: { value: IndicatorRule["kind"]; label: string }[] = [
+  { value: "visited_zone", label: "Visited a factory zone" },
+  { value: "inspected_asset", label: "Looked at a machine" },
+  { value: "found_hazard", label: "Found a hazard" },
+  { value: "no_critical_missed", label: "Missed no critical hazard" },
+];
 
 function defaultRule(kind: IndicatorRule["kind"]): IndicatorRule {
   switch (kind) {
@@ -709,6 +728,14 @@ function defaultRule(kind: IndicatorRule["kind"]): IndicatorRule {
       return { kind, kpi: "safety", op: ">=", value: 70 };
     case "hints_max":
       return { kind, value: 1 };
+    case "visited_zone":
+      return { kind, zoneId: "" };
+    case "inspected_asset":
+      return { kind, assetId: "" };
+    case "found_hazard":
+      return { kind, hotspotId: "" };
+    case "no_critical_missed":
+      return { kind };
     default:
       return { kind: "no_safety_breach" };
   }
@@ -720,6 +747,7 @@ export function IndicatorsCard({ scenario }: { scenario: Scenario }) {
   const knowledge = useStore((s) => s.knowledge);
   const competencies = useStore((s) => s.competencies);
   const updateScenario = useStore((s) => s.updateScenario);
+  const factory = useScenarioFactory(scenario);
   const list = scenario.indicators ?? [];
   const set = (next: Indicator[]) =>
     updateScenario(scenario.id, { indicators: next.length ? next : undefined });
@@ -797,7 +825,7 @@ export function IndicatorsCard({ scenario }: { scenario: Scenario }) {
                 }
                 aria-label="Rule"
               >
-                {RULES.map((x) => (
+                {[...RULES, ...(factory || FACTORY_RULES.some((f) => f.value === r.kind) ? FACTORY_RULES : [])].map((x) => (
                   <option key={x.value} value={x.value}>
                     {x.label}
                   </option>
@@ -834,7 +862,41 @@ export function IndicatorsCard({ scenario }: { scenario: Scenario }) {
                     ))}
                   </Select>
                 )}
-                {(r.kind === "asked" || r.kind === "opened") && (
+                {r.kind === "visited_zone" && (
+                  <Select className={cn(sel, "min-w-0 flex-1")} value={r.zoneId} onChange={(e) => setRule({ zoneId: e.target.value })} aria-label="Zone">
+                    <option value="">Which zone?</option>
+                    {(factory?.zones ?? []).map((z) => (
+                      <option key={z.id} value={z.id}>
+                        {z.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+                {r.kind === "inspected_asset" && (
+                  <Select className={cn(sel, "min-w-0 flex-1")} value={r.assetId} onChange={(e) => setRule({ assetId: e.target.value })} aria-label="Machine">
+                    <option value="">Which machine?</option>
+                    {[...(factory?.assets ?? [])]
+                      .sort((a, b) => a.label.localeCompare(b.label))
+                      .map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.label}
+                        </option>
+                      ))}
+                  </Select>
+                )}
+                {r.kind === "found_hazard" && (
+                  <Select className={cn(sel, "min-w-0 flex-1")} value={r.hotspotId} onChange={(e) => setRule({ hotspotId: e.target.value })} aria-label="Hazard">
+                    <option value="">Which hazard?</option>
+                    {(factory?.hotspots ?? [])
+                      .filter((h) => h.kind === "hazard")
+                      .map((h) => (
+                        <option key={h.id} value={h.id}>
+                          {factory?.assets.find((a) => a.id === h.assetId)?.label ?? h.id}: {h.explanation.slice(0, 50)}
+                        </option>
+                      ))}
+                  </Select>
+                )}
+                {(r.kind === "asked" || r.kind === "opened" || r.kind === "visited_zone" || r.kind === "inspected_asset") && (
                   <Select
                     className={cn(sel, "min-w-0 flex-1")}
                     value={r.beforeBlock ?? ""}

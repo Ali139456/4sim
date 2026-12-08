@@ -144,7 +144,10 @@ export interface VarChange {
   op: "set" | "add";
   value: number;
 }
-export type ConditionSubject = "kpi" | "var" | "mood" | "chose";
+/** "hunt" and "asset" are factory conditions (virtual factory §5.6). */
+export type ConditionSubject = "kpi" | "var" | "mood" | "chose" | "hunt" | "asset";
+/** What a "hunt" condition checks: hazards found, critical hazards missed, or recall in %. */
+export type HuntMetric = "found" | "criticalMissed" | "recall";
 
 export interface BlockData {
   title?: string;
@@ -159,6 +162,13 @@ export interface BlockData {
   subject?: ConditionSubject;
   varKey?: string; // subject "var"
   optionRef?: string; // subject "chose": the decision option id
+  /** Subject "hunt": which number, and which hunt block (missing = the latest hunt). */
+  huntMetric?: HuntMetric;
+  huntBlock?: string;
+  /** Subject "asset": the asset, the state key and the value to compare with (op "==" or "<" / ">="). */
+  assetId?: string;
+  stateKey?: string;
+  stateValue?: string;
   op?: "<" | ">=" | "==";
   value?: number;
   image?: string; // scene blocks: background picture; decision blocks: picture to click (hotspots)
@@ -292,6 +302,8 @@ export interface StoryEvent {
   levels?: (1 | 2 | 3)[];
   /** Change factory assets when the event fires (virtual factory `factory.set`). */
   factorySet?: FactorySet[];
+  /** Where the event happens on the plant (virtual factory §3.5): the zone pulses and an alarm beacon shows. */
+  factoryTarget?: { zoneId?: string; assetId?: string };
 }
 
 /** Difficulty settings of one level (PRD S12, A42). */
@@ -309,7 +321,7 @@ export type HintMode = "full" | "partial" | "none";
 /** Rule-based adaptation the educator can edit (PRD AD02, AD03). */
 export interface AdaptRule {
   id: string;
-  when: "safety_breach" | "kpi_below" | "hints_used" | "good_streak" | "slow";
+  when: "safety_breach" | "kpi_below" | "hints_used" | "good_streak" | "slow" | "hunt_recall_below";
   kpi?: KpiKey;
   value?: number;
   then: "more_support" | "less_support" | "fire_event";
@@ -339,7 +351,11 @@ export type IndicatorRule =
   | { kind: "opened"; docId: string; beforeBlock?: string }
   | { kind: "kpi_end"; kpi: KpiKey; op: "<" | ">="; value: number }
   | { kind: "no_safety_breach" }
-  | { kind: "hints_max"; value: number };
+  | { kind: "hints_max"; value: number }
+  | { kind: "visited_zone"; zoneId: string; beforeBlock?: string }
+  | { kind: "inspected_asset"; assetId: string; beforeBlock?: string }
+  | { kind: "found_hazard"; hotspotId: string }
+  | { kind: "no_critical_missed" };
 export interface Indicator {
   id: string;
   label: string;
@@ -628,6 +644,8 @@ export type RunEvent =
   | { kind: "factory_unmark"; blockId: string; markId: string; at: string }
   /** Hazard hunt finished: the rule-based result (§5.2). */
   | { kind: "factory_hunt_done"; blockId: string; result: HuntResult; timedOut?: boolean; at: string }
+  /** A decision option or story event changed factory assets (virtual factory §8). */
+  | { kind: "factory_set"; source: "option" | "event"; ref: string; sets: FactorySet[]; at: string }
   /** A factory step ended; posted to the feed as a summary card (§3.1, §5.1). Names are kept as shown. */
   | {
       kind: "factory_step_done";

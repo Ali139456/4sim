@@ -30,6 +30,7 @@ import { Button, Field, IconButton, Input, Textarea, cn } from "../ui";
 import { MdTextarea } from "../MdTextarea";
 import { pinnedFactory } from "@/lib/factory/versions";
 import { BLOCK_META } from "./nodes";
+import { FactorySetEditor, useScenarioFactory } from "./FactoryFields";
 
 export function Inspector({
   scenario,
@@ -683,8 +684,11 @@ function ConditionFields({
   setData: (p: Partial<BlockData>) => void;
 }) {
   const agents = useStore((s) => s.agents);
+  const factory = useScenarioFactory(scenario);
   const d = block.data;
   const subject = d.subject ?? "kpi";
+  const hunts = scenario.nodes.filter((n) => n.type === "factory" && n.data.step === "hunt");
+  const asset = factory?.assets.find((a) => a.id === d.assetId);
   const vars = scenario.variables ?? [];
   const options = scenario.nodes
     .filter((n) => n.type === "decision" && n.id !== block.id)
@@ -725,8 +729,74 @@ function ConditionFields({
           <option value="var">A story variable</option>
           <option value="mood">A character&apos;s stress</option>
           <option value="chose">An earlier choice</option>
+          {(factory || subject === "hunt") && <option value="hunt">A hazard hunt result</option>}
+          {(factory || subject === "asset") && <option value="asset">A machine in the factory</option>}
         </select>
       </Field>
+      {subject === "hunt" && (
+        <>
+          <Field label="Hunt" hint="Missing hunt result = NO.">
+            <select value={d.huntBlock ?? ""} onChange={(e) => setData({ huntBlock: e.target.value || undefined })} className={SELECT}>
+              <option value="">The latest hunt</option>
+              {hunts.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.data.title ?? h.id}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <div className="grid grid-cols-[1fr_70px_80px] gap-2">
+            <Field label="Number">
+              <select
+                value={d.huntMetric ?? "found"}
+                onChange={(e) => setData({ huntMetric: e.target.value as BlockData["huntMetric"] })}
+                className={SELECT}
+              >
+                <option value="found">Hazards found</option>
+                <option value="criticalMissed">Critical hazards missed</option>
+                <option value="recall">Hazards found (%)</option>
+              </select>
+            </Field>
+            {opSelect}
+            {valueInput}
+          </div>
+        </>
+      )}
+      {subject === "asset" && factory && (
+        <div className="grid grid-cols-[1fr_1fr_70px_1fr] gap-2">
+          <Field label="Machine">
+            <select
+              value={d.assetId ?? ""}
+              onChange={(e) => {
+                const a = factory.assets.find((x) => x.id === e.target.value);
+                const k = Object.keys(a?.state ?? {})[0];
+                setData({ assetId: e.target.value, stateKey: k, stateValue: k ? String(a?.state[k]) : "" });
+              }}
+              className={SELECT}
+            >
+              <option value="">Choose…</option>
+              {[...factory.assets]
+                .sort((a, b) => a.label.localeCompare(b.label))
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <Field label="State">
+            <select value={d.stateKey ?? ""} onChange={(e) => setData({ stateKey: e.target.value })} className={SELECT}>
+              {Object.keys(asset?.state ?? {}).map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          </Field>
+          {opSelect}
+          <Field label="Value">
+            <Input value={d.stateValue ?? ""} onChange={(e) => setData({ stateValue: e.target.value })} />
+          </Field>
+        </div>
+      )}
       {subject === "kpi" && (
         <div className="grid grid-cols-[1fr_70px_80px] gap-2">
           <Field label="KPI">
@@ -826,8 +896,11 @@ function MoreEffects({
   const agents = useStore((s) => s.agents);
   const vars = scenario.variables ?? [];
   const sets = option.sets ?? [];
+  const factory = useScenarioFactory(scenario);
   const n =
-    sets.length + Object.values(option.moods ?? {}).filter(Boolean).length;
+    sets.length +
+    Object.values(option.moods ?? {}).filter(Boolean).length +
+    (option.factorySet ?? []).reduce((a, x) => a + Object.keys(x.state).length, 0);
   const [open, setOpen] = useState(n > 0);
   return (
     <div>
@@ -839,7 +912,8 @@ function MoreEffects({
           size={13}
           className={cn("transition-transform", !open && "-rotate-90")}
         />{" "}
-        Variables and stress{n ? ` (${n})` : ""}
+        {factory ? "Variables, stress and factory" : "Variables and stress"}
+        {n ? ` (${n})` : ""}
       </button>
       {open && (
         <div className="mt-2 space-y-2">
@@ -953,6 +1027,12 @@ function MoreEffects({
                   />
                 </label>
               ))}
+            </div>
+          )}
+          {factory && (
+            <div className="pt-1">
+              <span className="text-[11.5px] font-medium text-muted">In the factory, this choice changes</span>
+              <FactorySetEditor factory={factory} value={option.factorySet} onChange={(v) => onChange({ factorySet: v })} />
             </div>
           )}
         </div>
