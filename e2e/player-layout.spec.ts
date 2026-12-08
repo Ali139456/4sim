@@ -212,7 +212,8 @@ test.describe("player on a tablet", () => {
     await startRun(page);
     await until(page, "decision");
     await expect(page.getByText("Plant status")).toBeHidden();
-    const strip = page.locator("[data-feed]").locator("xpath=preceding-sibling::div[1]");
+    // Health has a factory, so the Story/Factory tabs sit between the strip and the feed.
+    const strip = page.locator("[data-feed]").locator('xpath=preceding-sibling::div[not(@role="tablist")][1]');
     await expect(strip.getByText("Safety")).toBeVisible();
     await checkLayout(page);
     await page.screenshot({ path: info.outputPath("tablet-768.png") });

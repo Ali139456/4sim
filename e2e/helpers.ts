@@ -301,6 +301,7 @@ export async function doFactoryStep(page: Page, onHunt?: (page: Page) => Promise
     await control.fill("Stop the machine and fix the guard before anyone uses it again.");
     await page.getByRole("button", { name: "Submit answer" }).click();
   }
-  await expect(bar).toBeHidden();
+  // The story may go straight on to the next factory step (a walk, then a hunt).
+  await expect(page.locator(`[data-factory-step="${step}"]`)).toBeHidden();
   return step;
 }

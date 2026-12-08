@@ -61,7 +61,21 @@ function Editor({ initial }: { initial: Factory }) {
   const [tool, setTool] = useState<EditorTool>("select");
   const [selection, setSelection] = useState<Selection | undefined>();
   const [view, setView] = useState<"grid" | "preview">("grid");
-  const [cell, setCell] = useState(28);
+  // Pixels per metre: fits the floor to the column's width until the author zooms (null = fit).
+  const [zoom, setZoom] = useState<number | null>(null);
+  const gridBox = useRef<HTMLDivElement>(null);
+  const [boxW, setBoxW] = useState(0);
+  useEffect(() => {
+    const el = gridBox.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBoxW(el.clientWidth));
+    ro.observe(el);
+    setBoxW(el.clientWidth);
+    return () => ro.disconnect();
+  }, [view]);
+  const fitCell = boxW ? Math.max(8, Math.min(48, Math.floor((boxW - 4) / f.grid.w))) : 28;
+  const cell = zoom ?? fitCell;
+  const setCell = (fn: (c: number) => number) => setZoom(fn(cell));
   const [msg, setMsg] = useState<string>("");
   const [previewZone, setPreviewZone] = useState(initial.zones[0]?.id ?? "");
   const [newPerson, setNewPerson] = useState(GENERIC_WORKER);
@@ -317,15 +331,18 @@ function Editor({ initial }: { initial: Factory }) {
                     : t("Click to select, drag to move (half-metre steps). Arrow keys move, R turns, Delete removes.")}
                 </span>
                 <span className="ml-auto inline-flex items-center gap-1">
-                  <Button className="h-11 w-11 px-0" aria-label={t("Zoom out")} onClick={() => setCell((c) => Math.max(14, c - 4))}>
+                  <Button className="h-11 w-11 px-0" aria-label={t("Zoom out")} onClick={() => setCell((c) => Math.max(8, c - 4))}>
                     <Minus size={16} />
                   </Button>
                   <Button className="h-11 w-11 px-0" aria-label={t("Zoom in")} onClick={() => setCell((c) => Math.min(48, c + 4))}>
                     <Plus size={16} />
                   </Button>
+                  <Button className="h-11 px-3" aria-pressed={zoom === null} onClick={() => setZoom(null)}>
+                    {t("Fit")}
+                  </Button>
                 </span>
               </div>
-              <div className="min-h-0 flex-1 overflow-auto">
+              <div ref={gridBox} className="min-h-0 flex-1 overflow-auto">
                 <GridCanvas
                   factory={f}
                   cell={cell}

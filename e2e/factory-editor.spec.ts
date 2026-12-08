@@ -30,7 +30,7 @@ test("build a factory from the printing template and publish version 1", async (
 
   // Make the floor 4 m wider, then draw a zone there by dragging on the grid.
   await page.getByLabel("Width (m)").fill("28");
-  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Zoom out" }).click();
+  // The grid fits the column's width, so the whole floor is reachable.
   await page.getByRole("button", { name: "Draw zone" }).click();
   const grid = page.locator("svg[data-editor-grid]");
   await grid.scrollIntoViewIfNeeded();

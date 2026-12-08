@@ -29,6 +29,7 @@ import { EMOTIONS, ERROR_TYPES } from "@/lib/adapt";
 import { Button, Field, IconButton, Input, Textarea, cn } from "../ui";
 import { MdTextarea } from "../MdTextarea";
 import { pinnedFactory } from "@/lib/factory/versions";
+import { huntPassReachable } from "@/lib/factory/ready";
 import { BLOCK_META } from "./nodes";
 import { FactorySetEditor, useScenarioFactory } from "./FactoryFields";
 
@@ -1371,6 +1372,15 @@ function FactoryStepFields({
               />
             </Field>
           </div>
+          {factory &&
+            (() => {
+              const r = huntPassReachable(factory, data);
+              return r.ok ? null : (
+                <p role="status" data-pass-unreachable className="rounded-lg bg-warn-soft px-2.5 py-1.5 text-[12.5px] text-warn">
+                  The pass mark {r.passMark} can&apos;t be reached at level {r.level}: the best possible score there is {r.best} ({r.hazards} hazards).
+                </p>
+              );
+            })()}
           <fieldset className="space-y-1.5">
             <legend className="text-[13px] font-medium text-ink-2">Time limit per level (minutes, optional)</legend>
             <div className="grid grid-cols-3 gap-2">

@@ -4,6 +4,7 @@ import type { PhraseGroup } from "./types";
 
 export const factoryEditor: PhraseGroup = {
   fi: {
+    "Fit": "Sovita",
     "Add a condition": "Lisää ehto",
     "Add a hotspot": "Lisää kohde",
     "Add a hotspot on this asset": "Lisää kohde tähän kohteeseen",
@@ -167,6 +168,7 @@ export const factoryEditor: PhraseGroup = {
     "…and {n} more": "…ja {n} muuta",
   },
   el: {
+    "Fit": "Προσαρμογή",
     "Add a condition": "Προσθήκη συνθήκης",
     "Add a hotspot": "Προσθήκη σημείου",
     "Add a hotspot on this asset": "Προσθήκη σημείου σε αυτό το στοιχείο",
@@ -330,6 +332,7 @@ export const factoryEditor: PhraseGroup = {
     "…and {n} more": "…και {n} ακόμη",
   },
   it: {
+    "Fit": "Adatta",
     "Add a condition": "Aggiungi una condizione",
     "Add a hotspot": "Aggiungi un punto",
     "Add a hotspot on this asset": "Aggiungi un punto su questo elemento",
@@ -493,6 +496,7 @@ export const factoryEditor: PhraseGroup = {
     "…and {n} more": "…e altri {n}",
   },
   sr: {
+    "Fit": "Uklopi",
     "Add a condition": "Dodaj uslov",
     "Add a hotspot": "Dodaj tačku",
     "Add a hotspot on this asset": "Dodaj tačku na ovaj objekat",
@@ -656,6 +660,7 @@ export const factoryEditor: PhraseGroup = {
     "…and {n} more": "…i još {n}",
   },
   pt: {
+    "Fit": "Ajustar",
     "Add a condition": "Adicionar uma condição",
     "Add a hotspot": "Adicionar um ponto",
     "Add a hotspot on this asset": "Adicionar um ponto neste elemento",
