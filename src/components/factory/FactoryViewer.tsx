@@ -1,18 +1,22 @@
 "use client";
 
-// The factory as the learner sees it (F3): the plan or the list, the zone bar to move between zones
-// and the current zone's description. Moving teleports and reports a simulated walking time (§3.2).
+// The factory as the learner sees it: the plan or the list, the zone bar to move between zones, the
+// current zone's description and the inspect panel. Moving teleports and reports a simulated walking
+// time (§3.2). Clicking a machine opens the inspect panel (§3.3); clicking a person asks them (§3.4).
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import { cn, Segmented } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme";
 import { palette } from "@/lib/factory/assets/palette";
 import { walkSeconds } from "@/lib/factory/plant";
+import { assetDocs, learnerAccess, peopleHere, type DocAccess } from "@/lib/factory/inspect";
 import type { Factory, PersonSlot, Zone } from "@/lib/factory/types";
+import type { KnowledgeDoc } from "@/lib/types";
 import { PlantView, type CastMember, type PlantTarget } from "./PlantView";
 import { ListView } from "./ListView";
+import { InspectPanel } from "./InspectPanel";
 
 export type { CastMember, PlantTarget };
 
@@ -23,6 +27,10 @@ export function FactoryViewer({
   zoneId,
   onMove,
   onInspect,
+  onAsk,
+  knowledge = [],
+  docAccess = learnerAccess,
+  onOpenDoc,
   theme: themeProp,
   className,
 }: {
@@ -33,7 +41,14 @@ export function FactoryViewer({
   zoneId: string;
   /** Called with the new zone and the simulated walking time in seconds. */
   onMove: (zone: Zone, seconds: number) => void;
-  onInspect: (t: PlantTarget) => void;
+  /** Called when the learner looks at an asset (for the run log) or a person without `onAsk`. */
+  onInspect?: (t: PlantTarget) => void;
+  /** Talk to a person (opens the chat). */
+  onAsk?: (agentId: string) => void;
+  knowledge?: KnowledgeDoc[];
+  /** Which linked documents the learner sees and can open (play: "Available from"). */
+  docAccess?: (d: KnowledgeDoc) => DocAccess;
+  onOpenDoc?: (d: KnowledgeDoc) => void;
   theme?: "light" | "dark";
   className?: string;
 }) {
@@ -41,10 +56,32 @@ export function FactoryViewer({
   const { theme } = useTheme();
   const pal = palette(themeProp ?? theme);
   const [mode, setMode] = useState<"plan" | "list">("plan");
+  const [inspected, setInspected] = useState<string | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const zone = factory.zones.find((z) => z.id === zoneId);
+  const asset = factory.assets.find((a) => a.id === inspected && a.zoneId === zoneId);
+
   const move = (to: Zone) => {
-    if (to.id !== zoneId) onMove(to, walkSeconds(zone, to));
+    if (to.id === zoneId) return;
+    setInspected(null);
+    onMove(to, walkSeconds(zone, to));
   };
+  function pick(target: PlantTarget) {
+    if (target.kind === "person") {
+      if (onAsk) onAsk(target.agentId);
+      else onInspect?.(target);
+      return;
+    }
+    returnFocus.current = document.activeElement as HTMLElement | null;
+    setInspected(target.id);
+    onInspect?.(target);
+  }
+  function close() {
+    setInspected(null);
+    const el = returnFocus.current;
+    // Give focus back to the machine (or list button) the panel was opened from.
+    setTimeout(() => (el && el.isConnected ? el.focus() : document.querySelector<HTMLElement>('svg[role="application"]')?.focus()), 0);
+  }
 
   return (
     <div className={cn("flex h-full min-h-0 flex-col gap-3", className)} data-factory={factory.id}>
@@ -86,11 +123,28 @@ export function FactoryViewer({
           {zone.description}
         </p>
       )}
-      <div className="min-h-0 flex-1">
-        {mode === "plan" ? (
-          <PlantView factory={factory} people={people} cast={cast} zoneId={zoneId} pal={pal} onMove={move} onInspect={onInspect} />
-        ) : (
-          <ListView factory={factory} people={people} cast={cast} zoneId={zoneId} onMove={move} onInspect={onInspect} />
+      <div className="relative flex min-h-0 flex-1 gap-3">
+        <div className="min-w-0 flex-1">
+          {mode === "plan" ? (
+            <PlantView factory={factory} people={people} cast={cast} zoneId={zoneId} pal={pal} onMove={move} onInspect={pick} />
+          ) : (
+            <ListView factory={factory} people={people} cast={cast} zoneId={zoneId} onMove={move} onInspect={pick} />
+          )}
+        </div>
+        {asset && (
+          <div className="absolute inset-y-0 right-0 z-10 w-[min(360px,100%)] xl:static xl:w-[340px] xl:shrink-0">
+            <InspectPanel
+              asset={asset}
+              zone={zone}
+              pal={pal}
+              docs={assetDocs(asset, knowledge, docAccess)}
+              people={peopleHere(factory, zoneId, people)}
+              cast={cast}
+              onOpenDoc={(d) => onOpenDoc?.(d)}
+              onAsk={onAsk}
+              onClose={close}
+            />
+          </div>
         )}
       </div>
     </div>

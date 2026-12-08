@@ -27,6 +27,7 @@ test("plant view with a mouse: move, inspect, pan and zoom", async ({ page }) =>
   // Inspect a machine in the current zone.
   await page.locator('[data-asset-id="a-planer"]').click();
   await expect(page.locator("[data-picked]")).toHaveText("Planer P1");
+  await page.keyboard.press("Escape");
 
   // A machine in another zone cannot be inspected: clicking it walks there.
   await page.locator('[data-asset-id="a-comp"]').click({ force: true });
@@ -86,10 +87,11 @@ test("plant view with the keyboard only, and the list view", async ({ page }) =>
   await page.keyboard.press("Tab");
   const focused = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
   expect(focused).toBeTruthy();
-  await page.keyboard.press("Enter");
-  await expect(page.locator("[data-picked]")).not.toHaveText("—");
   // The label shows on focus too.
   await expect(page.locator("[data-hover-label]")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-picked]")).not.toHaveText("—");
+  await page.keyboard.press("Escape");
 
   // Move with the zone bar from the keyboard.
   await page.getByRole("button", { name: "Break room", exact: true }).focus();
@@ -107,6 +109,7 @@ test("plant view with the keyboard only, and the list view", async ({ page }) =>
   await list.locator('[data-list-asset="a-table"]').focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-picked]")).toHaveText("Break table");
+  await page.keyboard.press("Escape");
   await list.getByRole("button", { name: "Go here" }).first().focus();
   await page.keyboard.press("Enter");
   await expect(list.locator('[data-list-asset="a-planer"]')).toBeEnabled();

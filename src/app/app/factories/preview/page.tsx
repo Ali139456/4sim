@@ -9,11 +9,15 @@ import { FactoryViewer, type PlantTarget } from "@/components/factory/FactoryVie
 import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { SAMPLE_CAST, sampleFactory } from "@/lib/factory/sample";
+import { DocViewer } from "@/components/play/CaseDocs";
+import type { KnowledgeDoc } from "@/lib/types";
 
 export default function FactoryPreviewPage() {
   const t = useT();
   const stored = useStore((s) => s.factories);
   const agents = useStore((s) => s.agents);
+  const knowledge = useStore((s) => s.knowledge);
+  const [doc, setDoc] = useState<KnowledgeDoc | null>(null);
   const all = useMemo(() => [sampleFactory, ...stored.filter((f) => f.id !== sampleFactory.id)], [stored]);
   const [id, setId] = useState(sampleFactory.id);
   const factory = all.find((f) => f.id === id) ?? sampleFactory;
@@ -34,7 +38,7 @@ export default function FactoryPreviewPage() {
     <div className="mx-auto flex h-full max-w-7xl flex-col px-6 py-6">
       <PageHeader
         title={t("Factory preview")}
-        subtitle={t("Walk through a factory as a learner would. Choosing a machine or a person shows what was chosen; the inspect panel comes next.")}
+        subtitle={t("Walk through a factory as a learner would. Click a machine to look closer, or a person to talk to them (the chat comes next).")}
         actions={
           all.length > 1 ? (
             <Select
@@ -69,6 +73,9 @@ export default function FactoryPreviewPage() {
               setLog((l) => [t("Walked to {zone} ({s} s)", { zone: z.name, s }), ...l].slice(0, 8));
             }}
             onInspect={(target) => setPicked(describe(target))}
+            onAsk={(agentId) => setPicked(t("Talk to {name}", { name: describe({ kind: "person", agentId }) }))}
+            knowledge={knowledge}
+            onOpenDoc={setDoc}
           />
         </div>
         <aside className="space-y-3 text-[14px]">
@@ -86,6 +93,7 @@ export default function FactoryPreviewPage() {
           </div>
         </aside>
       </div>
+      <DocViewer doc={doc} onClose={() => setDoc(null)} />
     </div>
   );
 }

@@ -22,9 +22,9 @@ export const sampleFactory: Factory = {
     { id: "z-break", name: "Break room", rect: { x: 12, y: 5, w: 4, h: 6 }, description: "A table, chairs and a coffee machine." },
   ],
   assets: [
-    { id: "a-planer", type: "planer", label: "Planer P1", zoneId: "z-machine", x: 1, y: 1.5, state: { running: true, guard: "closed", cutter: "straight", knivesWeeks: 9 }, observation: "The planer is running. The sharpening log's last entry is {state.knivesWeeks} weeks old." },
+    { id: "a-planer", type: "planer", label: "Planer P1", zoneId: "z-machine", x: 1, y: 1.5, state: { running: true, guard: "closed", cutter: "straight", knivesWeeks: 9 }, observation: "The planer is running. The sharpening log's last entry is {state.knivesWeeks} weeks old.", docIds: ["kb-hl-noise", "kb-nh3-spec"] },
     { id: "a-saw", type: "panel_saw", label: "Panel saw S1", zoneId: "z-machine", x: 1, y: 5.5, state: { running: false, guard: "raised", panel: false }, observation: "The saw is stopped. The blade guard is raised above the table." },
-    { id: "a-dust", type: "dust_extractor", label: "Dust extraction unit", zoneId: "z-machine", x: 7.5, y: 0.5, state: { running: true, dpKpa: 2.4, alarm: false, filterMonths: 17 }, observation: "The filter pressure gauge reads {state.dpKpa} kPa." },
+    { id: "a-dust", type: "dust_extractor", label: "Dust extraction unit", zoneId: "z-machine", x: 7.5, y: 0.5, state: { running: true, dpKpa: 2.4, alarm: false, filterMonths: 17 }, observation: "The filter pressure gauge reads {state.dpKpa} kPa.", docIds: ["kb-hl-noise"] },
     { id: "a-sander", type: "sanding_line", label: "Sanding line", zoneId: "z-machine", x: 4, y: 8.5, state: { running: true }, observation: "The sanding line is running." },
     { id: "a-bench", type: "workbench", label: "Workbench", zoneId: "z-machine", x: 6.5, y: 4.5, state: { tools: "scattered" }, observation: "Hand tools lie on the bench." },
     { id: "a-pallet", type: "pallet", label: "Pallet of panels", zoneId: "z-machine", x: 6.5, y: 6.5, state: { load: "boxes" }, observation: "A pallet with boxes of panels." },
